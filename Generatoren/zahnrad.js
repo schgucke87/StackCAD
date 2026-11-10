@@ -7,7 +7,8 @@ export default {
         { key: 'teeth',  label: 'Anzahl Zähne',                   type: 'number', default: 16,  min: 6,   max: 64,  step: 1 },
         { key: 'module', label: 'Modul (Größe)',                  type: 'number', default: 1.5, min: 0.5, max: 5,   step: 0.5 },
         { key: 'height', label: 'Dicke (Höhe in mm)',             type: 'number', default: 10,  min: 2,   max: 50,  step: 1 },
-        { key: 'hole',   label: 'Wellenbohrung-Durchmesser (mm)', type: 'number', default: 6,   min: 0,   max: 30,  step: 1 }
+        { key: 'hole',   label: 'Wellenbohrung-Durchmesser (mm)', type: 'number', default: 6,   min: 0,   max: 30,  step: 1 },
+        { key: 'upright', label: 'Aufrecht stehend (statt flach liegend)', type: 'checkbox', default: false }
     ],
 
     generate(p, { THREE }) {
@@ -44,6 +45,8 @@ export default {
             depth: p.height, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.5, bevelThickness: 0.5
         });
         geometry.center();
+        // Standard: flach liegend (Zahnfläche auf der Arbeitsfläche), wie für den 3D-Druck üblich
+        if (!p.upright) geometry.rotateX(-Math.PI / 2);
         geometry.computeVertexNormals();
         return { geometry, name: `Zahnrad Z${teeth}` };
     }
