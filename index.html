@@ -79,6 +79,32 @@
             border: none;
             border-radius: 8px;
         }
+        /* Dropdown-Menüs der oberen Toolbar */
+        .dropdown-menu { background: #ffffff; border-color: #e2e8f0; }
+        .dark .dropdown-menu { background: #0f172a; border-color: #334155; }
+        .menu-item {
+            display: flex; align-items: center; gap: 10px; width: 100%;
+            padding: 7px 10px; border-radius: 8px; text-align: left; cursor: pointer;
+            color: #334155; background: transparent; border: 0;
+        }
+        .menu-item:hover:not(:disabled) { background: #eff6ff; color: #1d4ed8; }
+        .menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
+        .menu-item .menu-icon { font-size: 16px; width: 20px; text-align: center; }
+        .menu-item .menu-sub { display: block; font-size: 10px; font-weight: 400; color: #94a3b8; }
+        .menu-sep { height: 1px; margin: 4px 6px; background: #e2e8f0; }
+        .menu-title { padding: 6px 10px 2px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #94a3b8; }
+        .dark .menu-item { color: #e2e8f0; }
+        .dark .menu-item:hover:not(:disabled) { background: #1e293b; color: #93c5fd; }
+        .dark .menu-sep { background: #334155; }
+        .tb-btn {
+            display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 8px;
+            font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; transition: background-color .15s;
+            background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+        }
+        .tb-btn:hover { background: rgba(255,255,255,.24); }
+        .dark .tb-btn { background: #1e293b; border-color: #334155; }
+        .dark .tb-btn:hover { background: #334155; }
+        .tb-btn .tb-caret { font-size: 9px; opacity: .7; }
     </style>
 </head>
 <body class="antialiased text-slate-100 transition-colors duration-200">
@@ -94,39 +120,43 @@
                     <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span></span>
                 </div>
                 
-                <!-- Projektname -->
-                <div class="flex items-center gap-1 bg-blue-800/40 dark:bg-slate-800/80 px-2 py-1 rounded border border-blue-400/30 dark:border-slate-700">
+                <!-- Projektname + Speicher-Status -->
+                <div class="flex items-center gap-1.5 bg-blue-800/40 dark:bg-slate-800/80 px-2 py-1 rounded border border-blue-400/30 dark:border-slate-700">
                     <span class="text-[10px] text-blue-200/80 dark:text-slate-400 font-bold uppercase tracking-wider">Projekt:</span>
-                    <input type="text" id="projectNameInput" value="Neues_Projekt" class="bg-transparent text-white font-semibold text-xs focus:outline-none w-24 sm:w-28 py-0">
+                    <input type="text" id="projectNameInput" value="Neues_Projekt" class="bg-transparent text-white font-semibold text-xs focus:outline-none w-24 sm:w-28 py-0" title="Projektname (wird auch als Dateiname verwendet)">
+                    <span id="saveStatus" class="text-[10px] font-semibold whitespace-nowrap"></span>
                 </div>
 
-                <!-- Unsichtbare File-Inputs für Import/Laden -->
+                <!-- Unsichtbare File-Inputs für Öffnen/Import -->
                 <input type="file" id="importJSONInput" accept=".json" class="hidden">
                 <input type="file" id="importModelInput" accept=".stl,.obj" class="hidden">
                 <input type="file" id="importSvgInput" accept=".svg,image/svg+xml" class="hidden">
                 <input type="file" id="importImageInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
-                
-                <!-- Neu -->
-                <button id="btnNewProject" class="bg-slate-700/50 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-1.5 px-2 rounded-lg border border-slate-600/50 transition-colors flex items-center gap-1 cursor-pointer" title="Neues, leeres Projekt">
-                    <span>📄</span><span class="hidden xl:inline">Neu</span>
-                </button>
 
-                <!-- Laden / Import -->
-                <button id="btnOpenLoadModal" class="bg-emerald-600/30 hover:bg-emerald-600 text-emerald-100 text-xs font-semibold py-1.5 px-2 rounded-lg border border-emerald-500/40 transition-colors flex items-center gap-1 cursor-pointer" title="Laden oder 3D-Modell importieren">
-                    <span>📂</span><span>Laden</span>
+                <!-- Projekt: Neu / Öffnen / Speichern -->
+                <button id="btnNewProject" class="tb-btn" title="Neues, leeres Projekt">
+                    <span>📄</span><span class="hidden lg:inline">Neu</span>
                 </button>
+                <button id="btnOpenMenu" class="tb-btn" data-menu="menuOpen" title="Projekt öffnen (Strg+O)">
+                    <span>📂</span><span>Öffnen</span><span class="tb-caret">▾</span>
+                </button>
+                <div id="saveSplit" class="flex items-stretch">
+                    <button id="btnSaveQuick" class="tb-btn !rounded-r-none" title="Speichern (Strg+S)">
+                        <span>💾</span><span>Speichern</span>
+                    </button>
+                    <button id="btnSaveMenu" class="tb-btn !rounded-l-none !border-l-0 !px-1.5" data-menu="menuSave" data-menu-anchor="saveSplit" title="Weitere Speicher-Optionen">
+                        <span class="tb-caret">▾</span>
+                    </button>
+                </div>
 
-                <!-- Speichern / Export -->
-                <button id="btnOpenSaveModal" class="bg-indigo-600/30 hover:bg-indigo-600 text-indigo-100 text-xs font-semibold py-1.5 px-2 rounded-lg border border-indigo-500/40 transition-colors flex items-center gap-1 cursor-pointer" title="Projekt speichern oder STL exportieren">
-                    <span>💾</span><span>Speichern</span>
+                <div class="w-[1px] h-5 bg-blue-400/50 dark:bg-slate-700 mx-0.5"></div>
+
+                <!-- Fremdformate: Import / Export -->
+                <button id="btnImportMenu" class="tb-btn" data-menu="menuImport" title="Dateien zur Szene hinzufügen (STL, OBJ, SVG, Bild)">
+                    <span>⬇️</span><span class="hidden lg:inline">Import</span><span class="tb-caret">▾</span>
                 </button>
-                
-                <!-- Cloud (Laden / Speichern) -->
-                <button id="btnLoadProjectCloud" class="bg-amber-600/20 hover:bg-amber-600 text-amber-100 text-xs font-semibold py-1.5 px-2 rounded-lg border border-amber-500/30 transition-colors flex items-center gap-1 cursor-pointer" title="Vom Server laden (Ordner projects/)">
-                    <span>🖥️</span><span class="hidden xl:inline">Cloud Laden</span>
-                </button>
-                <button id="btnSaveProjectCloud" class="bg-amber-600/20 hover:bg-amber-600 text-amber-100 text-xs font-semibold py-1.5 px-2 rounded-lg border border-amber-500/30 transition-colors flex items-center gap-1 cursor-pointer" title="Auf Server speichern (Ordner projects/)">
-                    <span>🖥️</span><span class="hidden xl:inline">Cloud Speichern</span>
+                <button id="btnExportMenu" class="tb-btn" data-menu="menuExport" title="Für den 3D-Druck exportieren (STL)">
+                    <span>⬆️</span><span class="hidden lg:inline">Export</span><span class="tb-caret">▾</span>
                 </button>
             </div>
 
@@ -161,54 +191,54 @@
         </div>
     </header>
 
-    <!-- NEUES MODAL: LADEN / IMPORT ABFRAGE -->
-    <div id="loadModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <!-- DROPDOWN-MENÜS DER OBEREN TOOLBAR (fixed, damit sie nicht vom Header abgeschnitten werden) -->
+    <div id="menuOpen" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
+            <button class="menu-item" data-action="open-server" data-needs-server><span class="menu-icon">🖥️</span><span><span class="font-semibold">Vom Server öffnen …</span><span class="menu-sub">Projekte im Ordner projects/</span></span></button>
+            <button class="menu-item" data-action="open-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Datei vom Computer</span><span class="menu-sub">StackCAD-Projekt (.json)</span></span></button>
+    </div>
+    <div id="menuSave" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
+            <button class="menu-item" data-action="save-server-as" data-needs-server><span class="menu-icon">🖥️</span><span><span class="font-semibold">Auf Server speichern unter …</span><span class="menu-sub">Mit neuem Namen im Ordner projects/</span></span></button>
+            <button class="menu-item" data-action="save-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Als Datei herunterladen</span><span class="menu-sub">StackCAD-Projekt (.json)</span></span></button>
+    </div>
+    <div id="menuImport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
+            <div class="menu-title">Zur Szene hinzufügen</div>
+            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj</span></span></button>
+            <button class="menu-item" data-action="import-svg"><span class="menu-icon">✒️</span><span><span class="font-semibold">Vektorgrafik</span><span class="menu-sub">.svg – Flächen werden extrudiert</span></span></button>
+            <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild als Relief</span><span class="menu-sub">.png / .jpg – dunkel = hoch</span></span></button>
+    </div>
+    <div id="menuExport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
+            <div class="menu-title">Für den 3D-Druck</div>
+            <button class="menu-item" data-action="export-selection" data-needs-selection><span class="menu-icon">📦</span><span><span class="font-semibold">Auswahl als STL</span><span class="menu-sub">Nur die ausgewählten Objekte</span></span></button>
+            <button class="menu-item" data-action="export-scene" data-needs-objects><span class="menu-icon">🧱</span><span><span class="font-semibold">Ganze Szene als STL</span><span class="menu-sub">Alle sichtbaren Objekte ohne Bohrungen</span></span></button>
+    </div>
+
+    <!-- MODAL: AUF SERVER SPEICHERN UNTER -->
+    <div id="saveAsModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                    <span>📂</span> Datei laden / importieren
-                </h3>
-                <button id="btnCloseLoadModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>🖥️</span> Auf Server speichern unter</h3>
+                <button id="btnCloseSaveAs" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
-            
-            <div class="flex flex-col gap-2.5 text-xs">
-                <p class="text-slate-500 dark:text-slate-400">Was möchtest du tun?</p>
-                
-                <button id="btnChoiceLoadJson" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all">
-                    <span class="text-2xl">📋</span>
-                    <div class="text-left flex-1">
-                        <div>Projekt öffnen (.json)</div>
-                        <div class="text-[10px] font-normal text-slate-400">Lädt ein gespeichertes StackCAD-Projekt</div>
-                    </div>
-                </button>
-
-                <button id="btnChoiceImport3D" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all">
-                    <span class="text-2xl">📐</span>
-                    <div class="text-left flex-1">
-                        <div>3D-Modell importieren (.stl / .obj)</div>
-                        <div class="text-[10px] font-normal text-slate-400">Fügt ein CAD-Modell als Form hinzu</div>
-                    </div>
-                </button>
-
-                <button id="btnChoiceImportSvg" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all">
-                    <span class="text-2xl">✒️</span>
-                    <div class="text-left flex-1">
-                        <div>Vektorgrafik importieren (.svg)</div>
-                        <div class="text-[10px] font-normal text-slate-400">Extrudiert die Formen der Grafik zu einem Körper</div>
-                    </div>
-                </button>
-
-                <button id="btnChoiceImportImage" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-fuchsia-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all">
-                    <span class="text-2xl">🖼️</span>
-                    <div class="text-left flex-1">
-                        <div>Bild als Relief importieren (.png / .jpg)</div>
-                        <div class="text-[10px] font-normal text-slate-400">Helligkeit wird zur Höhe (dunkel = hoch)</div>
-                    </div>
-                </button>
+            <div class="flex flex-col gap-1 text-xs">
+                <label for="saveAsNameInput" class="text-slate-500 dark:text-slate-400 font-medium">Projektname:</label>
+                <input type="text" id="saveAsNameInput" maxlength="120" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <span id="saveAsStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
             </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="btnCancelSaveAs" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnDoSaveAs" class="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow cursor-pointer disabled:opacity-50">Speichern</button>
+            </div>
+        </div>
+    </div>
 
-            <div class="flex items-center justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="btnCancelLoadModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+    <!-- MODAL: RÜCKFRAGE (z. B. ungespeicherte Änderungen, Überschreiben) -->
+    <div id="confirmModal" class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-3">
+            <h3 id="confirmTitle" class="text-sm font-bold text-slate-800 dark:text-slate-100"></h3>
+            <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button id="btnConfirmCancel" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnConfirmOk" class="px-4 py-1.5 text-xs font-semibold text-white rounded-lg shadow cursor-pointer"></button>
             </div>
         </div>
     </div>
@@ -278,42 +308,6 @@
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button id="btnCancelFavoriteModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
                 <button id="btnDoSaveFavorite" class="px-4 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg shadow cursor-pointer">Speichern</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: SPEICHERN / EXPORT ABFRAGE -->
-    <div id="saveModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                    <span>💾</span> Speichern / Exportieren
-                </h3>
-                <button id="btnCloseSaveModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
-            </div>
-            
-            <div class="flex flex-col gap-2.5 text-xs">
-                <p class="text-slate-500 dark:text-slate-400">Wähle das Zielformat:</p>
-                
-                <button id="btnDoSaveJson" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all">
-                    <span class="text-2xl">💾</span>
-                    <div class="text-left flex-1">
-                        <div>Projekt speichern (.json)</div>
-                        <div class="text-[10px] font-normal text-slate-400">Speichert die gesamte Szene lokal</div>
-                    </div>
-                </button>
-
-                <button id="btnDoSaveStl" class="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                    <span class="text-2xl">📦</span>
-                    <div class="text-left flex-1">
-                        <div>Auswahl als STL exportieren</div>
-                        <div class="text-[10px] font-normal text-slate-400">Für 3D-Druck (benötigt Auswahl)</div>
-                    </div>
-                </button>
-            </div>
-
-            <div class="flex items-center justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="btnCancelSaveModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
             </div>
         </div>
     </div>
@@ -1700,52 +1694,22 @@
         const btnNewProject = document.getElementById('btnNewProject');
         const projectNameInput = document.getElementById('projectNameInput');
 
-        if (btnNewProject) {
-            let confirmNew = false;
-            let resetTimeout;
-
-            btnNewProject.addEventListener('click', () => {
-                if (interactableObjects.length > 0 && !confirmNew) {
-                    const originalHtml = btnNewProject.innerHTML;
-                    btnNewProject.innerHTML = '<span>⚠️</span><span class="hidden xl:inline">Sicher?</span>';
-                    btnNewProject.classList.remove('text-slate-200');
-                    btnNewProject.classList.add('bg-red-600', 'text-white');
-                    confirmNew = true;
-
-                    resetTimeout = setTimeout(() => {
-                        btnNewProject.innerHTML = originalHtml;
-                        btnNewProject.classList.remove('bg-red-600', 'text-white');
-                        btnNewProject.classList.add('text-slate-200');
-                        confirmNew = false;
-                    }, 3000);
-                    return; 
-                }
-
-                clearTimeout(resetTimeout);
-                confirmNew = false;
-                
-                btnNewProject.innerHTML = '<span>📄</span><span class="hidden xl:inline">Neu</span>';
-                btnNewProject.classList.remove('bg-red-600', 'text-white');
-                btnNewProject.classList.add('text-slate-200');
-
-                selectObjects([]);
-                
-                const objectsToDelete = [...interactableObjects];
-                objectsToDelete.forEach(obj => {
-                    scene.remove(obj);
-                    disposeObjectHierarchy(obj);
-                });
-                
-                interactableObjects = [];
-                updateObjectList();
-                
-                if (projectNameInput) projectNameInput.value = 'Neues_Projekt';
-                
-                historyStack = [];
-                redoStack = [];
-                if (typeof saveState === 'function') saveState();
+        btnNewProject.addEventListener('click', async () => {
+            if (!(await confirmDiscard())) return;
+            selectObjects([]);
+            [...interactableObjects].forEach(obj => {
+                scene.remove(obj);
+                disposeObjectHierarchy(obj);
             });
-        }
+            interactableObjects = [];
+            updateObjectList();
+            projectNameInput.value = 'Neues_Projekt';
+            historyStack = [];
+            redoStack = [];
+            saveState();
+            lastServerFilename = null;
+            markClean(null);
+        });
 
         function updateTransformModeUI(mode) {
             isFreeTransform = (mode === 'free');
@@ -1897,65 +1861,307 @@
         }
 
         // =========================================================================
-        // ZUSAMMENGELEGTE LADEN / SPEICHERN LOGIK (MODALS)
+        // DATEI-MENÜS: Öffnen / Speichern / Import / Export + Speicher-Status
         // =========================================================================
-
-        const btnOpenLoadModal = document.getElementById('btnOpenLoadModal');
-        const loadModal = document.getElementById('loadModal');
-        const btnCloseLoadModal = document.getElementById('btnCloseLoadModal');
-        const btnCancelLoadModal = document.getElementById('btnCancelLoadModal');
-        const btnChoiceLoadJson = document.getElementById('btnChoiceLoadJson');
-        const btnChoiceImport3D = document.getElementById('btnChoiceImport3D');
-
         const importJSONInput = document.getElementById('importJSONInput');
         const importModelInput = document.getElementById('importModelInput');
+        const saveStatusEl = document.getElementById('saveStatus');
 
-        const btnOpenSaveModal = document.getElementById('btnOpenSaveModal');
-        const saveModal = document.getElementById('saveModal');
-        const btnCloseSaveModal = document.getElementById('btnCloseSaveModal');
-        const btnCancelSaveModal = document.getElementById('btnCancelSaveModal');
-        const btnDoSaveJson = document.getElementById('btnDoSaveJson');
-        const btnDoSaveStl = document.getElementById('btnDoSaveStl');
+        let isDirty = false;            // ungespeicherte Änderungen?
+        let saveTarget = null;          // 'server' | 'file' | null: wohin "Speichern" schreibt
+        let lastSavedAt = null;         // Zeitpunkt des letzten Speicherns
+        let lastServerFilename = null;  // Dateiname des Projekts auf dem Server
+        let serverAvailable = false;    // api.php erreichbar?
 
-        if (btnOpenLoadModal) {
-            btnOpenLoadModal.addEventListener('click', () => {
-                loadModal.classList.remove('hidden');
-                loadModal.classList.add('flex');
+        function updateSaveStatus(error) {
+            const where = saveTarget === 'server' ? 'Server' : saveTarget === 'file' ? 'Datei' : '';
+            if (error) {
+                saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-red-300';
+                saveStatusEl.innerText = '✗ ' + error;
+            } else if (isDirty) {
+                saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-amber-300';
+                saveStatusEl.innerText = '● ungespeichert';
+            } else if (lastSavedAt) {
+                const t = lastSavedAt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+                saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-emerald-300';
+                saveStatusEl.innerText = `✓ gespeichert ${t}` + (where ? ` (${where})` : '');
+            } else if (saveTarget) {
+                saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-blue-200 dark:text-slate-400';
+                saveStatusEl.innerText = saveTarget === 'server' ? 'vom Server' : 'aus Datei';
+            } else {
+                saveStatusEl.innerText = '';
+            }
+            document.getElementById('btnSaveQuick').title = 'Speichern (Strg+S) – ' +
+                (saveTarget === 'file' || !serverAvailable ? 'als Datei herunterladen' : 'auf den Server (projects/)');
+        }
+        function markDirty() { isDirty = true; updateSaveStatus(); }
+        function markClean(target) { isDirty = false; saveTarget = target; lastSavedAt = null; updateSaveStatus(); }
+        function markSaved(target) { isDirty = false; saveTarget = target; lastSavedAt = new Date(); updateSaveStatus(); }
+        projectNameInput.addEventListener('input', markDirty);
+
+        window.addEventListener('beforeunload', (e) => {
+            if (isDirty && interactableObjects.length > 0) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        // --- Rückfrage-Dialog (Promise<boolean>) ---
+        const confirmModal = document.getElementById('confirmModal');
+        function confirmDialog({ title, message, confirmLabel, danger = false }) {
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = message;
+            const ok = document.getElementById('btnConfirmOk');
+            const cancel = document.getElementById('btnConfirmCancel');
+            ok.innerText = confirmLabel;
+            ok.className = `px-4 py-1.5 text-xs font-semibold text-white rounded-lg shadow cursor-pointer ${danger ? 'bg-red-600 hover:bg-red-500' : 'bg-blue-600 hover:bg-blue-500'}`;
+            confirmModal.classList.remove('hidden');
+            confirmModal.classList.add('flex');
+            return new Promise(resolve => {
+                const done = (result) => {
+                    confirmModal.classList.add('hidden');
+                    confirmModal.classList.remove('flex');
+                    ok.onclick = cancel.onclick = null;
+                    resolve(result);
+                };
+                ok.onclick = () => done(true);
+                cancel.onclick = () => done(false);
+                ok.focus();
             });
         }
-        const closeLoadModalFunc = () => {
-            loadModal.classList.add('hidden');
-            loadModal.classList.remove('flex');
-        };
-        if (btnCloseLoadModal) btnCloseLoadModal.addEventListener('click', closeLoadModalFunc);
-        if (btnCancelLoadModal) btnCancelLoadModal.addEventListener('click', closeLoadModalFunc);
 
-        if (btnChoiceLoadJson) {
-            btnChoiceLoadJson.addEventListener('click', () => {
-                closeLoadModalFunc();
-                importJSONInput.click();
-            });
-        }
-        if (btnChoiceImport3D) {
-            btnChoiceImport3D.addEventListener('click', () => {
-                closeLoadModalFunc();
-                importModelInput.click();
+        function confirmDiscard() {
+            if (!isDirty || interactableObjects.length === 0) return Promise.resolve(true);
+            return confirmDialog({
+                title: 'Ungespeicherte Änderungen',
+                message: 'Das aktuelle Projekt hat ungespeicherte Änderungen. Wenn du fortfährst, gehen sie verloren.',
+                confirmLabel: 'Änderungen verwerfen',
+                danger: true
             });
         }
 
-        if (btnOpenSaveModal) {
-            btnOpenSaveModal.addEventListener('click', () => {
-                btnDoSaveStl.disabled = selectedObjects.length === 0;
-                saveModal.classList.remove('hidden');
-                saveModal.classList.add('flex');
+        // --- Dropdown-Menüs ---
+        let openMenuId = null;
+        function closeMenus() {
+            document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+            openMenuId = null;
+        }
+        function refreshMenuStates() {
+            document.querySelectorAll('.dropdown-menu .menu-item').forEach(item => {
+                let disabled = false, why = '';
+                if (item.hasAttribute('data-needs-server') && !serverAvailable) { disabled = true; why = 'Kein PHP-Server (api.php) erreichbar'; }
+                if (item.hasAttribute('data-needs-selection') && selectedObjects.length === 0) { disabled = true; why = 'Zuerst Objekte auswählen'; }
+                if (item.hasAttribute('data-needs-objects') && interactableObjects.length === 0) { disabled = true; why = 'Die Szene ist leer'; }
+                item.disabled = disabled;
+                item.title = why;
             });
         }
-        const closeSaveModalFunc = () => {
-            saveModal.classList.add('hidden');
-            saveModal.classList.remove('flex');
-        };
-        if (btnCloseSaveModal) btnCloseSaveModal.addEventListener('click', closeSaveModalFunc);
-        if (btnCancelSaveModal) btnCancelSaveModal.addEventListener('click', closeSaveModalFunc);
+        document.querySelectorAll('[data-menu]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = btn.dataset.menu;
+                if (openMenuId === id) { closeMenus(); return; }
+                closeMenus();
+                refreshMenuStates();
+                const menu = document.getElementById(id);
+                const anchor = btn.dataset.menuAnchor ? document.getElementById(btn.dataset.menuAnchor) : btn;
+                const r = anchor.getBoundingClientRect();
+                menu.classList.remove('hidden');
+                menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                menu.style.top = (r.bottom + 6) + 'px';
+                openMenuId = id;
+            });
+        });
+        document.addEventListener('pointerdown', (e) => {
+            if (openMenuId && !e.target.closest('.dropdown-menu') && !e.target.closest('[data-menu]')) closeMenus();
+        });
+        window.addEventListener('resize', closeMenus);
+        document.querySelectorAll('.dropdown-menu .menu-item').forEach(item => {
+            item.addEventListener('click', () => {
+                closeMenus();
+                runMenuAction(item.dataset.action);
+            });
+        });
+
+        async function runMenuAction(action) {
+            switch (action) {
+                case 'open-server':
+                    if (await confirmDiscard()) openServerGallery();
+                    break;
+                case 'open-file':
+                    if (await confirmDiscard()) importJSONInput.click();
+                    break;
+                case 'save-server-as': openSaveAsModal(); break;
+                case 'save-file': downloadProjectJson(); break;
+                case 'import-model': importModelInput.click(); break;
+                case 'import-svg': document.getElementById('importSvgInput').click(); break;
+                case 'import-image': document.getElementById('importImageInput').click(); break;
+                case 'export-selection': exportSTL(selectedObjects, ''); break;
+                case 'export-scene': exportSTL(interactableObjects.filter(o => o.visible && !o.userData.isHole), ''); break;
+            }
+        }
+
+        document.getElementById('btnSaveQuick').addEventListener('click', () => saveProject());
+
+        // Strg+S speichern, Strg+Shift+S speichern unter, Strg+O öffnen (auch in Eingabefeldern)
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && openMenuId) { closeMenus(); return; }
+            if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+            const k = e.key.toLowerCase();
+            if (k === 's') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                if (e.shiftKey && serverAvailable) openSaveAsModal(); else saveProject();
+            } else if (k === 'o') {
+                e.preventDefault(); e.stopImmediatePropagation();
+                document.getElementById('btnOpenMenu').click();
+            }
+        }, true);
+
+        // --- Speichern ---
+        function currentProjectData(withThumbnail) {
+            const data = { version: 1, name: projectNameInput.value || 'Unbenannt', gridWidth, gridDepth, currentGridStep };
+            if (withThumbnail) data.thumbnail = generateThumbnail();
+            data.objects = interactableObjects.map(obj => serializeCleanObject(obj));
+            return data;
+        }
+
+        // Gleiche Umwandlung wie api.php (byteweise: alles außer A-Z a-z 0-9 _ - wird "_")
+        function serverFilename(name) {
+            const bytes = new TextEncoder().encode(name);
+            let out = '';
+            bytes.forEach(b => { const c = String.fromCharCode(b); out += /[A-Za-z0-9_-]/.test(c) ? c : '_'; });
+            return (out || 'Unbenannt').slice(0, 200) + '.json';
+        }
+
+        function saveProject() {
+            if (saveTarget === 'file' || !serverAvailable) return downloadProjectJson();
+            return saveProjectToServer(projectNameInput.value.trim() || 'Unbenannt');
+        }
+
+        // Dateiname für Downloads: Umlaute umschreiben, unter Windows verbotene Zeichen entfernen
+        function downloadName(base, ext) {
+            const map = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss' };
+            let name = (base || '').replace(/[äöüÄÖÜß]/g, ch => map[ch]).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+            name = name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[^\x20-\x7e]/g, '_').trim();
+            return (name || 'StackCAD') + ext;
+        }
+
+        function downloadProjectJson() {
+            const blob = new Blob([JSON.stringify(currentProjectData(false))], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = downloadName(projectNameInput.value, '.json');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000); // erst freigeben, wenn der Download läuft
+            markSaved('file');
+        }
+
+        async function saveProjectToServer(name) {
+            const filename = serverFilename(name);
+            try {
+                // Warnen, wenn dabei ein anderes Projekt mit gleichem Dateinamen überschrieben würde
+                if (filename !== lastServerFilename) {
+                    const res = await fetch('api.php?action=list&t=' + Date.now());
+                    if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                    const existing = await res.json();
+                    if (existing.some(p => p.filename === filename)) {
+                        const ok = await confirmDialog({
+                            title: 'Projekt überschreiben?',
+                            message: `Auf dem Server gibt es bereits ein Projekt mit dem Namen „${name}“. Soll es überschrieben werden?`,
+                            confirmLabel: 'Überschreiben',
+                            danger: true
+                        });
+                        if (!ok) return false;
+                    }
+                }
+                projectNameInput.value = name;
+                saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-blue-200';
+                saveStatusEl.innerText = '⏳ speichere …';
+                const res = await fetch('api.php?action=save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(currentProjectData(true))
+                });
+                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                lastServerFilename = filename;
+                markSaved('server');
+                return true;
+            } catch (err) {
+                console.error('Speichern auf dem Server fehlgeschlagen:', err);
+                updateSaveStatus('Speichern fehlgeschlagen');
+                setTimeout(() => updateSaveStatus(), 4000);
+                return false;
+            }
+        }
+
+        // --- Speichern unter (Server) ---
+        const saveAsModal = document.getElementById('saveAsModal');
+        const saveAsNameInput = document.getElementById('saveAsNameInput');
+        function openSaveAsModal() {
+            if (!serverAvailable) return;
+            saveAsNameInput.value = projectNameInput.value;
+            document.getElementById('saveAsStatus').innerText = '';
+            saveAsModal.classList.remove('hidden');
+            saveAsModal.classList.add('flex');
+            saveAsNameInput.focus();
+            saveAsNameInput.select();
+        }
+        function closeSaveAsModal() {
+            saveAsModal.classList.add('hidden');
+            saveAsModal.classList.remove('flex');
+        }
+        document.getElementById('btnCloseSaveAs').addEventListener('click', closeSaveAsModal);
+        document.getElementById('btnCancelSaveAs').addEventListener('click', closeSaveAsModal);
+        document.getElementById('btnDoSaveAs').addEventListener('click', async () => {
+            const name = saveAsNameInput.value.trim();
+            if (!name) { document.getElementById('saveAsStatus').innerText = 'Bitte einen Namen eingeben.'; return; }
+            closeSaveAsModal();
+            lastServerFilename = null; // "unter neuem Namen": immer auf Namenskonflikt prüfen
+            await saveProjectToServer(name);
+        });
+        saveAsNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('btnDoSaveAs').click();
+            if (e.key === 'Escape') closeSaveAsModal();
+        });
+
+        // --- STL-Export ---
+        function exportSTL(objs, suffix) {
+            if (!objs || objs.length === 0) return;
+            transformControl.detach();
+            cornerHandles.visible = false;
+            edgeHandles.visible = false;
+            dimensionGroup.visible = false;
+
+            const exporter = new STLExporter();
+            const exportScene = new THREE.Scene();
+            objs.forEach(obj => {
+                const featureEdges = obj.children.filter(c => c.userData && c.userData.isFeatureEdge);
+                featureEdges.forEach(e => obj.remove(e));
+                const clone = obj.clone();
+                clone.position.copy(obj.position);
+                clone.quaternion.copy(obj.quaternion);
+                clone.scale.copy(obj.scale);
+                exportScene.add(clone);
+                featureEdges.forEach(e => obj.add(e));
+            });
+
+            const result = exporter.parse(exportScene);
+            const blob = new Blob([result], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.style.display = 'none';
+            link.href = url;
+            link.download = downloadName((projectNameInput.value || 'StackCAD_Export') + suffix, '.stl');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+            cornerHandles.visible = true;
+            edgeHandles.visible = true;
+            dimensionGroup.visible = true;
+            if (!isFreeTransform && selectedObjects.length === 1) transformControl.attach(selectedObjects[0]);
+        }
 
         if (importJSONInput) {
             importJSONInput.addEventListener('change', (event) => {
@@ -1966,6 +2172,8 @@
                     try {
                         const parsed = JSON.parse(e.target.result);
                         loadProjectData(parsed, file.name.replace(/\.json$/i, ''));
+                        lastServerFilename = null;
+                        markClean('file');
                     } catch (err) {
                         console.error("Fehler beim Parsen der JSON-Datei:", err);
                     }
@@ -2090,15 +2298,6 @@
 
         // Was gerade importiert wird: { kind: 'svg' | 'image', name, data }
         let pendingImport = null;
-
-        document.getElementById('btnChoiceImportSvg').addEventListener('click', () => {
-            closeLoadModalFunc();
-            importSvgInput.click();
-        });
-        document.getElementById('btnChoiceImportImage').addEventListener('click', () => {
-            closeLoadModalFunc();
-            importImageInput.click();
-        });
 
         function openImportOptions(kind, fileName, data) {
             pendingImport = { kind, name: fileName, data };
@@ -2277,73 +2476,6 @@
             }
         });
 
-        if (btnDoSaveJson) {
-            btnDoSaveJson.addEventListener('click', () => {
-                const projectData = {
-                    version: 1, name: projectNameInput.value, gridWidth, gridDepth, currentGridStep,
-                    objects: interactableObjects.map(obj => serializeCleanObject(obj))
-                };
-                const blob = new Blob([JSON.stringify(projectData)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = (projectNameInput ? projectNameInput.value : 'Projekt') + '.json';
-                link.click();
-                URL.revokeObjectURL(url);
-                closeSaveModalFunc();
-            });
-        }
-
-        if (btnDoSaveStl) {
-            btnDoSaveStl.addEventListener('click', () => {
-                if (selectedObjects.length === 0) return;
-                
-                transformControl.detach();
-                cornerHandles.visible = false;
-                edgeHandles.visible = false;
-                dimensionGroup.visible = false;
-                
-                const exporter = new STLExporter();
-                const exportScene = new THREE.Scene();
-                
-                selectedObjects.forEach(obj => {
-                    const originalEmissive = obj.material.emissive.getHex();
-                    obj.material.emissive.setHex(0x000000); 
-                    
-                    const featureEdges = obj.children.filter(c => c.userData && c.userData.isFeatureEdge);
-                    featureEdges.forEach(e => obj.remove(e));
-
-                    const clone = obj.clone();
-                    clone.position.copy(obj.position);
-                    clone.quaternion.copy(obj.quaternion);
-                    clone.scale.copy(obj.scale);
-                    exportScene.add(clone);
-                    
-                    featureEdges.forEach(e => obj.add(e));
-                    obj.material.emissive.setHex(originalEmissive);
-                });
-                
-                const result = exporter.parse(exportScene);
-                const blob = new Blob([result], { type: 'text/plain' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.style.display = 'none';
-                link.href = url;
-                link.download = (projectNameInput ? projectNameInput.value : 'StackCAD_Export') + '.stl';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                
-                cornerHandles.visible = true;
-                edgeHandles.visible = true;
-                dimensionGroup.visible = true;
-                if (!isFreeTransform && selectedObjects.length === 1) {
-                    transformControl.attach(selectedObjects[0]);
-                }
-                closeSaveModalFunc();
-            });
-        }
-
         function loadProjectData(data, fallbackName) {
             if (data.gridWidth) gridWidth = data.gridWidth;
             if (data.gridDepth) gridDepth = data.gridDepth;
@@ -2383,9 +2515,7 @@
             if (projectNameInput) projectNameInput.value = data.name || fallbackName;
         }
 
-        // --- SERVER SPEICHERN & LADEN (via PHP) ---
-        const btnSaveProjectCloud = document.getElementById('btnSaveProjectCloud');
-        const btnLoadProjectCloud = document.getElementById('btnLoadProjectCloud');
+        // --- PROJEKTE AUF DEM SERVER (via PHP) ---
         const cloudModal = document.getElementById('cloudModal');
         const cloudProjectsGallery = document.getElementById('cloudProjectsGallery');
 
@@ -2405,39 +2535,7 @@
             return dataUrl;
         }
 
-        if (btnSaveProjectCloud) {
-            btnSaveProjectCloud.addEventListener('click', async () => {
-                const originalHtml = btnSaveProjectCloud.innerHTML;
-                btnSaveProjectCloud.innerHTML = '<span>⏳</span><span class="hidden xl:inline">Lädt...</span>';
-                
-                try {
-                    const name = projectNameInput.value || 'Unbenannt';
-                    const projectData = {
-                        version: 1, name, thumbnail: generateThumbnail(),
-                        gridWidth, gridDepth, currentGridStep, 
-                        objects: interactableObjects.map(obj => serializeCleanObject(obj))
-                    };
-                    
-                    const response = await fetch('api.php?action=save', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(projectData)
-                    });
-                    
-                    if (!response.ok) throw new Error('Server Fehler');
-                    
-                    btnSaveProjectCloud.innerHTML = '<span>✅</span><span class="hidden xl:inline">Gespeichert</span>';
-                    setTimeout(() => btnSaveProjectCloud.innerHTML = originalHtml, 2500);
-                } catch (e) {
-                    console.error("Fehler beim Speichern:", e);
-                    btnSaveProjectCloud.innerHTML = '<span>❌</span><span class="hidden xl:inline">Fehler</span>';
-                    setTimeout(() => btnSaveProjectCloud.innerHTML = originalHtml, 2500);
-                }
-            });
-        }
-
-        if (btnLoadProjectCloud) {
-            btnLoadProjectCloud.addEventListener('click', async () => {
+        async function openServerGallery() {
                 cloudModal.classList.remove('hidden'); cloudModal.classList.add('flex');
                 cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Lade Projekte vom Server...</div>';
                 
@@ -2486,6 +2584,8 @@
                             const res = await fetch('projects/' + encodeURIComponent(data.filename) + '?t=' + new Date().getTime());
                             const fullData = await res.json();
                             loadProjectData(fullData, fullData.name);
+                            lastServerFilename = data.filename;
+                            markClean('server');
                         };
                         cloudProjectsGallery.appendChild(card);
                     });
@@ -2493,7 +2593,6 @@
                     console.error("Fehler beim Laden:", error);
                     cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-red-500 py-8">Fehler beim Verbinden mit api.php.<br>Unterstützt dein Webserver PHP?</div>';
                 }
-            });
         }
         
         document.getElementById('btnCloseCloudModal').addEventListener('click', () => { cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex'); });
@@ -4244,6 +4343,7 @@
             if (historyStack.length > MAX_HISTORY) historyStack.shift();
             redoStack = [];
             updateUndoRedoButtons();
+            markDirty();
         }
 
         function restoreState(state) {
@@ -4273,6 +4373,7 @@
             });
             redoStack.push(currentState);
             restoreState(historyStack.pop());
+            markDirty();
         }
 
         function redo() {
@@ -4285,6 +4386,7 @@
             });
             historyStack.push(currentState);
             restoreState(redoStack.pop());
+            markDirty();
         }
 
         function updateUndoRedoButtons() {
@@ -4854,6 +4956,13 @@
         animate();
         updateTransformModeUI('free');
         saveState();
+        markClean(null);
+        // Server gilt nur als verfügbar, wenn api.php wirklich ausgeführt wird (ohne PHP käme der Quelltext zurück)
+        fetch('api.php?action=gen_list')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => { serverAvailable = Array.isArray(data); })
+            .catch(() => { serverAvailable = false; })
+            .finally(() => updateSaveStatus());
     </script>
 </body>
 </html>

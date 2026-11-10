@@ -17,6 +17,19 @@ php -S localhost:8000
 Danach http://localhost:8000 öffnen. Projekte landen im Ordner `projects/`,
 Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 
+## Bedienung: Projekt, Import und Export
+
+| Toolbar        | Zweck |
+|----------------|-------|
+| **Neu**        | Leeres Projekt (fragt bei ungespeicherten Änderungen nach) |
+| **Öffnen ▾**   | Projekt vom Server (`projects/`) oder als `.json` vom Computer öffnen – ersetzt die Szene |
+| **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
+| **Import ▾**   | Fügt der Szene etwas hinzu: STL/OBJ, SVG (extrudiert), PNG/JPG (Relief) |
+| **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |
+
+Neben dem Projektnamen zeigt ein Status, ob es ungespeicherte Änderungen gibt.
+Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O** öffnen.
+
 ## Aufbau
 
 | Datei         | Zweck                                                       |
