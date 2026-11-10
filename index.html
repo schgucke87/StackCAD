@@ -637,6 +637,9 @@
                         <span id="bevelSegmentsLabel" class="font-mono font-semibold text-blue-600 dark:text-blue-400">6</span>
                     </div>
                     <input type="range" id="bevelSegmentsSlider" min="1" max="64" step="1" value="6" class="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg">
+                    <label class="flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer" title="Wo drei gerundete Kanten zusammentreffen, entsteht eine glatte Kugelecke">
+                        <input type="checkbox" id="bevelRoundCorners" class="accent-blue-600" checked> Ecken kugelförmig abrunden
+                    </label>
                 </div>
 
                 <div id="edgeSelectHint" class="hidden flex-col gap-1.5 text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 p-2 rounded-lg">
@@ -716,6 +719,7 @@
         import { STLLoader } from 'three/addons/loaders/STLLoader.js';
         import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
         import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+        import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
         import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
         import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1798,6 +1802,7 @@
                 bevelMode: origUserData.bevelMode,
                 bevelRadius: origUserData.bevelRadius,
                 bevelSegments: origUserData.bevelSegments,
+                roundCorners: origUserData.roundCorners,
                 activeEdges: origUserData.activeEdges ? [...origUserData.activeEdges] : undefined,
                 edgeKeys: origUserData.edgeKeys ? [...origUserData.edgeKeys] : undefined,
                 edgeSearch: origUserData.edgeSearch ? { ...origUserData.edgeSearch } : undefined,
@@ -3728,6 +3733,76 @@
             return out;
         }
 
+        // Kugelecken: Wo genau drei gerundete gerade Außenkanten an einer Ecke mit drei Flächen
+        // zusammentreffen, wird der Eckbereich durch ein Kugelstück ersetzt. Die Kugel (Radius r)
+        // berührt alle drei Flächen; ihr Mittelpunkt liegt auf den Achsen der drei Kantenrundungen.
+        function findRoundCorners(allEdges, chosen, r) {
+            const keyset = new Set(chosen.map(e => e.key));
+            const byV = new Map();
+            const add = (pu, ps, e, dir) => {
+                const k = edgeKeyOf(pu);
+                let c = byV.get(k);
+                if (!c) byV.set(k, c = { V: ps, items: [] });
+                c.items.push({ e, dir });
+            };
+            allEdges.forEach(e => {
+                if (e.type === 'line') {
+                    add(e.p0u, e.p0s, e, e.d.clone());
+                    add(e.p1u, e.p1s, e, e.d.clone().negate());
+                } else if (!e.closed) {
+                    add(e.pointsU[0], e.pointsS[0], e, null);
+                    add(e.pointsU[e.pointsU.length - 1], e.pointsS[e.pointsS.length - 1], e, null);
+                }
+            });
+            const corners = [];
+            byV.forEach(({ V, items }) => {
+                if (items.length !== 3) return;
+                if (!items.every(it => it.e.type === 'line' && it.e.convex && keyset.has(it.e.key))) return;
+                const normals = [];
+                items.forEach(it => [it.e.n1, it.e.n2].forEach(n => { if (!normals.some(m => m.dot(n) > 0.9995)) normals.push(n); }));
+                if (normals.length !== 3) return;
+                const M = new THREE.Matrix3().set(
+                    normals[0].x, normals[0].y, normals[0].z,
+                    normals[1].x, normals[1].y, normals[1].z,
+                    normals[2].x, normals[2].y, normals[2].z);
+                if (Math.abs(M.determinant()) < 1e-6) return;
+                const b = new THREE.Vector3(...normals.map(n => n.dot(V) - r));
+                const c = b.applyMatrix3(M.clone().invert());
+                corners.push({ V, c, normals, dirs: items.map(it => it.dir) });
+            });
+            return corners;
+        }
+
+        // Eckbereich (zwischen Ecke und den Ebenen durch den Kugelmittelpunkt) minus Kugel
+        function buildCornerCutter(corner, r, segments, evaluator) {
+            const delta = 0.05;
+            const planes = [
+                ...corner.normals.map(n => ({ n, d: n.dot(corner.V) + delta })),
+                ...corner.dirs.map(dir => ({ n: dir, d: dir.dot(corner.c) }))
+            ];
+            const pts = [];
+            for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) for (let k = j + 1; k < planes.length; k++) {
+                const A = planes[i], B = planes[j], C = planes[k];
+                const M = new THREE.Matrix3().set(A.n.x, A.n.y, A.n.z, B.n.x, B.n.y, B.n.z, C.n.x, C.n.y, C.n.z);
+                if (Math.abs(M.determinant()) < 1e-9) continue;
+                const p = new THREE.Vector3(A.d, B.d, C.d).applyMatrix3(M.invert());
+                if (planes.every(q => q.n.dot(p) <= q.d + 1e-6) && !pts.some(o => o.distanceToSquared(p) < 1e-10)) pts.push(p);
+            }
+            if (pts.length < 4) return null;
+            const zone = new ConvexGeometry(pts);
+            // Kugel aus gleichmäßigen Dreiecken (ohne Pole – dort hätte die CSG-Berechnung Probleme).
+            // Minimal größer als r, damit sie Flächen und Kantenrundungen schneidet statt sie nur zu berühren.
+            const sphere = new THREE.IcosahedronGeometry(r + 0.03, segments <= 3 ? 2 : segments <= 8 ? 3 : 4);
+            sphere.deleteAttribute('uv');
+            sphere.translate(corner.c.x, corner.c.y, corner.c.z);
+            const zoneBrush = new Brush(zone), sphereBrush = new Brush(sphere);
+            zoneBrush.updateMatrixWorld(); sphereBrush.updateMatrixWorld();
+            const cutter = evaluator.evaluate(zoneBrush, sphereBrush, SUBTRACTION);
+            const brush = new Brush(removeSliverTriangles(cutter.geometry));
+            brush.updateMatrixWorld();
+            return brush;
+        }
+
         function rebuildEdgeBevel(obj) {
             let warning = '';
             const ud = obj.userData;
@@ -3797,12 +3872,20 @@
                         : '';
 
                 // erst außen abtragen, dann innen auffüllen
-                [...chosen.filter(e => e.convex), ...chosen.filter(e => !e.convex)].forEach(e => {
-                    const cutter = e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments);
-                    const result = evaluator.evaluate(brush, cutter, e.convex ? SUBTRACTION : ADDITION);
+                const apply = (cutter, op) => {
+                    const result = evaluator.evaluate(brush, cutter, op);
                     brush = new Brush(removeSliverTriangles(result.geometry));
                     brush.updateMatrixWorld();
-                });
+                };
+                chosen.filter(e => e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), SUBTRACTION));
+                // Kugelecken (nur bei Rundung, abschaltbar)
+                if (mode === 'fillet' && ud.roundCorners !== false) {
+                    findRoundCorners(edges, chosen, r).forEach(corner => {
+                        const cutter = buildCornerCutter(corner, r, segments, evaluator);
+                        if (cutter) apply(cutter, SUBTRACTION);
+                    });
+                }
+                chosen.filter(e => !e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), ADDITION));
                 newGeo = brush.geometry;
                 if (!newGeo.attributes.position || newGeo.attributes.position.count === 0) {
                     throw new Error('Das Ergebnis ist leer – der Radius ist vermutlich zu groß.');
@@ -3956,6 +4039,7 @@
                     const segments = sel.userData.bevelSegments || 6;
                     bevelSegmentsSlider.value = segments;
                     bevelSegmentsLabel.innerText = segments;
+                    bevelRoundCorners.checked = sel.userData.roundCorners !== false;
                 }
             }
 
@@ -4034,6 +4118,15 @@
             bevelRadiusLabel.innerText = `${Number(sel.userData.bevelRadius).toFixed(2)} mm`;
             scheduleBevelRebuild(sel);
         });
+        const bevelRoundCorners = document.getElementById('bevelRoundCorners');
+        bevelRoundCorners.addEventListener('change', () => {
+            if (selectedObjects.length !== 1) return;
+            const sel = selectedObjects[0];
+            sel.userData.roundCorners = bevelRoundCorners.checked;
+            rebuildObjectBevelGeometry(sel);
+            if (typeof saveState === 'function') saveState();
+        });
+
         bevelSegmentsSlider.addEventListener('input', (e) => {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
