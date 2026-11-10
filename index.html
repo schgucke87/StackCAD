@@ -450,6 +450,10 @@
                 <button id="btnCloseGeneratorModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
             <div id="generatorModalDescription" class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2"></div>
+            <div id="generatorPreviewWrap" class="relative shrink-0 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-800">
+                <canvas id="generatorPreview" class="block w-full h-40"></canvas>
+                <span id="generatorPreviewInfo" class="absolute left-2 bottom-1.5 right-2 text-[10px] font-mono text-slate-300 pointer-events-none"></span>
+            </div>
             <div id="generatorForm" class="flex flex-col gap-3 text-xs overflow-y-auto"></div>
             <span id="generatorStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1017,13 +1021,117 @@
 
             generatorModal.classList.remove('hidden');
             generatorModal.classList.add('flex');
+
+            const showPreview = plugin.preview !== false;
+            generatorPreviewWrap.classList.toggle('hidden', !showPreview);
+            if (showPreview) {
+                startGeneratorPreview();
+                updateGeneratorPreview();
+            }
         }
 
         function closeGeneratorModal() {
             generatorModal.classList.add('hidden');
             generatorModal.classList.remove('flex');
             activeGenerator = null;
+            stopGeneratorPreview();
         }
+
+        // ---------- Live-Vorschau im Generator-Dialog ----------
+        const generatorPreviewWrap = document.getElementById('generatorPreviewWrap');
+        const generatorPreviewCanvas = document.getElementById('generatorPreview');
+        const generatorPreviewInfo = document.getElementById('generatorPreviewInfo');
+        const preview = { renderer: null, scene: null, camera: null, mesh: null, raf: 0, timer: 0, token: 0, last: null };
+
+        // Normalisiert das Ergebnis eines Plugins zu { geometry, name }
+        async function runGenerator(plugin, params) {
+            const result = await plugin.generate(params, generatorContext);
+            const geometry = result && result.isBufferGeometry ? result : result && result.geometry;
+            if (!geometry || !geometry.isBufferGeometry) throw new Error('Der Generator hat keine Geometrie geliefert.');
+            if (!geometry.attributes.normal) geometry.computeVertexNormals();
+            return { geometry, name: result && !result.isBufferGeometry ? result.name : undefined };
+        }
+
+        function startGeneratorPreview() {
+            if (!preview.renderer) {
+                preview.renderer = new THREE.WebGLRenderer({ canvas: generatorPreviewCanvas, antialias: true });
+                preview.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                preview.scene = new THREE.Scene();
+                preview.scene.background = new THREE.Color(0x1e293b);
+                preview.scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+                const key = new THREE.DirectionalLight(0xffffff, 1.2);
+                key.position.set(120, 250, 150);
+                const back = new THREE.DirectionalLight(0xffffff, 0.6);
+                back.position.set(-150, 120, -150);
+                preview.scene.add(key, back);
+                preview.camera = new THREE.PerspectiveCamera(35, 2, 0.1, 10000);
+                preview.mesh = new THREE.Mesh(new THREE.BufferGeometry(), getDefaultMaterial());
+                preview.scene.add(preview.mesh);
+            }
+            const w = generatorPreviewCanvas.clientWidth || 320, h = generatorPreviewCanvas.clientHeight || 160;
+            preview.renderer.setSize(w, h, false);
+            preview.camera.aspect = w / h;
+            preview.camera.updateProjectionMatrix();
+            preview.mesh.visible = false;
+            generatorPreviewInfo.innerText = '';
+            cancelAnimationFrame(preview.raf);
+            const loop = () => {
+                preview.mesh.rotation.y += 0.008;
+                preview.renderer.render(preview.scene, preview.camera);
+                preview.raf = requestAnimationFrame(loop);
+            };
+            loop();
+        }
+
+        function stopGeneratorPreview() {
+            cancelAnimationFrame(preview.raf);
+            clearTimeout(preview.timer);
+            preview.token++;
+            if (preview.last) { preview.last.geometry.dispose(); preview.last = null; }
+            if (preview.mesh) preview.mesh.geometry = new THREE.BufferGeometry();
+        }
+
+        function updateGeneratorPreview() {
+            const plugin = activeGenerator;
+            if (!plugin || plugin.preview === false) return;
+            clearTimeout(preview.timer);
+            preview.timer = setTimeout(async () => {
+                const token = ++preview.token;
+                const params = readGeneratorParams(plugin);
+                const key = JSON.stringify(params);
+                generatorPreviewInfo.innerText = 'Erzeuge Vorschau …';
+                try {
+                    const result = await runGenerator(plugin, params);
+                    if (token !== preview.token || plugin !== activeGenerator) { result.geometry.dispose(); return; }
+                    if (preview.last) preview.last.geometry.dispose();
+                    preview.last = { key, ...result };
+
+                    // Objekt mittig darstellen und Kamera auf seine Größe einstellen
+                    const geo = result.geometry;
+                    geo.computeBoundingBox();
+                    const size = geo.boundingBox.getSize(new THREE.Vector3());
+                    const center = geo.boundingBox.getCenter(new THREE.Vector3());
+                    preview.mesh.geometry = geo;
+                    geo.translate(-center.x, -center.y, -center.z);
+                    preview.mesh.visible = true;
+                    const radius = Math.max(size.length() / 2, 1);
+                    const dist = radius / Math.sin(THREE.MathUtils.degToRad(preview.camera.fov / 2)) * 0.95;
+                    preview.camera.position.set(0, dist * 0.55, dist * 0.85);
+                    preview.camera.lookAt(0, 0, 0);
+                    preview.mesh.material.opacity = 1;
+                    preview.mesh.material.transparent = false;
+                    generatorPreviewInfo.innerText = `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} mm (B × T × H)`;
+                } catch (err) {
+                    if (token !== preview.token) return;
+                    preview.mesh.material.transparent = true;
+                    preview.mesh.material.opacity = 0.25;
+                    generatorPreviewInfo.innerText = '⚠️ ' + err.message;
+                }
+            }, preview.last ? 300 : 0);
+        }
+
+        generatorForm.addEventListener('input', updateGeneratorPreview);
+        generatorForm.addEventListener('change', updateGeneratorPreview);
         document.getElementById('btnCloseGeneratorModal').addEventListener('click', closeGeneratorModal);
         document.getElementById('btnCancelGeneratorModal').addEventListener('click', closeGeneratorModal);
 
@@ -1050,10 +1158,12 @@
             btnRunGenerator.disabled = true;
             generatorStatus.innerText = 'Erzeuge …';
             try {
-                const result = await plugin.generate(readGeneratorParams(plugin), generatorContext);
-                const geometry = result && result.isBufferGeometry ? result : result && result.geometry;
-                if (!geometry || !geometry.isBufferGeometry) throw new Error('Der Generator hat keine Geometrie geliefert.');
-                if (!geometry.attributes.normal) geometry.computeVertexNormals();
+                const params = readGeneratorParams(plugin);
+                // Ist die Vorschau aktuell, wird ihr Objekt übernommen statt neu erzeugt
+                const result = preview.last && preview.last.key === JSON.stringify(params)
+                    ? { geometry: preview.last.geometry.clone(), name: preview.last.name }
+                    : await runGenerator(plugin, params);
+                const geometry = result.geometry;
                 addObject(geometry, 'generator');
                 const created = interactableObjects[interactableObjects.length - 1];
                 created.userData.name = (result && result.name) || `${plugin.name} ${objectCounter - 1}`;

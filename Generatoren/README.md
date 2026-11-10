@@ -14,6 +14,7 @@ export default {
     name: 'Mein Generator',          // Pflicht: Name auf dem Button
     icon: '🧩',                      // optional: Emoji
     description: 'Kurze Erklärung',  // optional: Tooltip und Text im Dialog
+    preview: true,                   // optional: Live-Vorschau im Dialog (false bei sehr rechenintensiven Generatoren)
     params: [                        // optional: Eingabefelder im Dialog
         { key: 'breite', label: 'Breite (mm)', type: 'number', default: 20, min: 1, max: 200, step: 1 }
     ],
