@@ -442,86 +442,19 @@
         </div>
     </div>
 
-    <!-- MODAL FÜR ZAHNRAD-GENERATOR -->
-    <div id="gearModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
+    <!-- MODAL FÜR GENERATOR-PLUGINS (Felder werden aus dem Plugin erzeugt) -->
+    <div id="generatorModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4 max-h-[90vh]">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                    <span>⚙️</span> Zahnrad-Generator
-                </h3>
-                <button id="btnCloseGearModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+                <h3 id="generatorModalTitle" class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">Generator</h3>
+                <button id="btnCloseGeneratorModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
-            
-            <div class="flex flex-col gap-3 text-xs">
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Anzahl Zähne:</label>
-                    <input type="number" id="inputGearTeeth" min="6" max="64" step="1" value="16" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Modul (Größe):</label>
-                    <input type="number" id="inputGearModule" min="0.5" max="5.0" step="0.5" value="1.5" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Dicke (Höhe in mm):</label>
-                    <input type="number" id="inputGearHeight" min="2" max="50" step="1" value="10" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Wellenbohrung-Durchmesser (mm):</label>
-                    <input type="number" id="inputGearHole" min="0" max="30" step="1" value="6" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                </div>
-            </div>
-
+            <div id="generatorModalDescription" class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2"></div>
+            <div id="generatorForm" class="flex flex-col gap-3 text-xs overflow-y-auto"></div>
+            <span id="generatorStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="btnCancelGearModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
-                <button id="btnGenerateGear" class="px-4 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded-lg shadow cursor-pointer">Zahnrad generieren</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL FÜR TEXTGENERATOR -->
-    <div id="textModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>🔤</span> Textgenerator</h3>
-                <button id="btnCloseTextModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
-            </div>
-            <div class="flex flex-col gap-3 text-xs">
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Text (mehrere Zeilen möglich):</label>
-                    <textarea id="inputTextContent" rows="3" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">Hallo</textarea>
-                </div>
-                <div>
-                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Schriftart:</label>
-                    <select id="inputTextFont" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
-                        <option value="helvetiker_bold.typeface.json">Helvetica Fett</option>
-                        <option value="helvetiker_regular.typeface.json">Helvetica</option>
-                        <option value="optimer_bold.typeface.json">Optimer Fett</option>
-                        <option value="optimer_regular.typeface.json">Optimer</option>
-                        <option value="gentilis_bold.typeface.json">Gentilis Fett</option>
-                        <option value="gentilis_regular.typeface.json">Gentilis</option>
-                        <option value="droid/droid_sans_bold.typeface.json">Droid Sans Fett</option>
-                        <option value="droid/droid_sans_regular.typeface.json">Droid Sans</option>
-                        <option value="droid/droid_serif_bold.typeface.json">Droid Serif Fett</option>
-                    </select>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Schrifthöhe (mm):</label>
-                        <input type="number" id="inputTextSize" min="2" max="200" step="1" value="20" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Dicke (mm):</label>
-                        <input type="number" id="inputTextDepth" min="0.5" max="100" step="0.5" value="5" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    </div>
-                </div>
-                <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
-                    <input type="checkbox" id="inputTextUpright" class="accent-blue-600"> Aufrecht stehend (statt flach liegend)
-                </label>
-                <span id="textGenStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="btnCancelTextModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
-                <button id="btnGenerateText" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow cursor-pointer">Text erzeugen</button>
+                <button id="btnCancelGeneratorModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnRunGenerator" class="px-4 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded-lg shadow cursor-pointer disabled:opacity-50">Erzeugen</button>
             </div>
         </div>
     </div>
@@ -607,16 +540,12 @@
                 </button>
             </div>
 
-            <!-- GENERATOREN BIBLIOTHEK -->
-            <div id="sectionGenerators" class="grid grid-cols-2 gap-2 hidden">
-                <button id="openGearModal" class="bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 hover:border-amber-300 dark:hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">⚙️</span>
-                    <span>Zahnrad</span>
-                </button>
-                <button id="openTextModal" class="bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 hover:border-amber-300 dark:hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🔤</span>
-                    <span>Textgenerator</span>
-                </button>
+            <!-- GENERATOREN (Plugins aus dem Ordner Generatoren/) -->
+            <div id="sectionGenerators" class="flex flex-col gap-2 hidden">
+                <div id="generatorsGallery" class="grid grid-cols-2 gap-2 text-xs">
+                    <!-- Wird beim ersten Öffnen des Reiters geladen -->
+                </div>
+                <button id="btnReloadGenerators" class="self-end text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Ordner Generatoren/ neu einlesen">↻ Neu laden</button>
             </div>
 
             <!-- TOOLS BIBLIOTHEK -->
@@ -892,16 +821,6 @@
         const inputGridDepth = document.getElementById('inputGridDepth');
         const presetGridButtons = document.querySelectorAll('.preset-grid-btn');
 
-        const gearModal = document.getElementById('gearModal');
-        const openGearModal = document.getElementById('openGearModal');
-        const btnCloseGearModal = document.getElementById('btnCloseGearModal');
-        const btnCancelGearModal = document.getElementById('btnCancelGearModal');
-        const btnGenerateGear = document.getElementById('btnGenerateGear');
-        const inputGearTeeth = document.getElementById('inputGearTeeth');
-        const inputGearModule = document.getElementById('inputGearModule');
-        const inputGearHeight = document.getElementById('inputGearHeight');
-        const inputGearHole = document.getElementById('inputGearHole');
-
         const TAB_ACTIVE_CLASS = 'flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all';
         const TAB_INACTIVE_CLASS = 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all';
         const tabs = {
@@ -917,71 +836,16 @@
                 t.section.classList.toggle('hidden', id !== activeTabId);
             });
             if (activeTabId === 'favorites' && typeof loadFavorites === 'function') loadFavorites();
+            if (activeTabId === 'generators' && typeof loadGenerators === 'function' && !generatorsLoaded) loadGenerators();
         }
 
         Object.keys(tabs).forEach(id => tabs[id].tab.addEventListener('click', () => switchTab(id)));
 
-        openGearModal.addEventListener('click', () => {
-            gearModal.classList.remove('hidden');
-            gearModal.classList.add('flex');
-        });
-        btnCloseGearModal.addEventListener('click', () => gearModal.classList.add('hidden'));
-        btnCancelGearModal.addEventListener('click', () => gearModal.classList.add('hidden'));
-
-        btnGenerateGear.addEventListener('click', () => {
-            const teeth = parseInt(inputGearTeeth.value) || 16;
-            const mod = parseFloat(inputGearModule.value) || 1.5;
-            const height = parseFloat(inputGearHeight.value) || 10;
-            const holeDia = parseFloat(inputGearHole.value) || 6;
-
-            const pitchRadius = (teeth * mod) / 2;
-            const addendum = mod;
-            const dedendum = 1.25 * mod;
-            const outerRadius = pitchRadius + addendum;
-            const rootRadius = pitchRadius - dedendum;
-
-            const shape = new THREE.Shape();
-            const angleStep = (Math.PI * 2) / teeth;
-
-            for (let i = 0; i < teeth; i++) {
-                const a0 = i * angleStep;
-                const a1 = a0 + angleStep * 0.25;
-                const a2 = a0 + angleStep * 0.5;
-                const a3 = a0 + angleStep * 0.75;
-                const a4 = a0 + angleStep;
-
-                const p0 = new THREE.Vector2(Math.cos(a0) * rootRadius, Math.sin(a0) * rootRadius);
-                const p1 = new THREE.Vector2(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
-                const p2 = new THREE.Vector2(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
-                const p3 = new THREE.Vector2(Math.cos(a3) * rootRadius, Math.sin(a3) * rootRadius);
-                const p4 = new THREE.Vector2(Math.cos(a4) * rootRadius, Math.sin(a4) * rootRadius);
-
-                if (i === 0) shape.moveTo(p0.x, p0.y);
-                shape.lineTo(p1.x, p1.y);
-                shape.lineTo(p2.x, p2.y);
-                shape.lineTo(p3.x, p3.y);
-                shape.lineTo(p4.x, p4.y);
-            }
-
-            if (holeDia > 0) {
-                const holePath = new THREE.Path();
-                holePath.absarc(0, 0, holeDia / 2, 0, Math.PI * 2, true);
-                shape.holes.push(holePath);
-            }
-
-            const extrudeSettings = { depth: height, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.5, bevelThickness: 0.5 };
-            const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-            geometry.center();
-            geometry.computeVertexNormals();
-
-            addObject(geometry, 'gear');
-            gearModal.classList.add('hidden');
-            gearModal.classList.remove('flex');
-        });
-
-        // ---------- TEXTGENERATOR ----------
-        const textModal = document.getElementById('textModal');
-        const textGenStatus = document.getElementById('textGenStatus');
+        // =========================================================================
+        // GENERATOR-PLUGINS: jede .js-Datei im Ordner Generatoren/ ist ein Generator
+        // (Aufbau siehe Generatoren/README.md)
+        // =========================================================================
+        const GENERATOR_DIR = 'Generatoren/';
         const FONT_BASE = 'https://unpkg.com/three@0.164.0/examples/fonts/';
         const fontLoader = new FontLoader();
         const fontCache = {};
@@ -995,61 +859,210 @@
             return fontCache[file];
         }
 
-        // Unbekannte Zeichen ersetzen (ä -> ae) oder weglassen
-        function sanitizeForFont(line, font) {
-            const repl = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss', '€': 'EUR' };
-            return [...line].map(ch => {
-                if (font.data.glyphs[ch]) return ch;
-                return repl[ch] !== undefined ? repl[ch] : '';
-            }).join('');
+        // Was ein Plugin in generate(params, ctx) als ctx bekommt
+        const generatorContext = {
+            THREE, BufferGeometryUtils, TextGeometry, loadFont,
+            Brush, Evaluator, ADDITION, SUBTRACTION,
+            gridStep: () => currentGridStep
+        };
+
+        const generatorsGallery = document.getElementById('generatorsGallery');
+        const generatorModal = document.getElementById('generatorModal');
+        const generatorForm = document.getElementById('generatorForm');
+        const generatorStatus = document.getElementById('generatorStatus');
+        const btnRunGenerator = document.getElementById('btnRunGenerator');
+        let generatorsLoaded = false;
+        let activeGenerator = null;
+
+        function showGeneratorsMessage(text, isError = false) {
+            generatorsGallery.innerHTML = '';
+            const msg = document.createElement('div');
+            msg.className = `col-span-full text-center py-4 text-[11px] ${isError ? 'text-red-500' : 'text-slate-400 italic'}`;
+            msg.innerText = text;
+            generatorsGallery.appendChild(msg);
         }
 
-        const openTextModal = () => { textGenStatus.innerText = ''; textModal.classList.remove('hidden'); textModal.classList.add('flex'); };
-        const closeTextModal = () => { textModal.classList.add('hidden'); textModal.classList.remove('flex'); };
-        document.getElementById('openTextModal').addEventListener('click', openTextModal);
-        document.getElementById('btnCloseTextModal').addEventListener('click', closeTextModal);
-        document.getElementById('btnCancelTextModal').addEventListener('click', closeTextModal);
-
-        document.getElementById('btnGenerateText').addEventListener('click', async () => {
-            const raw = document.getElementById('inputTextContent').value;
-            const fontFile = document.getElementById('inputTextFont').value;
-            const size = Math.max(2, parseFloat(document.getElementById('inputTextSize').value) || 20);
-            const depth = Math.max(0.5, parseFloat(document.getElementById('inputTextDepth').value) || 5);
-            const upright = document.getElementById('inputTextUpright').checked;
-
-            if (!raw.trim()) { textGenStatus.innerText = 'Bitte einen Text eingeben.'; return; }
-            textGenStatus.innerText = 'Lade Schriftart …';
-
+        // Dateiliste: bevorzugt über api.php, sonst über Generatoren/index.json (für Server ohne PHP)
+        async function fetchGeneratorList() {
             try {
-                const font = await loadFont(fontFile);
-                const lines = raw.split('\n').map(l => sanitizeForFont(l, font)).filter(l => l.trim() !== '');
-                if (lines.length === 0) { textGenStatus.innerText = 'Keine darstellbaren Zeichen gefunden.'; return; }
+                const res = await fetch('api.php?action=gen_list&t=' + Date.now());
+                if (res.ok) return await res.json();
+            } catch (e) { /* weiter mit Fallback */ }
+            const res = await fetch(GENERATOR_DIR + 'index.json?t=' + Date.now());
+            if (!res.ok) throw new Error('Keine Generator-Liste gefunden');
+            return (await res.json()).map(f => (typeof f === 'string' ? { filename: f } : f));
+        }
 
-                const lineHeight = size * 1.35;
-                const geos = lines.map((line, i) => {
-                    const g = new TextGeometry(line, { font, size, depth, height: depth, curveSegments: 6, bevelEnabled: false });
-                    g.computeBoundingBox();
-                    const bb = g.boundingBox;
-                    g.translate(-(bb.min.x + bb.max.x) / 2, -i * lineHeight, 0);
-                    return g;
-                });
+        function validatePlugin(def, filename) {
+            if (!def || typeof def !== 'object') throw new Error('kein "export default {...}"');
+            if (typeof def.name !== 'string' || !def.name) throw new Error('"name" fehlt');
+            if (typeof def.generate !== 'function') throw new Error('"generate" ist keine Funktion');
+            if (def.params !== undefined && !Array.isArray(def.params)) throw new Error('"params" muss eine Liste sein');
+            return { id: filename.replace(/\.js$/, ''), icon: '🧩', description: '', params: [], ...def };
+        }
 
-                const geometry = geos.length === 1 ? geos[0] : BufferGeometryUtils.mergeGeometries(geos, false);
-                geometry.center();
-                if (!upright) geometry.rotateX(-Math.PI / 2);
-                geometry.computeVertexNormals();
-                geometry.computeBoundingBox();
-
-                addObject(geometry, 'text');
-                const created = interactableObjects[interactableObjects.length - 1];
-                const preview = lines[0].length > 16 ? lines[0].slice(0, 16) + '…' : lines[0];
-                created.userData.name = `Text "${preview}"`;
-                updateObjectList();
-
-                closeTextModal();
+        async function loadGenerators() {
+            generatorsLoaded = true;
+            showGeneratorsMessage('Lade Generatoren …');
+            let files;
+            try {
+                files = await fetchGeneratorList();
             } catch (err) {
-                console.error('Textgenerator-Fehler:', err);
-                textGenStatus.innerText = 'Fehler: Schriftart konnte nicht geladen werden (Internetverbindung?).';
+                console.error('Generator-Liste konnte nicht geladen werden:', err);
+                generatorsLoaded = false;
+                showGeneratorsMessage('Generatoren konnten nicht geladen werden. Sie benötigen einen Webserver mit api.php (oder Generatoren/index.json).', true);
+                return;
+            }
+            if (!Array.isArray(files) || files.length === 0) {
+                showGeneratorsMessage('Keine Generatoren im Ordner Generatoren/ gefunden.');
+                return;
+            }
+
+            const results = await Promise.all(files.map(async f => {
+                const filename = f.filename;
+                if (!/^[A-Za-z0-9_-]+\.js$/.test(filename)) return { filename, error: 'ungültiger Dateiname' };
+                try {
+                    const url = new URL(GENERATOR_DIR + filename + '?v=' + (f.mtime || Date.now()), location.href);
+                    const mod = await import(url.href);
+                    return { filename, plugin: validatePlugin(mod.default, filename) };
+                } catch (err) {
+                    console.error(`Generator ${filename} fehlerhaft:`, err);
+                    return { filename, error: err.message };
+                }
+            }));
+
+            generatorsGallery.innerHTML = '';
+            results.sort((a, b) => (a.plugin ? a.plugin.name : a.filename).localeCompare(b.plugin ? b.plugin.name : b.filename, 'de'));
+            results.forEach(r => {
+                const btn = document.createElement('button');
+                const icon = document.createElement('span');
+                const label = document.createElement('span');
+                icon.className = 'text-2xl';
+                if (r.plugin) {
+                    btn.className = 'bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 hover:border-amber-300 dark:hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs';
+                    btn.title = r.plugin.description || r.plugin.name;
+                    icon.innerText = r.plugin.icon;
+                    label.innerText = r.plugin.name;
+                    btn.addEventListener('click', () => openGeneratorModal(r.plugin));
+                } else {
+                    btn.className = 'bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-red-600 dark:text-red-300 font-medium py-2.5 px-3 rounded-xl flex flex-col items-center gap-1 text-[11px] cursor-help';
+                    btn.title = `${r.filename}: ${r.error}`;
+                    icon.innerText = '⚠️';
+                    label.innerText = r.filename;
+                }
+                label.className = 'text-center leading-tight';
+                btn.append(icon, label);
+                generatorsGallery.appendChild(btn);
+            });
+        }
+
+        document.getElementById('btnReloadGenerators').addEventListener('click', loadGenerators);
+
+        const inputClass = 'w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+        // Formular aus der Parameter-Beschreibung des Plugins bauen
+        function openGeneratorModal(plugin) {
+            activeGenerator = plugin;
+            document.getElementById('generatorModalTitle').innerText = `${plugin.icon} ${plugin.name}`;
+            document.getElementById('generatorModalDescription').innerText = plugin.description || '';
+            generatorStatus.innerText = '';
+            btnRunGenerator.disabled = false;
+            generatorForm.innerHTML = '';
+
+            plugin.params.forEach(param => {
+                const wrap = document.createElement('div');
+                const id = 'genParam_' + param.key;
+                let input;
+                if (param.type === 'checkbox') {
+                    wrap.className = 'flex items-center gap-2 text-slate-600 dark:text-slate-300';
+                    input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.className = 'accent-blue-600';
+                    input.checked = !!param.default;
+                    const lbl = document.createElement('label');
+                    lbl.htmlFor = id;
+                    lbl.className = 'cursor-pointer';
+                    lbl.innerText = param.label || param.key;
+                    input.id = id;
+                    wrap.append(input, lbl);
+                } else {
+                    const lbl = document.createElement('label');
+                    lbl.htmlFor = id;
+                    lbl.className = 'block text-slate-500 dark:text-slate-400 font-medium mb-1';
+                    lbl.innerText = param.label || param.key;
+                    if (param.type === 'select') {
+                        input = document.createElement('select');
+                        (param.options || []).forEach(o => {
+                            const opt = document.createElement('option');
+                            opt.value = typeof o === 'object' ? o.value : o;
+                            opt.innerText = typeof o === 'object' ? (o.label ?? o.value) : o;
+                            input.appendChild(opt);
+                        });
+                    } else if (param.type === 'textarea') {
+                        input = document.createElement('textarea');
+                        input.rows = param.rows || 3;
+                    } else {
+                        input = document.createElement('input');
+                        input.type = param.type === 'number' ? 'number' : 'text';
+                        ['min', 'max', 'step'].forEach(k => { if (param[k] !== undefined) input[k] = param[k]; });
+                    }
+                    input.className = inputClass;
+                    input.id = id;
+                    if (param.default !== undefined) input.value = param.default;
+                    wrap.append(lbl, input);
+                }
+                input.dataset.key = param.key;
+                generatorForm.appendChild(wrap);
+            });
+
+            generatorModal.classList.remove('hidden');
+            generatorModal.classList.add('flex');
+        }
+
+        function closeGeneratorModal() {
+            generatorModal.classList.add('hidden');
+            generatorModal.classList.remove('flex');
+            activeGenerator = null;
+        }
+        document.getElementById('btnCloseGeneratorModal').addEventListener('click', closeGeneratorModal);
+        document.getElementById('btnCancelGeneratorModal').addEventListener('click', closeGeneratorModal);
+
+        function readGeneratorParams(plugin) {
+            const values = {};
+            plugin.params.forEach(param => {
+                const el = generatorForm.querySelector(`[data-key="${CSS.escape(param.key)}"]`);
+                if (!el) return;
+                if (param.type === 'checkbox') values[param.key] = el.checked;
+                else if (param.type === 'number') {
+                    let v = parseFloat(el.value);
+                    if (isNaN(v)) v = param.default;
+                    if (param.min !== undefined) v = Math.max(param.min, v);
+                    if (param.max !== undefined) v = Math.min(param.max, v);
+                    values[param.key] = v;
+                } else values[param.key] = el.value;
+            });
+            return values;
+        }
+
+        btnRunGenerator.addEventListener('click', async () => {
+            const plugin = activeGenerator;
+            if (!plugin) return;
+            btnRunGenerator.disabled = true;
+            generatorStatus.innerText = 'Erzeuge …';
+            try {
+                const result = await plugin.generate(readGeneratorParams(plugin), generatorContext);
+                const geometry = result && result.isBufferGeometry ? result : result && result.geometry;
+                if (!geometry || !geometry.isBufferGeometry) throw new Error('Der Generator hat keine Geometrie geliefert.');
+                if (!geometry.attributes.normal) geometry.computeVertexNormals();
+                addObject(geometry, 'generator');
+                const created = interactableObjects[interactableObjects.length - 1];
+                created.userData.name = (result && result.name) || `${plugin.name} ${objectCounter - 1}`;
+                updateObjectList();
+                closeGeneratorModal();
+            } catch (err) {
+                console.error(`Generator "${plugin.name}" fehlgeschlagen:`, err);
+                generatorStatus.innerText = 'Fehler: ' + err.message;
+                btnRunGenerator.disabled = false;
             }
         });
 
@@ -3345,6 +3358,7 @@
             else if (shapeType === 'hemisphere') prefix = 'Halbkugel';
             else if (shapeType === 'wedge') prefix = 'Keil';
             else if (shapeType === 'gear') prefix = 'Zahnrad';
+            else if (shapeType === 'generator') prefix = 'Generator';
             else if (shapeType === 'text') prefix = 'Text';
             else if (shapeType === 'imported_stl') prefix = 'STL';
             else if (shapeType === 'imported_svg') prefix = 'SVG';
@@ -4403,7 +4417,7 @@
         if (btnUngroupTop) btnUngroupTop.addEventListener('click', ungroupSelectedObjects);
 
         window.addEventListener('keydown', (e) => {
-            if (e.target.tagName.toLowerCase() === 'input') return;
+            if (['input', 'textarea', 'select'].includes(e.target.tagName.toLowerCase())) return;
 
             if (e.key === 'Delete' || e.key === 'Backspace') deleteSelectedObjects();
              

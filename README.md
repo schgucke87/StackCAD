@@ -24,6 +24,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | `index.html`  | Komplette Anwendung (UI, 3D-Ansicht, Werkzeuge)             |
 | `api.php`     | Speichern, Auflisten und Löschen von Projekten auf dem Server |
 | `projects/`   | Gespeicherte Projekte (JSON)                                |
+| `Generatoren/` | Generator-Plugins (JavaScript), siehe `Generatoren/README.md` |
 | `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
 
 ## Abhängigkeiten (per CDN geladen)

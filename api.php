@@ -13,6 +13,9 @@
  *   GET  api.php?action=fav_get&file=<dateiname.json>      -> komplette Favoriten-Daten
  *   GET  api.php?action=fav_delete&file=<dateiname.json>   -> löscht den Favoriten
  *
+ * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):
+ *   GET  api.php?action=gen_list                           -> [{filename, mtime}, ...]
+ *
  * Geladen wird ein Projekt direkt über projects/<dateiname>.json.
  * Hinweis: Es gibt keine Authentifizierung. Nur in vertrauenswürdigen
  * Umgebungen betreiben oder den Zugriff per Webserver absichern.
@@ -23,7 +26,8 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 
 const PROJECT_DIR  = __DIR__ . '/projects';
-const FAVORITE_DIR = __DIR__ . '/Favoriten';
+const FAVORITE_DIR  = __DIR__ . '/Favoriten';
+const GENERATOR_DIR = __DIR__ . '/Generatoren';
 const MAX_BYTES   = 20 * 1024 * 1024; // 20 MB pro Projekt
 
 function respond(int $status, $data): void
@@ -193,6 +197,19 @@ switch ($action) {
 
     case 'fav_delete':
         deleteIn(FAVORITE_DIR);
+
+    // ---------------- Generator-Plugins ----------------
+    case 'gen_list':
+        // Nur auflisten: Plugins werden bewusst nicht über die API hochgeladen,
+        // da sie als JavaScript im Browser ausgeführt werden.
+        $list = [];
+        foreach (glob(GENERATOR_DIR . '/*.js') ?: [] as $path) {
+            $file = basename($path);
+            if (preg_match('/^[A-Za-z0-9_-]+\.js$/', $file)) {
+                $list[] = ['filename' => $file, 'mtime' => filemtime($path)];
+            }
+        }
+        respond(200, $list);
 
     default:
         respond(400, ['error' => 'Unbekannte Aktion']);
