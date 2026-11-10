@@ -243,6 +243,40 @@
         </div>
     </div>
 
+    <!-- MODAL: HOHL MACHEN (GEHÄUSE) -->
+    <div id="shellModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>📦</span> Hohl machen (Gehäuse)</h3>
+                <button id="btnCloseShell" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+            </div>
+            <div id="shellObjectName" class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2"></div>
+            <div class="flex flex-col gap-3 text-xs">
+                <div>
+                    <label for="shellThickness" class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Wandstärke (mm):</label>
+                    <input type="number" id="shellThickness" min="0.4" max="50" step="0.2" value="2" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <span class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Öffnung:</span>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                        <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="none" class="hidden" checked>Geschlossen</label>
+                        <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="top" class="hidden">Oben offen</label>
+                        <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="bottom" class="hidden">Unten offen</label>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">Die Wand wird von der Außenseite nach innen gemessen. Die Einstellung bleibt am Objekt gespeichert und kann jederzeit geändert werden.</p>
+                <span id="shellStatus" class="text-[11px] min-h-[14px]"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="btnRemoveShell" class="px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg cursor-pointer hidden">Hohlraum entfernen</button>
+                <div class="flex gap-2 ml-auto">
+                    <button id="btnCancelShell" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Schließen</button>
+                    <button id="btnApplyShell" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow cursor-pointer disabled:opacity-50">Anwenden</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: OPTIONEN FÜR SVG- / BILD-IMPORT -->
     <div id="importOptionsModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
@@ -551,6 +585,10 @@
                 <button id="btnSketchMode" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2">
                     <span class="text-2xl">✍️</span>
                     <span>Fläche Skizzieren</span>
+                </button>
+                <button id="btnShellTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Ausgewähltes Objekt hohl machen (Gehäuse mit einstellbarer Wandstärke)">
+                    <span class="text-2xl">📦</span>
+                    <span>Hohl machen (Gehäuse)</span>
                 </button>
             </div>
 
@@ -1803,6 +1841,7 @@
                 bevelRadius: origUserData.bevelRadius,
                 bevelSegments: origUserData.bevelSegments,
                 roundCorners: origUserData.roundCorners,
+                shell: origUserData.shell ? { ...origUserData.shell } : undefined,
                 activeEdges: origUserData.activeEdges ? [...origUserData.activeEdges] : undefined,
                 edgeKeys: origUserData.edgeKeys ? [...origUserData.edgeKeys] : undefined,
                 edgeSearch: origUserData.edgeSearch ? { ...origUserData.edgeSearch } : undefined,
@@ -3806,8 +3845,254 @@
             return brush;
         }
 
+        // =========================================================================
+        // HOHL MACHEN (GEHÄUSE): innere, um die Wandstärke versetzte Hülle abziehen
+        // =========================================================================
+        const SHELL_MAX_TRIANGLES = 60000;
+
+        // Innere Hülle: jeder Eckpunkt wird so verschoben, dass er von allen angrenzenden Flächen
+        // genau t entfernt ist (kleinste Quadrate über die verschiedenen Flächennormalen).
+        // Bei einer Öffnung werden die Punkte der zur Öffnung zeigenden Flächen durch die Wand hindurch verlängert.
+        // Löst T-Kreuzungen auf: Liegt ein Eckpunkt mitten auf der Kante eines anderen Dreiecks,
+        // wird dieses Dreieck dort aufgeteilt. Danach passen alle Nachbarkanten genau zusammen –
+        // wichtig, damit beim Versetzen der Punkte keine Risse entstehen.
+        function makeConforming(geo) {
+            const g = geo.index ? geo.toNonIndexed() : geo;
+            const pos = g.attributes.position;
+            const ids = new Map(), P = [];
+            const vid = (i) => {
+                const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+                const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+                let id = ids.get(k);
+                if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); }
+                return id;
+            };
+            const tris = [];
+            for (let t = 0; t < pos.count; t += 3) {
+                const tr = [vid(t), vid(t + 1), vid(t + 2)];
+                if (tr[0] !== tr[1] && tr[1] !== tr[2] && tr[0] !== tr[2]) tris.push(tr);
+            }
+            // Raster für die Suche nach Punkten auf Kanten
+            const cell = 1.0, grid = new Map();
+            const ck = (x, y, z) => x + ',' + y + ',' + z;
+            P.forEach((p, id) => {
+                const k = ck(Math.floor(p.x / cell), Math.floor(p.y / cell), Math.floor(p.z / cell));
+                if (!grid.has(k)) grid.set(k, []);
+                grid.get(k).push(id);
+            });
+            const onEdge = new Map();   // "a_b" -> sortierte Zwischenpunkte von a nach b
+            const pointsOn = (a, b) => {
+                const key = a + '_' + b;
+                if (onEdge.has(key)) return onEdge.get(key);
+                const A = P[a], B = P[b], ab = new THREE.Vector3().subVectors(B, A), L2 = ab.lengthSq();
+                const found = [];
+                if (L2 > 1e-12) {
+                    const min = A.clone().min(B), max = A.clone().max(B);
+                    for (let x = Math.floor(min.x / cell); x <= Math.floor(max.x / cell); x++)
+                    for (let y = Math.floor(min.y / cell); y <= Math.floor(max.y / cell); y++)
+                    for (let z = Math.floor(min.z / cell); z <= Math.floor(max.z / cell); z++) {
+                        (grid.get(ck(x, y, z)) || []).forEach(v => {
+                            if (v === a || v === b) return;
+                            const ap = new THREE.Vector3().subVectors(P[v], A), t = ap.dot(ab) / L2;
+                            if (t <= 1e-6 || t >= 1 - 1e-6) return;
+                            if (ap.addScaledVector(ab, -t).lengthSq() < 1e-8) found.push({ v, t });
+                        });
+                    }
+                }
+                found.sort((p1, p2) => p1.t - p2.t);
+                const res = found.map(f => f.v);
+                onEdge.set(key, res);
+                return res;
+            };
+            const out = [];
+            tris.forEach(([a, b, c]) => {
+                const ring = [a, ...pointsOn(a, b), b, ...pointsOn(b, c), c, ...pointsOn(c, a)];
+                if (ring.length === 3) { out.push(a, b, c); return; }
+                // Fächer vom Schwerpunkt: bleibt im Dreieck, erhält die Ausrichtung
+                const ctr = P.length;
+                P.push(new THREE.Vector3().add(P[a]).add(P[b]).add(P[c]).divideScalar(3));
+                for (let i = 0; i < ring.length; i++) out.push(ctr, ring[i], ring[(i + 1) % ring.length]);
+            });
+            const arr = new Float32Array(out.length * 3);
+            out.forEach((id, i) => { arr[i * 3] = P[id].x; arr[i * 3 + 1] = P[id].y; arr[i * 3 + 2] = P[id].z; });
+            const res = new THREE.BufferGeometry();
+            res.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+            return res;
+        }
+
+        function buildInnerShell(geo, t, openDir) {
+            const g = geo.index ? geo.toNonIndexed() : geo;
+            const pos = g.attributes.position;
+            const ids = new Map(), P = [], normalsOf = [];
+            const idOf = new Int32Array(pos.count);
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+                const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+                let id = ids.get(k);
+                if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); normalsOf.push([]); }
+                idOf[i] = id;
+            }
+            const faceN = [];
+            const toOpen = new Uint8Array(P.length);
+            for (let t3 = 0; t3 < pos.count; t3 += 3) {
+                const a = P[idOf[t3]], b = P[idOf[t3 + 1]], c = P[idOf[t3 + 2]];
+                const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+                const len = n.length();                       // = doppelte Fläche
+                const reliable = len > 2e-3;                  // Dreiecke unter 0,001 mm² haben unzuverlässige Normalen
+                faceN.push(reliable ? n.divideScalar(len) : null);
+                if (!reliable) continue;
+                for (let k = 0; k < 3; k++) {
+                    const list = normalsOf[idOf[t3 + k]];
+                    if (!list.some(m => m.dot(n) > 0.9999)) list.push(n);
+                    if (openDir && n.dot(openDir) > 0.5) toOpen[idOf[t3 + k]] = 1;
+                }
+            }
+            const inner = P.map((p, id) => {
+                const list = normalsOf[id];
+                if (!list.length) return p.clone();
+                // (Σ n nᵀ + εI) x = -t Σ n
+                const A = [1e-6, 0, 0, 0, 1e-6, 0, 0, 0, 1e-6];
+                const b = new THREE.Vector3();
+                list.forEach(n => {
+                    A[0] += n.x * n.x; A[1] += n.x * n.y; A[2] += n.x * n.z;
+                    A[3] += n.y * n.x; A[4] += n.y * n.y; A[5] += n.y * n.z;
+                    A[6] += n.z * n.x; A[7] += n.z * n.y; A[8] += n.z * n.z;
+                    b.addScaledVector(n, -t);
+                });
+                const M = new THREE.Matrix3().set(...A);
+                const x = b.applyMatrix3(M.invert());
+                if (x.length() > t * 4) x.setLength(t * 4);     // sehr spitze Ecken begrenzen
+                const q = p.clone().add(x);
+                if (toOpen[id]) q.addScaledVector(openDir, t * 2 + 0.5);
+                return q;
+            });
+            // Umgeklappte Dreiecke = Stellen dünner als zweimal die Wandstärke
+            let flipped = 0;
+            const arr = new Float32Array(pos.count * 3);
+            for (let i = 0; i < pos.count; i++) { const q = inner[idOf[i]]; arr[i * 3] = q.x; arr[i * 3 + 1] = q.y; arr[i * 3 + 2] = q.z; }
+            for (let t3 = 0, f = 0; t3 < pos.count; t3 += 3, f++) {
+                if (!faceN[f]) continue;
+                const a = inner[idOf[t3]], b = inner[idOf[t3 + 1]], c = inner[idOf[t3 + 2]];
+                const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+                if (n.dot(faceN[f]) < 0) flipped++;
+            }
+            const out = new THREE.BufferGeometry();
+            out.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+            out.computeVertexNormals();
+            return { geometry: out, flipped };
+        }
+
+        // Bearbeitet die Innenhülle an den Kanten, die außen bearbeitet wurden, so dass die Wand
+        // überall gleich dick bleibt: Rundung außen r -> innen r - t (Außenkante) bzw. r + t (Innenkante);
+        // Fase: aus dem Kantenwinkel berechnet. Die Kanten der Innenhülle werden über Richtung,
+        // Nachbarflächen und den erwarteten Abstand den äußeren Kanten zugeordnet.
+        function bevelInnerShell(innerGeo, ctx, t) {
+            const innerEdges = detectEdges(innerGeo, new THREE.Vector3(1, 1, 1));
+            const halfOf = (e) => {
+                const a = e.type === 'chain' ? e.segs[0] : e;
+                return Math.acos(THREE.MathUtils.clamp(a.t1.dot(a.t2), -0.999, 0.999)) / 2;
+            };
+            const centroid = (e) => e.pointsS.reduce((acc, q) => acc.add(q), new THREE.Vector3()).divideScalar(e.pointsS.length);
+            const pairs = [];
+            const taken = new Set();
+            ctx.chosen.forEach(E => {
+                let best = null, bestScore = Infinity;
+                const expected = t / Math.sin(halfOf(E));
+                innerEdges.forEach(F => {
+                    if (taken.has(F) || F.type !== E.type || F.convex !== E.convex) return;
+                    let score;
+                    if (E.type === 'line') {
+                        if (Math.abs(F.d.dot(E.d)) < 0.999) return;
+                        if (![E.n1, E.n2].every(n => [F.n1, F.n2].some(m => m.dot(n) > 0.999))) return;
+                        const v = new THREE.Vector3().subVectors(F.p0s, E.p0s);
+                        score = Math.abs(v.addScaledVector(E.d, -v.dot(E.d)).length() - expected);
+                        if (score > 0.2 * t + 0.05) return;
+                    } else {
+                        if (F.closed !== E.closed || Math.abs(F.segs.length - E.segs.length) > 2) return;
+                        score = centroid(F).distanceTo(centroid(E));
+                        if (score > 2 * t + 0.5) return;
+                    }
+                    if (score < bestScore) { bestScore = score; best = F; }
+                });
+                if (!best) return;
+                taken.add(best);
+                const half = halfOf(E);
+                let ri;
+                if (ctx.mode === 'fillet') ri = E.convex ? ctx.r - t : ctx.r + t;
+                else {
+                    const f = (1 - 1 / Math.sin(half)) / Math.cos(half);
+                    ri = E.convex ? ctx.r + t * f : ctx.r - t * f;
+                }
+                if (ri > 0.05) pairs.push({ F: best, ri });
+            });
+            if (!pairs.length) return innerGeo;
+
+            const evaluator = new Evaluator();
+            evaluator.useGroups = false;
+            evaluator.attributes = ['position', 'normal'];
+            let brush = new Brush(innerGeo);
+            brush.updateMatrixWorld();
+            const apply = (cutter, op) => {
+                const result = evaluator.evaluate(brush, cutter, op);
+                brush = new Brush(removeSliverTriangles(result.geometry));
+                brush.updateMatrixWorld();
+            };
+            const cut = (pr) => pr.F.type === 'chain' ? buildChainCutter(pr.F, ctx.mode, pr.ri, ctx.segments) : buildEdgeCutter(pr.F, ctx.mode, pr.ri, ctx.segments);
+            pairs.filter(pr => pr.F.convex).forEach(pr => apply(cut(pr), SUBTRACTION));
+            if (ctx.roundCorners) {
+                const convexInner = pairs.filter(pr => pr.F.convex);
+                if (convexInner.length) {
+                    const ri = convexInner[0].ri;
+                    findRoundCorners(innerEdges, convexInner.map(pr => pr.F), ri).forEach(corner => {
+                        const c = buildCornerCutter(corner, ri, ctx.segments, evaluator);
+                        if (c) apply(c, SUBTRACTION);
+                    });
+                }
+            }
+            pairs.filter(pr => !pr.F.convex).forEach(pr => apply(cut(pr), ADDITION));
+            return brush.geometry;
+        }
+
+        // shell: { thickness, opening: 'none'|'top'|'bottom', dir: [x,y,z] (Öffnungsrichtung im Objekt) }
+        // bevelCtx: falls Kanten bearbeitet wurden (siehe rebuildEdgeBevel)
+        function applyShell(geo, shell, bevelCtx) {
+            if (triangleCount(geo) > SHELL_MAX_TRIANGLES) throw new Error('Das Objekt ist zu detailliert, um es hohl zu machen.');
+            const t = shell.thickness;
+            const openDir = shell.opening && shell.opening !== 'none' && shell.dir ? new THREE.Vector3().fromArray(shell.dir).normalize() : null;
+            const outer = makeConforming(geo);
+            outer.computeVertexNormals();
+            let innerGeo, flipped;
+            if (bevelCtx) {
+                // Innenhülle aus der sauberen Grundform, danach innen passend zu den Kanten bearbeiten
+                const innerBase = buildInnerShell(makeConforming(bevelCtx.scaledBase), t, openDir);
+                flipped = innerBase.flipped;
+                innerGeo = bevelInnerShell(innerBase.geometry, bevelCtx, t);
+            } else {
+                ({ geometry: innerGeo, flipped } = buildInnerShell(outer, t, openDir));
+            }
+
+            const evaluator = new Evaluator();
+            evaluator.useGroups = false;
+            evaluator.attributes = ['position', 'normal'];
+            const a = new Brush(outer), b = new Brush(innerGeo);
+            a.updateMatrixWorld(); b.updateMatrixWorld();
+            const result = removeSliverTriangles(evaluator.evaluate(a, b, SUBTRACTION).geometry);
+            if (!result.attributes.position || result.attributes.position.count === 0) {
+                throw new Error('Das Ergebnis ist leer – die Wandstärke ist für dieses Objekt zu groß.');
+            }
+            const before = signedVolume(outer), after = signedVolume(result);
+            if (after >= before * 0.999) {
+                throw new Error('Es konnte kein Hohlraum erzeugt werden – das Objekt ist vermutlich dünner als zweimal die Wandstärke.');
+            }
+            const warning = flipped
+                ? `Hinweis: Das Objekt ist an manchen Stellen dünner als ${(2 * t).toFixed(1)} mm (zweimal die Wandstärke) – dort kann die Wand fehlerhaft sein.`
+                : '';
+            return { geometry: result, warning };
+        }
+
         function rebuildEdgeBevel(obj) {
             let warning = '';
+            let bevelCtx = null;      // für den Hohlraum: welche Kanten wie bearbeitet wurden
             const ud = obj.userData;
             const base = ensureEdgeBase(obj);
             const mode = ud.bevelMode || 'none';
@@ -3825,6 +4110,7 @@
                 scaled.clearGroups();
                 scaled.scale(s.x, s.y, s.z);
                 scaled.computeVertexNormals();
+                const scaledBase = scaled.clone();
 
                 const evaluator = new Evaluator();
                 evaluator.useGroups = false;
@@ -3833,6 +4119,7 @@
                 brush.updateMatrixWorld();
                 const r = ud.bevelRadius || 2.5;
                 const segments = mode === 'fillet' ? (ud.bevelSegments || 6) : 1;
+                bevelCtx = { chosen, mode, r, segments, scaledBase, roundCorners: mode === 'fillet' && ud.roundCorners !== false };
 
                 // Wie weit reicht Fase/Rundung in die angrenzenden Flächen? Begrenzen zwei parallele Kanten
                 // dieselbe Fläche (z. B. Ober- und Unterkante einer Plattenseite), dürfen sie sich nicht überschneiden.
@@ -3896,6 +4183,17 @@
                 newGeo.scale(1 / s.x, 1 / s.y, 1 / s.z);
                 newGeo.computeVertexNormals();
             }
+            // Hohlraum (Gehäuse) nach den Kanten, in echten mm
+            if (ud.shell && ud.shell.thickness > 0) {
+                const s = obj.scale;
+                const scaledGeo = newGeo.clone();
+                scaledGeo.scale(s.x, s.y, s.z);
+                const res = applyShell(scaledGeo, ud.shell, bevelCtx);
+                newGeo = res.geometry;
+                newGeo.scale(1 / s.x, 1 / s.y, 1 / s.z);
+                newGeo.computeVertexNormals();
+                if (res.warning) warning = warning ? warning + ' ' + res.warning : res.warning;
+            }
             newGeo.computeBoundingBox();
             if (obj.geometry && obj.geometry !== base) obj.geometry.dispose();
             obj.geometry = newGeo;
@@ -3920,7 +4218,8 @@
         function rebuildBevelAfterScale(obj) {
             const ud = obj.userData;
             if (!getEdgeBase(obj)) return;
-            if (!ud.bevelMode || ud.bevelMode === 'none' || !(ud.edgeKeys || []).length) return;
+            const hasBevel = ud.bevelMode && ud.bevelMode !== 'none' && (ud.edgeKeys || []).length;
+            if (!hasBevel && !(ud.shell && ud.shell.thickness > 0)) return;
             rebuildObjectBevelGeometry(obj);
             if (isEdgeSelectMode) createEdgeSelectionHandles(obj);
         }
@@ -4191,6 +4490,90 @@
             if (i > -1) keys.splice(i, 1); else keys.push(key);
             applyEdgeChange(sel);
         }
+
+        // --- Werkzeug "Hohl machen" ---
+        const shellModal = document.getElementById('shellModal');
+        const shellThickness = document.getElementById('shellThickness');
+        const shellStatus = document.getElementById('shellStatus');
+        const btnApplyShell = document.getElementById('btnApplyShell');
+        const btnRemoveShell = document.getElementById('btnRemoveShell');
+        let shellTarget = null;
+
+        function setShellStatus(text, kind) {
+            shellStatus.innerText = text || '';
+            shellStatus.className = 'text-[11px] min-h-[14px] ' + (kind === 'error' ? 'text-red-600 dark:text-red-400' : kind === 'hint' ? 'text-amber-600 dark:text-amber-300' : kind === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
+        }
+
+        function openShellModal() {
+            shellTarget = selectedObjects.length === 1 ? selectedObjects[0] : null;
+            const sh = shellTarget && shellTarget.userData.shell;
+            document.getElementById('shellObjectName').innerText = shellTarget
+                ? `Objekt: ${shellTarget.userData.name || 'Objekt'}` + (sh ? ` · aktuell ${sh.thickness} mm, ${sh.opening === 'top' ? 'oben offen' : sh.opening === 'bottom' ? 'unten offen' : 'geschlossen'}` : '')
+                : '';
+            shellThickness.value = sh ? sh.thickness : 2;
+            const opening = sh ? sh.opening : 'none';
+            document.querySelectorAll('input[name="shellOpening"]').forEach(r => { r.checked = r.value === opening; });
+            btnRemoveShell.classList.toggle('hidden', !sh);
+            btnApplyShell.disabled = !shellTarget;
+            setShellStatus(shellTarget ? '' : 'Bitte zuerst genau ein Objekt auswählen.', shellTarget ? '' : 'error');
+            shellModal.classList.remove('hidden');
+            shellModal.classList.add('flex');
+        }
+        function closeShellModal() {
+            shellModal.classList.add('hidden');
+            shellModal.classList.remove('flex');
+            shellTarget = null;
+        }
+        document.getElementById('btnShellTool').addEventListener('click', openShellModal);
+        document.getElementById('btnCloseShell').addEventListener('click', closeShellModal);
+        document.getElementById('btnCancelShell').addEventListener('click', closeShellModal);
+
+        // Setzt die Gehäuse-Einstellung und rechnet neu; bei Fehler wird der vorige Zustand wiederhergestellt
+        function runShellChange(obj, shell) {
+            ensureEdgeBase(obj);
+            const previous = obj.userData.shell;
+            obj.userData.shell = shell;
+            try {
+                const warning = rebuildEdgeBevel(obj);
+                setBevelStatus(warning, true);
+                return { ok: true, warning };
+            } catch (err) {
+                console.error('Hohl machen fehlgeschlagen:', err);
+                obj.userData.shell = previous;
+                try { rebuildEdgeBevel(obj); } catch (e) { /* vorheriger Zustand war gültig */ }
+                return { ok: false, error: err.message };
+            }
+        }
+
+        btnApplyShell.addEventListener('click', () => {
+            const obj = shellTarget;
+            if (!obj) return;
+            const t = parseFloat(shellThickness.value);
+            if (!(t >= 0.2)) { setShellStatus('Bitte eine Wandstärke von mindestens 0,2 mm eingeben.', 'error'); return; }
+            const opening = (document.querySelector('input[name="shellOpening"]:checked') || {}).value || 'none';
+            // Öffnungsrichtung: Welt-oben bzw. -unten, umgerechnet ins Objekt (dreht danach mit dem Objekt mit)
+            const dirWorld = new THREE.Vector3(0, opening === 'bottom' ? -1 : 1, 0);
+            const dirLocal = dirWorld.applyQuaternion(obj.quaternion.clone().invert()).normalize();
+            setShellStatus('Berechne …');
+            btnApplyShell.disabled = true;
+            setTimeout(() => {   // erst den Status anzeigen, dann rechnen
+                const res = runShellChange(obj, { thickness: t, opening, dir: dirLocal.toArray() });
+                btnApplyShell.disabled = false;
+                if (!res.ok) { setShellStatus('⚠️ ' + res.error, 'error'); return; }
+                if (selectedObjects.includes(obj)) { updateDimensions(); updateCornerHandles(); }
+                if (typeof saveState === 'function') saveState();
+                if (res.warning) { setShellStatus(res.warning, 'hint'); btnRemoveShell.classList.remove('hidden'); return; }
+                closeShellModal();
+            }, 30);
+        });
+
+        btnRemoveShell.addEventListener('click', () => {
+            const obj = shellTarget;
+            if (!obj) return;
+            runShellChange(obj, undefined);
+            if (typeof saveState === 'function') saveState();
+            closeShellModal();
+        });
 
         function refreshEdges(mesh) {
             if (!mesh || !mesh.geometry) return;

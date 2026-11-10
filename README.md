@@ -27,6 +27,10 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL/OBJ, SVG (extrudiert), PNG/JPG (Relief) |
 | **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |
 
+**Werkzeuge (Reiter „Tools“):** „Fläche skizzieren“ und „Hohl machen (Gehäuse)“ – macht das
+ausgewählte Objekt mit einstellbarer Wandstärke hohl, wahlweise geschlossen, oben oder unten offen.
+Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung kombinieren.
+
 Neben dem Projektnamen zeigt ein Status, ob es ungespeicherte Änderungen gibt.
 Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O** öffnen.
 
