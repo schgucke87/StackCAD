@@ -617,7 +617,7 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-3 gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-lg text-[11px]">
+                <div id="bevelModeGrid" class="grid grid-cols-3 gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-lg text-[11px]">
                     <button id="bevelNone" class="py-1 px-1.5 rounded-md font-semibold bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-2xs cursor-pointer transition-all">Scharf</button>
                     <button id="bevelChamfer" class="py-1 px-1.5 rounded-md font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all">Fase</button>
                     <button id="bevelFillet" class="py-1 px-1.5 rounded-md font-semibold text-slate-600 dark:bg-transparent dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all">Rundung</button>
@@ -628,7 +628,7 @@
                         <span class="text-slate-500 dark:text-slate-400">Stärke (Radius)</span>
                         <span id="bevelRadiusLabel" class="font-mono font-semibold text-blue-600 dark:text-blue-400">2.50 mm</span>
                     </div>
-                    <input type="range" id="bevelRadiusSlider" min="0.5" max="9.5" step="0.5" value="2.5" class="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg">
+                    <input type="range" id="bevelRadiusSlider" min="0.5" max="20" step="0.5" value="2.5" class="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg">
                 </div>
 
                 <div id="bevelSegmentsWrapper" class="flex flex-col gap-1 hidden mt-1">
@@ -639,13 +639,25 @@
                     <input type="range" id="bevelSegmentsSlider" min="1" max="64" step="1" value="6" class="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg">
                 </div>
 
-                <div id="edgeSelectHint" class="hidden flex-col gap-1.5 text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-300 p-2 rounded-lg">
-                    <span>💡 <b>Klicke direkt auf die Kanten</b> am 3D-Quader, um sie zu markieren!</span>
+                <div id="edgeSelectHint" class="hidden flex-col gap-1.5 text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 p-2 rounded-lg">
+                    <span>💡 <b>Klicke auf Kanten</b>, um sie einzeln an- oder abzuwählen.</span>
+                    <span class="flex flex-wrap gap-x-2 text-[10px]">
+                        <span><span style="color:#f59e0b">■</span> außen (wird abgetragen)</span>
+                        <span><span style="color:#06b6d4">■</span> innen (wird aufgefüllt)</span>
+                        <span><span style="color:#10b981">■</span> gewählt</span>
+                    </span>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
+                        <span class="font-semibold">Automatisch:</span>
+                        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="edgeSearchOuter" class="accent-amber-500"> Außenkanten</label>
+                        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="edgeSearchInner" class="accent-cyan-500"> Innenkanten</label>
+                    </div>
+                    <span id="edgeCountInfo" class="text-[10px] opacity-80"></span>
                     <div class="flex gap-1.5 mt-0.5">
-                        <button id="btnSelectAllEdges" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 py-1 rounded font-semibold cursor-pointer transition-colors">Alle 12</button>
+                        <button id="btnSelectAllEdges" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 py-1 rounded font-semibold cursor-pointer transition-colors">Alle</button>
                         <button id="btnClearAllEdges" class="flex-1 bg-amber-500/20 hover:bg-amber-500/30 py-1 rounded font-semibold cursor-pointer transition-colors">Keine</button>
                     </div>
                 </div>
+                <span id="bevelStatus" class="hidden text-[11px] text-red-600 dark:text-red-400"></span>
             </div>
 
             <div class="flex gap-1.5 mt-1">
@@ -1581,6 +1593,7 @@
                     }
                     
                     sel.updateMatrixWorld();
+                    rebuildBevelAfterScale(sel);
                     updateDimensions();
                     updateCornerHandles();
                     updateEdgeSelectionHandles();
@@ -1786,6 +1799,8 @@
                 bevelRadius: origUserData.bevelRadius,
                 bevelSegments: origUserData.bevelSegments,
                 activeEdges: origUserData.activeEdges ? [...origUserData.activeEdges] : undefined,
+                edgeKeys: origUserData.edgeKeys ? [...origUserData.edgeKeys] : undefined,
+                edgeSearch: origUserData.edgeSearch ? { ...origUserData.edgeSearch } : undefined,
                 name: origUserData.name,
                 displayMode: origUserData.displayMode,
                 isGroup: origUserData.isGroup
@@ -1794,6 +1809,8 @@
             if (origUserData.initialGroupMatrixInverse) {
                 cleanUserData.initialGroupMatrixInverse = origUserData.initialGroupMatrixInverse.toArray();
             }
+            const edgeBase = getEdgeBase(obj);
+            if (edgeBase) cleanUserData.edgeBaseData = toPureBufferGeometry(edgeBase).toJSON();
             if (origUserData.groupChildren && origUserData.groupChildren.length > 0) {
                 cleanUserData.groupChildrenData = origUserData.groupChildren.map(child => serializeCleanObject(child));
             }
@@ -1843,6 +1860,11 @@
             if (obj.userData.groupChildrenData) {
                 obj.userData.groupChildren = obj.userData.groupChildrenData.map(childData => deserializeCleanObject(childData));
                 delete obj.userData.groupChildrenData;
+            }
+
+            if (obj.userData.edgeBaseData) {
+                setEdgeBase(obj, new THREE.BufferGeometryLoader().parse(obj.userData.edgeBaseData));
+                delete obj.userData.edgeBaseData;
             }
 
             if (obj.userData.splitPartsData) {
@@ -3196,6 +3218,18 @@
             displayModeSelect.value = sel.userData.displayMode || 'normal';
         }
 
+        // =========================================================================
+        // KANTEN-WERKZEUG: Fase / Rundung an beliebigen geraden Kanten
+        // Kanten werden aus dem Dreiecksnetz erkannt (Knick ab EDGE_ANGLE_DEG).
+        // Außenkanten werden abgetragen, Innenkanten aufgefüllt (Hohlkehle).
+        // Gerechnet wird in echten mm (Skalierung eingerechnet).
+        // Der Zylinder behält seine eigene Lösung, da sein Rand gebogen ist.
+        // =========================================================================
+        const EDGE_ANGLE_DEG = 30;          // ab diesem Knick gilt ein Übergang als Kante
+        const EDGE_CURVE_DEG = 40;          // schließt eine Kante flacher als das an, gehört sie zu einer Rundung
+        const EDGE_MAX_TRIANGLES = 30000;   // darüber keine Kantenerkennung (Rechenzeit)
+
+        // Nur für ältere Projekte: Quader-Kanten wurden früher über IDs 0–11 gespeichert
         const BOX_EDGE_DEFS = [
             { id: 0, axis: 'x', y:  10, z:  10 }, { id: 1, axis: 'x', y:  10, z: -10 },
             { id: 2, axis: 'x', y: -10, z:  10 }, { id: 3, axis: 'x', y: -10, z: -10 },
@@ -3205,53 +3239,374 @@
             { id: 10, axis: 'y', x: -10, z: -10 }, { id: 11, axis: 'y', x:  10, z: -10 }
         ];
 
-        function buildSafeEdgeCutterBrush(def, r, mode, segments) {
-            const pts = [];
-            const eps = 25.0;
-            const clampedR = Math.max(0.1, Math.min(r, 9.5));
+        const bevelStatus = document.getElementById('bevelStatus');
+        const bevelModeGrid = document.getElementById('bevelModeGrid');
+        const edgeSearchOuter = document.getElementById('edgeSearchOuter');
+        const edgeSearchInner = document.getElementById('edgeSearchInner');
+        const edgeCountInfo = document.getElementById('edgeCountInfo');
 
-            if (mode === 'chamfer') {
-                pts.push(new THREE.Vector2(-clampedR, 0));
-                pts.push(new THREE.Vector2(0, -clampedR));
-                pts.push(new THREE.Vector2(eps, -clampedR));
-                pts.push(new THREE.Vector2(eps, eps));
-                pts.push(new THREE.Vector2(-clampedR, eps));
-            } else {
-                pts.push(new THREE.Vector2(-clampedR, 0));
-                for (let i = 1; i <= segments; i++) {
-                    const angle = (Math.PI / 2) * (1 - i / segments);
-                    pts.push(new THREE.Vector2(
-                        -clampedR + clampedR * Math.cos(angle), 
-                        -clampedR + clampedR * Math.sin(angle)
-                    ));
+        // Grundform (ohne Fase/Rundung) je Objekt. Bewusst nicht in userData, weil three.js
+        // userData bei jedem clone() per JSON kopiert – das wäre bei großen Netzen langsam.
+        const edgeStore = new WeakMap();    // Mesh -> { base: BufferGeometry, cache }
+        function getEdgeBase(obj) { const d = edgeStore.get(obj); return d ? d.base : null; }
+        function setEdgeBase(obj, geo) { edgeStore.set(obj, { base: geo, cache: null }); }
+        function shareEdgeData(from, to) {
+            const d = edgeStore.get(from);
+            if (d) edgeStore.set(to, { base: d.base, cache: null });
+        }
+
+        function triangleCount(geo) {
+            return (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+        }
+
+        function setBevelStatus(text, isHint = false) {
+            bevelStatus.innerText = text || '';
+            bevelStatus.classList.toggle('hidden', !text);
+            bevelStatus.className = (text ? '' : 'hidden ') + 'text-[11px] ' +
+                (isHint ? 'text-amber-600 dark:text-amber-300' : 'text-red-600 dark:text-red-400');
+        }
+
+        function edgeKeyOf(v) {
+            return `${Math.round(v.x * 1000)},${Math.round(v.y * 1000)},${Math.round(v.z * 1000)}`;
+        }
+
+        // Erkennt gerade Kanten. Rückgabe je Kante: Endpunkte (unskaliert für Schlüssel/Anzeige,
+        // skaliert für die Berechnung), Richtungen in die beiden angrenzenden Flächen, Außen/Innen.
+        function detectEdges(base, scale) {
+            const pos = base.attributes.position;
+            const idx = base.index;
+            const triCount = (idx ? idx.count : pos.count) / 3;
+            const vIds = new Map(), U = [], S = [];
+            const vertex = (i) => {
+                const u = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
+                const k = edgeKeyOf(u);
+                let id = vIds.get(k);
+                if (id === undefined) {
+                    id = U.length;
+                    vIds.set(k, id);
+                    U.push(u);
+                    S.push(new THREE.Vector3(u.x * scale.x, u.y * scale.y, u.z * scale.z));
                 }
-                pts.push(new THREE.Vector2(eps, -clampedR));
-                pts.push(new THREE.Vector2(eps, eps));
-                pts.push(new THREE.Vector2(-clampedR, eps));
+                return id;
+            };
+
+            const tris = [];
+            const edgeFaces = new Map();
+            for (let t = 0; t < triCount; t++) {
+                const ids = [0, 1, 2].map(k => vertex(idx ? idx.getX(t * 3 + k) : t * 3 + k));
+                if (ids[0] === ids[1] || ids[1] === ids[2] || ids[0] === ids[2]) continue;
+                const n = new THREE.Vector3().subVectors(S[ids[1]], S[ids[0]])
+                    .cross(new THREE.Vector3().subVectors(S[ids[2]], S[ids[0]]));
+                if (n.lengthSq() < 1e-12) continue;
+                n.normalize();
+                const ti = tris.length;
+                tris.push({ ids, n });
+                for (let k = 0; k < 3; k++) {
+                    const a = ids[k], b = ids[(k + 1) % 3], c = ids[(k + 2) % 3];
+                    const ek = a < b ? a + '_' + b : b + '_' + a;
+                    let list = edgeFaces.get(ek);
+                    if (!list) edgeFaces.set(ek, list = []);
+                    list.push({ ti, third: c });
+                }
             }
 
-            const shape = new THREE.Shape(pts);
-            const length = 24.0;
-            const geo = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
-            geo.translate(0, 0, -length / 2);
+            // Boolesche Operationen (Gruppieren) hinterlassen oft "T-Kreuzungen": Auf einer Seite liegt
+            // eine lange Dreieckskante, auf der anderen zwei kurze. Solche Kanten an den Eckpunkten
+            // aufteilen, die auf ihnen liegen, damit beide Seiten wieder zusammenpassen.
+            const open = [];
+            edgeFaces.forEach((list, ek) => { if (list.length === 1) open.push(ek); });
+            if (open.length) {
+                const openVerts = new Set();
+                open.forEach(ek => ek.split('_').forEach(v => openVerts.add(Number(v))));
+                const candidates = [...openVerts];
+                const tol = 1e-4;
+                open.forEach(ek => {
+                    const [a, b] = ek.split('_').map(Number);
+                    const A = U[a], B = U[b];
+                    const ab = new THREE.Vector3().subVectors(B, A);
+                    const len2 = ab.lengthSq();
+                    if (len2 < 1e-12) return;
+                    const inner = [];
+                    candidates.forEach(v => {
+                        if (v === a || v === b) return;
+                        const P = U[v];
+                        const t = new THREE.Vector3().subVectors(P, A).dot(ab) / len2;
+                        if (t <= 1e-6 || t >= 1 - 1e-6) return;
+                        if (A.clone().addScaledVector(ab, t).distanceToSquared(P) < tol * tol) inner.push({ v, t });
+                    });
+                    if (!inner.length) return;
+                    inner.sort((x, y) => x.t - y.t);
+                    const chain = [a, ...inner.map(x => x.v), b];
+                    const face = edgeFaces.get(ek)[0];
+                    edgeFaces.delete(ek);
+                    for (let k = 0; k < chain.length - 1; k++) {
+                        const p0 = chain[k], p1 = chain[k + 1];
+                        const sk = p0 < p1 ? p0 + '_' + p1 : p1 + '_' + p0;
+                        let list = edgeFaces.get(sk);
+                        if (!list) edgeFaces.set(sk, list = []);
+                        list.push(face);
+                    }
+                });
+            }
 
+            // Kantenstücke mit deutlichem Knick
+            const cosEdge = Math.cos(THREE.MathUtils.degToRad(EDGE_ANGLE_DEG));
+            const segs = [];
+            edgeFaces.forEach((list, ek) => {
+                if (list.length !== 2) return;
+                const f1 = tris[list[0].ti], f2 = tris[list[1].ti];
+                if (f1.n.dot(f2.n) > cosEdge) return;
+                const [a, b] = ek.split('_').map(Number);
+                const convex = f1.n.dot(new THREE.Vector3().subVectors(S[list[1].third], S[a])) < 0;
+                const d = new THREE.Vector3().subVectors(S[b], S[a]).normalize();
+                segs.push({ a, b, d, n1: f1.n, n2: f2.n, c1: list[0].third, c2: list[1].third, convex });
+            });
+
+            // Gerade Stücke mit denselben Nachbarflächen zu einer Kante verbinden
+            const parent = segs.map((_, i) => i);
+            const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+            const same = (u, v) => u.dot(v) > 0.9995;
+            const byVertex = new Map();
+            segs.forEach((sg, i) => [sg.a, sg.b].forEach(v => {
+                let l = byVertex.get(v);
+                if (!l) byVertex.set(v, l = []);
+                l.push(i);
+            }));
+            byVertex.forEach(list => {
+                for (let i = 0; i < list.length; i++) {
+                    for (let j = i + 1; j < list.length; j++) {
+                        const A = segs[list[i]], B = segs[list[j]];
+                        if (A.convex !== B.convex || Math.abs(A.d.dot(B.d)) < 0.9995) continue;
+                        if (!((same(A.n1, B.n1) && same(A.n2, B.n2)) || (same(A.n1, B.n2) && same(A.n2, B.n1)))) continue;
+                        parent[find(list[i])] = find(list[j]);
+                    }
+                }
+            });
+            const groups = new Map();
+            segs.forEach((sg, i) => {
+                const r = find(i);
+                let g = groups.get(r);
+                if (!g) groups.set(r, g = []);
+                g.push(sg);
+            });
+
+            const cosCurve = Math.cos(THREE.MathUtils.degToRad(EDGE_CURVE_DEG));
+            const edges = [];
+            groups.forEach((g, root) => {
+                const s0 = g[0];
+                let v0 = null, v1 = null, minT = Infinity, maxT = -Infinity;
+                g.forEach(sg => [sg.a, sg.b].forEach(v => {
+                    const t = S[v].dot(s0.d);
+                    if (t < minT) { minT = t; v0 = v; }
+                    if (t > maxT) { maxT = t; v1 = v; }
+                }));
+                const d = new THREE.Vector3().subVectors(S[v1], S[v0]);
+                const length = d.length();
+                if (length < 0.2) return;
+                d.normalize();
+
+                // Teil einer gebogenen Kante (Kreisrand, Rundung)? Dann knickt die Nachbarkante nur leicht ab.
+                const curved = [v0, v1].some(v => (byVertex.get(v) || []).some(i => {
+                    const o = segs[i];
+                    if (find(i) === root || o.convex !== s0.convex) return false;
+                    const c = Math.abs(o.d.dot(d));
+                    return c > cosCurve && c < 0.9995;
+                }));
+                if (curved) return;
+
+                // Richtungen in die beiden angrenzenden Flächen, senkrecht weg von der Kante
+                const inFace = (c) => {
+                    const v = new THREE.Vector3().subVectors(S[c], S[s0.a]);
+                    v.addScaledVector(d, -v.dot(d));
+                    return v.normalize();
+                };
+                const p0u = U[v0].clone(), p1u = U[v1].clone();
+                const k0 = edgeKeyOf(p0u), k1 = edgeKeyOf(p1u);
+                edges.push({
+                    key: k0 < k1 ? k0 + '|' + k1 : k1 + '|' + k0,
+                    p0u, p1u, midU: p0u.clone().add(p1u).multiplyScalar(0.5),
+                    p0s: S[v0].clone(), p1s: S[v1].clone(), d, length,
+                    t1: inFace(s0.c1), t2: inFace(s0.c2), n1: s0.n1, n2: s0.n2,
+                    convex: s0.convex
+                });
+            });
+            return edges;
+        }
+
+        // Kanten eines Objekts (zwischengespeichert, solange Grundform und Skalierung gleich bleiben)
+        function getObjectEdges(obj) {
+            const data = edgeStore.get(obj);
+            if (!data) return null;
+            if (triangleCount(data.base) > EDGE_MAX_TRIANGLES) return null;
+            const s = obj.scale;
+            const key = `${s.x.toFixed(4)},${s.y.toFixed(4)},${s.z.toFixed(4)}`;
+            if (!data.cache || data.cache.key !== key) {
+                data.cache = { key, edges: detectEdges(data.base, s) };
+            }
+            return data.cache.edges;
+        }
+
+        // Grundform festhalten (beim ersten Bearbeiten) und ältere Quader-Daten übernehmen
+        function ensureEdgeBase(obj) {
+            const ud = obj.userData;
+            if (!getEdgeBase(obj)) {
+                setEdgeBase(obj, ud.shapeType === 'box' ? new THREE.BoxGeometry(20, 20, 20) : obj.geometry.clone());
+            }
+            if (!Array.isArray(ud.edgeKeys)) {
+                ud.edgeKeys = [];
+                if (ud.shapeType === 'box' && ud.bevelMode && ud.bevelMode !== 'none' && Array.isArray(ud.activeEdges)) {
+                    const edges = getObjectEdges(obj) || [];
+                    ud.activeEdges.forEach(id => {
+                        const def = BOX_EDGE_DEFS[id];
+                        if (!def) return;
+                        const mid = new THREE.Vector3(def.axis === 'x' ? 0 : def.x, def.axis === 'y' ? 0 : def.y, def.axis === 'z' ? 0 : def.z);
+                        const e = edges.find(e => e.midU.distanceTo(mid) < 0.01);
+                        if (e && !ud.edgeKeys.includes(e.key)) ud.edgeKeys.push(e.key);
+                    });
+                }
+            }
+            if (!ud.edgeSearch) ud.edgeSearch = { outer: true, inner: false };
+            return getEdgeBase(obj);
+        }
+
+        // Schneid- (außen) bzw. Füllkörper (innen) für eine Kante.
+        // Querschnitt im Keil zwischen den beiden Flächen, entlang der Kante extrudiert.
+        function buildEdgeCutter(e, mode, r, segments) {
+            const d = e.d;
+            const half = Math.acos(THREE.MathUtils.clamp(e.t1.dot(e.t2), -0.999, 0.999)) / 2;
+            const u = new THREE.Vector3().addVectors(e.t1, e.t2).normalize();      // zeigt in den Keil
+            const X = u, Y = new THREE.Vector3().crossVectors(d, u).normalize();
+            const to2 = (v) => new THREE.Vector2(v.dot(X), v.dot(Y));
+            const T1 = to2(e.t1), T2 = to2(e.t2);
+            // senkrecht von der Fläche weg, aus dem Keil heraus (außen: Luft, innen: Material)
+            const away = (n) => to2(n).normalize().multiplyScalar(e.convex ? 1 : -1);
+            const delta = 0.05;
+
+            const pts = [];
+            let first, last;
+            if (mode === 'chamfer') {
+                first = T1.clone().multiplyScalar(r);
+                last = T2.clone().multiplyScalar(r);
+                pts.push(first, last);
+            } else {
+                const L = r / Math.tan(half);
+                const C = new THREE.Vector2(r / Math.sin(half), 0);
+                first = T1.clone().multiplyScalar(L);
+                last = T2.clone().multiplyScalar(L);
+                const a1 = Math.atan2(first.y - C.y, first.x - C.x);
+                let da = Math.atan2(last.y - C.y, last.x - C.x) - a1;
+                if (Math.cos(a1 + da / 2) > 0) da = da > 0 ? da - Math.PI * 2 : da + Math.PI * 2; // Bogen zur Kante hin
+                for (let i = 0; i <= segments; i++) {
+                    const a = a1 + da * i / segments;
+                    pts.push(new THREE.Vector2(C.x + r * Math.cos(a), C.y + r * Math.sin(a)));
+                }
+            }
+            pts.push(last.clone().add(away(e.n2).multiplyScalar(delta)));
+            pts.push(new THREE.Vector2(-delta / Math.sin(half), 0));
+            pts.push(first.clone().add(away(e.n1).multiplyScalar(delta)));
+
+            const ext = 0.05;
+            const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: e.length + ext * 2, bevelEnabled: false, curveSegments: 1 });
+            geo.deleteAttribute('uv');
+            geo.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, d).setPosition(e.p0s.clone().addScaledVector(d, -ext)));
             const brush = new Brush(geo);
-
-            if (def.axis === 'z') {
-                brush.position.set(def.x, def.y, 0);
-                brush.rotation.z = Math.atan2(def.y, def.x) - Math.PI / 4;
-            } else if (def.axis === 'x') {
-                brush.rotation.y = Math.PI / 2;
-                brush.rotateZ(Math.atan2(def.y, -def.z) - Math.PI / 4);
-                brush.position.set(0, def.y, def.z);
-            } else if (def.axis === 'y') {
-                brush.rotation.x = -Math.PI / 2;
-                brush.rotateZ(Math.atan2(-def.z, def.x) - Math.PI / 4);
-                brush.position.set(def.x, 0, def.z);
-            }
-
             brush.updateMatrixWorld();
             return brush;
+        }
+
+        // Entfernt "Nadel-Dreiecke" (Höhe unter 1 µm), die die CSG-Bibliothek nach mehreren
+        // Operationen gelegentlich erzeugt: kein Volumen, aber Ecken weit außerhalb des Objekts.
+        function removeSliverTriangles(geo) {
+            const g = geo.index ? geo.toNonIndexed() : geo;
+            const pos = g.attributes.position, nor = g.attributes.normal;
+            const keep = [];
+            const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
+            for (let t = 0; t < pos.count; t += 3) {
+                a.fromBufferAttribute(pos, t); b.fromBufferAttribute(pos, t + 1); c.fromBufferAttribute(pos, t + 2);
+                const area2 = ab.subVectors(b, a).cross(ac.subVectors(c, a)).length();
+                const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+                if (longest > 0 && area2 / longest > 0.001) keep.push(t);
+            }
+            if (keep.length * 3 === pos.count) return g;
+            const out = new THREE.BufferGeometry();
+            const copy = (attr) => {
+                const arr = new Float32Array(keep.length * 9);
+                keep.forEach((t, i) => { for (let k = 0; k < 9; k++) arr[i * 9 + k] = attr.array[t * 3 + k]; });
+                return new THREE.BufferAttribute(arr, 3);
+            };
+            out.setAttribute('position', copy(pos));
+            if (nor) out.setAttribute('normal', copy(nor));
+            return out;
+        }
+
+        function rebuildEdgeBevel(obj) {
+            let warning = '';
+            const ud = obj.userData;
+            const base = ensureEdgeBase(obj);
+            const mode = ud.bevelMode || 'none';
+            const keys = ud.edgeKeys || [];
+            let newGeo;
+            if (mode === 'none' || keys.length === 0) {
+                newGeo = base.clone();
+            } else {
+                const edges = getObjectEdges(obj);
+                if (!edges) throw new Error('Bei so detaillierten Objekten ist die Kantenbearbeitung nicht möglich.');
+                const chosen = edges.filter(e => keys.includes(e.key));
+                const s = obj.scale;
+                const scaled = base.clone();
+                Object.keys(scaled.attributes).forEach(a => { if (a !== 'position') scaled.deleteAttribute(a); });
+                scaled.clearGroups();
+                scaled.scale(s.x, s.y, s.z);
+                scaled.computeVertexNormals();
+
+                const evaluator = new Evaluator();
+                evaluator.useGroups = false;
+                evaluator.attributes = ['position', 'normal'];
+                let brush = new Brush(scaled);
+                brush.updateMatrixWorld();
+                const r = ud.bevelRadius || 2.5;
+                const segments = mode === 'fillet' ? (ud.bevelSegments || 6) : 1;
+
+                // Wie weit reicht Fase/Rundung in die angrenzenden Flächen? Begrenzen zwei parallele Kanten
+                // dieselbe Fläche (z. B. Ober- und Unterkante einer Plattenseite), dürfen sie sich nicht überschneiden.
+                const reachOf = (e) => {
+                    const half = Math.acos(THREE.MathUtils.clamp(e.t1.dot(e.t2), -0.999, 0.999)) / 2;
+                    return mode === 'fillet' ? r / Math.tan(half) : r;
+                };
+                let tightest = null;
+                chosen.forEach(A => {
+                    edges.forEach(B => {
+                        if (A === B || Math.abs(A.d.dot(B.d)) < 0.999) return;
+                        const v = new THREE.Vector3().subVectors(B.p0s, A.p0s);
+                        const sharesFace = [A.n1, A.n2].some(na => [B.n1, B.n2].some(nb => na.dot(nb) > 0.9995 && Math.abs(na.dot(v)) < 1e-3));
+                        if (!sharesFace) return;
+                        const dist = v.addScaledVector(A.d, -v.dot(A.d)).length();
+                        const need = reachOf(A) + (keys.includes(B.key) ? reachOf(B) : 0);
+                        if (need > dist + 1e-6 && (!tightest || dist < tightest)) tightest = dist;
+                    });
+                });
+                warning = tightest !== null
+                    ? `Hinweis: ${mode === 'fillet' ? 'Rundung' : 'Fase'} von ${r} mm ist für eine ${tightest.toFixed(1)} mm breite Fläche zu groß – das Ergebnis wird verzerrt.`
+                    : '';
+
+                // erst außen abtragen, dann innen auffüllen
+                [...chosen.filter(e => e.convex), ...chosen.filter(e => !e.convex)].forEach(e => {
+                    const result = evaluator.evaluate(brush, buildEdgeCutter(e, mode, r, segments), e.convex ? SUBTRACTION : ADDITION);
+                    brush = new Brush(removeSliverTriangles(result.geometry));
+                    brush.updateMatrixWorld();
+                });
+                newGeo = brush.geometry;
+                if (!newGeo.attributes.position || newGeo.attributes.position.count === 0) {
+                    throw new Error('Das Ergebnis ist leer – der Radius ist vermutlich zu groß.');
+                }
+                newGeo.scale(1 / s.x, 1 / s.y, 1 / s.z);
+                newGeo.computeVertexNormals();
+            }
+            newGeo.computeBoundingBox();
+            if (obj.geometry && obj.geometry !== base) obj.geometry.dispose();
+            obj.geometry = newGeo;
+            refreshEdges(obj);
+            return warning;
         }
 
         function createBeveledCylinderGeometry(r, mode, customSegments = 10) {
@@ -3271,17 +3626,11 @@
             } else {
                 for (let i = 1; i <= segments; i++) {
                     const angle = -Math.PI / 2 + (Math.PI / 2) * (i / segments);
-                    points.push(new THREE.Vector2(
-                        (radius - b) + Math.cos(angle) * b,
-                        (-halfH + b) + Math.sin(angle) * b
-                    ));
+                    points.push(new THREE.Vector2((radius - b) + Math.cos(angle) * b, (-halfH + b) + Math.sin(angle) * b));
                 }
                 for (let i = 0; i <= segments; i++) {
                     const angle = (Math.PI / 2) * (i / segments);
-                    points.push(new THREE.Vector2(
-                        (radius - b) + Math.cos(angle) * b,
-                        (halfH - b) + Math.sin(angle) * b
-                    ));
+                    points.push(new THREE.Vector2((radius - b) + Math.cos(angle) * b, (halfH - b) + Math.sin(angle) * b));
                 }
             }
 
@@ -3294,189 +3643,201 @@
             return geo;
         }
 
+        // Liefert true bei Erfolg; Fehler erscheinen im Kanten-Bereich
         function rebuildObjectBevelGeometry(obj) {
-            const type = obj.userData.shapeType;
-            if (!type || (type !== 'box' && type !== 'cylinder')) return;
-
-            const mode = obj.userData.bevelMode || 'none';
-            const radius = obj.userData.bevelRadius || 2.5;
-            const segments = obj.userData.bevelSegments || 6;
-            const activeEdges = obj.userData.activeEdges || [];
-
-            let newGeo;
-            if (type === 'box') {
-                if (mode === 'none' || activeEdges.length === 0) {
-                    newGeo = new THREE.BoxGeometry(20, 20, 20);
-                } else {
-                    const evalSegments = mode === 'fillet' ? segments : 1;
-                    const evaluator = new Evaluator();
-                    evaluator.useGroups = false;
-                    let baseBrush = new Brush(new THREE.BoxGeometry(20, 20, 20));
-                    baseBrush.updateMatrixWorld();
-
-                    const clampedR = Math.min(radius, 9.5);
-                    for (const edgeIdx of activeEdges) {
-                        const def = BOX_EDGE_DEFS[edgeIdx];
-                        if (!def) continue;
-                        const cutter = buildSafeEdgeCutterBrush(def, clampedR, mode, evalSegments);
-                        baseBrush = evaluator.evaluate(baseBrush, cutter, SUBTRACTION);
-                    }
-                    newGeo = baseBrush.geometry;
-                    newGeo.computeVertexNormals();
-                }
-            } else if (type === 'cylinder') {
-                if (mode === 'none') {
-                    newGeo = new THREE.CylinderGeometry(10, 10, 25, 32);
-                } else {
-                    const cylSegments = mode === 'fillet' ? segments : 1;
-                    newGeo = createBeveledCylinderGeometry(radius, mode, cylSegments);
-                }
-            }
-
-            if (newGeo) {
+            const ud = obj.userData;
+            if (ud.shapeType === 'cylinder') {
+                const mode = ud.bevelMode || 'none';
+                const newGeo = mode === 'none'
+                    ? new THREE.CylinderGeometry(10, 10, 25, 32)
+                    : createBeveledCylinderGeometry(ud.bevelRadius || 2.5, mode, mode === 'fillet' ? (ud.bevelSegments || 6) : 1);
                 newGeo.computeBoundingBox();
                 if (obj.geometry) obj.geometry.dispose();
                 obj.geometry = newGeo;
                 refreshEdges(obj);
+                return true;
             }
+            try {
+                const warning = rebuildEdgeBevel(obj);
+                setBevelStatus(warning, true);
+                return true;
+            } catch (err) {
+                console.error('Kantenbearbeitung fehlgeschlagen:', err);
+                setBevelStatus('⚠️ ' + err.message);
+                return false;
+            }
+        }
+
+        // Nach dem Skalieren neu rechnen, damit Fase/Rundung echte mm behalten
+        function rebuildBevelAfterScale(obj) {
+            const ud = obj.userData;
+            if (ud.shapeType === 'cylinder' || !getEdgeBase(obj)) return;
+            if (!ud.bevelMode || ud.bevelMode === 'none' || !(ud.edgeKeys || []).length) return;
+            rebuildObjectBevelGeometry(obj);
+            if (isEdgeSelectMode) createEdgeSelectionHandles(obj);
+        }
+
+        let bevelRebuildTimer = 0;
+        function scheduleBevelRebuild(obj) {
+            clearTimeout(bevelRebuildTimer);
+            bevelRebuildTimer = setTimeout(() => rebuildObjectBevelGeometry(obj), 120);
         }
 
         function createEdgeSelectionHandles(obj) {
             edgeHandles.clear();
-            if (!isEdgeSelectMode || !obj || obj.userData.shapeType !== 'box') return;
-
-            const activeEdges = obj.userData.activeEdges || [];
-            BOX_EDGE_DEFS.forEach(def => {
-                const isSelected = activeEdges.includes(def.id);
-                const cylGeo = new THREE.CylinderGeometry(0.65, 0.65, 18.5, 12);
-
-                if (def.axis === 'x') cylGeo.rotateZ(Math.PI / 2);
-                if (def.axis === 'z') cylGeo.rotateX(Math.PI / 2);
-
+            if (!isEdgeSelectMode || !obj || obj.userData.shapeType === 'cylinder') return;
+            ensureEdgeBase(obj);
+            const edges = getObjectEdges(obj) || [];
+            const keys = obj.userData.edgeKeys || [];
+            edges.forEach(e => {
+                const selected = keys.includes(e.key);
                 const mat = new THREE.MeshBasicMaterial({
-                    color: isSelected ? 0x10b981 : 0xf59e0b,
+                    color: selected ? 0x10b981 : (e.convex ? 0xf59e0b : 0x06b6d4),
                     depthTest: false,
                     transparent: true,
-                    opacity: isSelected ? 0.95 : 0.65
+                    opacity: selected ? 0.95 : 0.7
                 });
-
-                const mesh = new THREE.Mesh(cylGeo, mat);
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 10), mat); // Länge 1, wird skaliert
                 mesh.renderOrder = 998;
-
-                const localPos = new THREE.Vector3(
-                    def.axis === 'x' ? 0 : def.x,
-                    def.axis === 'y' ? 0 : def.y,
-                    def.axis === 'z' ? 0 : def.z
-                );
-
-                mesh.userData = { isEdgeHandle: true, edgeId: def.id, localPos: localPos, axis: def.axis };
+                mesh.userData = { isEdgeHandle: true, edgeKey: e.key, p0: e.p0u, p1: e.p1u };
                 edgeHandles.add(mesh);
             });
+            const outer = edges.filter(e => e.convex).length;
+            const chosen = edges.filter(e => keys.includes(e.key)).length;
+            edgeCountInfo.innerText = edges.length
+                ? `${edges.length} Kanten gefunden (${outer} außen, ${edges.length - outer} innen) · ${chosen} gewählt`
+                : 'Keine geraden Kanten gefunden.';
             updateEdgeSelectionHandles();
         }
 
+        const _hp0 = new THREE.Vector3(), _hp1 = new THREE.Vector3(), _hDir = new THREE.Vector3(), _hUp = new THREE.Vector3(0, 1, 0);
         function updateEdgeSelectionHandles() {
             if (selectedObjects.length !== 1 || !isEdgeSelectMode) return;
             const sel = selectedObjects[0];
             sel.updateMatrixWorld();
-
-            edgeHandles.children.forEach(handle => {
-                const lp = handle.userData.localPos;
-                const worldPos = lp.clone().applyMatrix4(sel.matrixWorld);
-                handle.position.copy(worldPos);
-                handle.quaternion.copy(sel.quaternion);
-
-                const axis = handle.userData.axis;
-                const s = sel.scale;
-                if (axis === 'x') handle.scale.set(s.x, 1, 1);
-                if (axis === 'y') handle.scale.set(1, s.y, 1);
-                if (axis === 'z') handle.scale.set(1, 1, s.z);
+            edgeHandles.children.forEach(h => {
+                _hp0.copy(h.userData.p0).applyMatrix4(sel.matrixWorld);
+                _hp1.copy(h.userData.p1).applyMatrix4(sel.matrixWorld);
+                const len = _hp0.distanceTo(_hp1);
+                h.position.copy(_hp0).add(_hp1).multiplyScalar(0.5);
+                h.quaternion.setFromUnitVectors(_hUp, _hDir.subVectors(_hp1, _hp0).normalize());
+                h.scale.set(1, Math.max(len - 0.6, 0.2), 1); // etwas kürzer, damit Ecken unterscheidbar bleiben
             });
         }
 
         function updateBevelUI() {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
-            const type = sel.userData.shapeType;
+            const isCyl = sel.userData.shapeType === 'cylinder';
+            bevelSection.classList.remove('hidden');
+            bevelSection.classList.add('flex');
 
-            if (type === 'box' || type === 'cylinder') {
-                bevelSection.classList.remove('hidden');
-                bevelSection.classList.add('flex');
-            } else {
-                bevelSection.classList.add('hidden');
-                bevelSection.classList.remove('flex');
+            const tooDetailed = !isCyl && triangleCount(getEdgeBase(sel) || sel.geometry) > EDGE_MAX_TRIANGLES;
+            [bevelModeGrid, btnEdgeSelectMode].forEach(el => el.classList.toggle('hidden', tooDetailed));
+            if (tooDetailed) {
                 isEdgeSelectMode = false;
                 edgeHandles.clear();
+                bevelSliderContainer.classList.add('hidden');
+                bevelSegmentsWrapper.classList.add('hidden');
+                bevelSegmentsWrapper.classList.remove('flex');
+                edgeSelectHint.classList.add('hidden');
+                edgeSelectHint.classList.remove('flex');
+                if (btnEdgeToolTop) btnEdgeToolTop.disabled = true;
+                setBevelStatus('Für sehr detaillierte Objekte (z. B. Relief) nicht verfügbar.');
                 return;
             }
+            if (bevelStatus.innerText.startsWith('Für sehr detaillierte')) setBevelStatus('');
 
-            if (type === 'box') {
-                btnEdgeSelectMode.classList.remove('hidden');
-                if (btnEdgeToolTop) btnEdgeToolTop.disabled = false;
-            } else {
-                btnEdgeSelectMode.classList.add('hidden');
-                if (btnEdgeToolTop) btnEdgeToolTop.disabled = true;
-                isEdgeSelectMode = false;
-                edgeHandles.clear();
-            }
+            btnEdgeSelectMode.classList.toggle('hidden', isCyl);
+            if (btnEdgeToolTop) btnEdgeToolTop.disabled = isCyl;
+            if (isCyl) isEdgeSelectMode = false;
 
             const mode = sel.userData.bevelMode || 'none';
             const radius = sel.userData.bevelRadius || 2.5;
-
             const activeBtnClass = 'py-1 px-1.5 rounded-md font-semibold bg-blue-600 text-white shadow-2xs cursor-pointer transition-all';
             const inactiveBtnClass = 'py-1 px-1.5 rounded-md font-semibold text-slate-400 hover:text-white cursor-pointer transition-all';
-
             bevelNone.className = mode === 'none' ? activeBtnClass : inactiveBtnClass;
             bevelChamfer.className = mode === 'chamfer' ? activeBtnClass : inactiveBtnClass;
             bevelFillet.className = mode === 'fillet' ? activeBtnClass : inactiveBtnClass;
 
             if (mode === 'none') {
                 bevelSliderContainer.classList.add('hidden');
+                bevelSegmentsWrapper.classList.add('hidden');
+                bevelSegmentsWrapper.classList.remove('flex');
             } else {
                 bevelSliderContainer.classList.remove('hidden');
                 bevelRadiusSlider.value = radius;
                 bevelRadiusLabel.innerText = `${Number(radius).toFixed(2)} mm`;
-                
-                if (mode === 'fillet') {
-                    bevelSegmentsWrapper.classList.remove('hidden');
-                    bevelSegmentsWrapper.classList.add('flex');
+                const showSegments = mode === 'fillet';
+                bevelSegmentsWrapper.classList.toggle('hidden', !showSegments);
+                bevelSegmentsWrapper.classList.toggle('flex', showSegments);
+                if (showSegments) {
                     const segments = sel.userData.bevelSegments || 6;
                     bevelSegmentsSlider.value = segments;
                     bevelSegmentsLabel.innerText = segments;
-                } else {
-                    bevelSegmentsWrapper.classList.add('hidden');
-                    bevelSegmentsWrapper.classList.remove('flex');
                 }
             }
 
-            if (isEdgeSelectMode && type === 'box') {
+            if (isEdgeSelectMode && !isCyl) {
+                ensureEdgeBase(sel);
                 btnEdgeSelectMode.className = 'text-[11px] bg-amber-500 text-white px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer shadow-xs';
                 btnEdgeSelectMode.innerText = '✅ Fertig';
-                if (btnEdgeToolTop) {
-                    btnEdgeToolTop.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold shadow-md transition-colors text-xs cursor-pointer';
-                }
+                if (btnEdgeToolTop) btnEdgeToolTop.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold shadow-md transition-colors text-xs cursor-pointer';
+                // Haken zeigen den tatsächlichen Zustand: alle / einige / keine Kanten des Typs gewählt
+                const edgesNow = getObjectEdges(sel) || [];
+                const keysNow = sel.userData.edgeKeys || [];
+                [[edgeSearchOuter, true], [edgeSearchInner, false]].forEach(([cb, outer]) => {
+                    const ofType = edgesNow.filter(e => e.convex === outer);
+                    const chosen = ofType.filter(e => keysNow.includes(e.key)).length;
+                    cb.disabled = ofType.length === 0;
+                    cb.checked = ofType.length > 0 && chosen === ofType.length;
+                    cb.indeterminate = chosen > 0 && chosen < ofType.length;
+                });
                 edgeSelectHint.classList.remove('hidden');
                 edgeSelectHint.classList.add('flex');
                 createEdgeSelectionHandles(sel);
             } else {
                 btnEdgeSelectMode.className = 'text-[11px] bg-slate-700 hover:bg-amber-500 hover:text-white text-slate-200 px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer shadow-2xs';
                 btnEdgeSelectMode.innerText = '🎯 Kanten wählen';
-                if (btnEdgeToolTop) {
-                    btnEdgeToolTop.className = 'p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
-                }
+                if (btnEdgeToolTop) btnEdgeToolTop.className = 'p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
                 edgeSelectHint.classList.add('hidden');
                 edgeSelectHint.classList.remove('flex');
                 edgeHandles.clear();
             }
+            btnEdgeSelectMode.classList.toggle('hidden', isCyl);
+        }
+
+        // Kanten laut "Automatisch"-Optionen wählen (wenn noch keine gewählt sind)
+        function autoSelectEdges(obj) {
+            const edges = getObjectEdges(obj) || [];
+            const search = obj.userData.edgeSearch;
+            obj.userData.edgeKeys = edges.filter(e => (e.convex && search.outer) || (!e.convex && search.inner)).map(e => e.key);
+        }
+
+        // Nach jeder Kanten-Änderung: neu rechnen, Anzeige aktualisieren, Rückgängig-Schritt
+        function applyEdgeChange(sel) {
+            if ((sel.userData.edgeKeys || []).length && (!sel.userData.bevelMode || sel.userData.bevelMode === 'none')) {
+                sel.userData.bevelMode = 'chamfer';
+            }
+            rebuildObjectBevelGeometry(sel);
+            updateBevelUI();
+            if (typeof saveState === 'function') saveState();
         }
 
         function setBevelMode(newMode) {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
-            sel.userData.bevelMode = newMode;
-            if (newMode !== 'none' && (!sel.userData.activeEdges || sel.userData.activeEdges.length === 0)) {
-                sel.userData.activeEdges = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+            if (sel.userData.shapeType !== 'cylinder') {
+                ensureEdgeBase(sel);
+                if (newMode !== 'none' && sel.userData.edgeKeys.length === 0) {
+                    autoSelectEdges(sel);
+                    if (sel.userData.edgeKeys.length === 0) {
+                        setBevelStatus('Keine passenden geraden Kanten gefunden. Wähle Kanten mit „🎯 Kanten wählen“.');
+                        return;
+                    }
+                }
             }
+            sel.userData.bevelMode = newMode;
             rebuildObjectBevelGeometry(sel);
             updateBevelUI();
             if (typeof saveState === 'function') saveState();
@@ -3491,47 +3852,71 @@
             const sel = selectedObjects[0];
             sel.userData.bevelRadius = parseFloat(e.target.value);
             bevelRadiusLabel.innerText = `${Number(sel.userData.bevelRadius).toFixed(2)} mm`;
-            rebuildObjectBevelGeometry(sel);
+            scheduleBevelRebuild(sel);
         });
-
         bevelSegmentsSlider.addEventListener('input', (e) => {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
             sel.userData.bevelSegments = parseInt(e.target.value);
             bevelSegmentsLabel.innerText = sel.userData.bevelSegments;
-            rebuildObjectBevelGeometry(sel);
+            scheduleBevelRebuild(sel);
         });
+        [bevelRadiusSlider, bevelSegmentsSlider].forEach(sl => sl.addEventListener('change', () => {
+            setTimeout(() => { if (typeof saveState === 'function') saveState(); }, 200);
+        }));
 
         function toggleEdgeSelectMode() {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
-            if (sel.userData.shapeType !== 'box') return;
+            if (sel.userData.shapeType === 'cylinder') return;
             isEdgeSelectMode = !isEdgeSelectMode;
-            if (isEdgeSelectMode && (!sel.userData.bevelMode || sel.userData.bevelMode === 'none')) {
-                sel.userData.bevelMode = 'chamfer';
-                rebuildObjectBevelGeometry(sel);
-            }
             updateBevelUI();
         }
 
         btnEdgeSelectMode.addEventListener('click', toggleEdgeSelectMode);
         if (btnEdgeToolTop) btnEdgeToolTop.addEventListener('click', toggleEdgeSelectMode);
 
+        // "Automatisch: Außen-/Innenkanten" wählt alle Kanten dieses Typs an bzw. ab
+        [edgeSearchOuter, edgeSearchInner].forEach(cb => cb.addEventListener('change', () => {
+            if (selectedObjects.length !== 1) return;
+            const sel = selectedObjects[0];
+            ensureEdgeBase(sel);
+            const outer = cb === edgeSearchOuter;
+            sel.userData.edgeSearch[outer ? 'outer' : 'inner'] = cb.checked;
+            const typeKeys = (getObjectEdges(sel) || []).filter(e => e.convex === outer).map(e => e.key);
+            let keys = sel.userData.edgeKeys.filter(k => !typeKeys.includes(k));
+            if (cb.checked) keys = keys.concat(typeKeys);
+            sel.userData.edgeKeys = keys;
+            applyEdgeChange(sel);
+        }));
+
         btnSelectAllEdges.addEventListener('click', () => {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
-            sel.userData.activeEdges = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-            rebuildObjectBevelGeometry(sel);
-            createEdgeSelectionHandles(sel);
+            ensureEdgeBase(sel);
+            sel.userData.edgeKeys = (getObjectEdges(sel) || []).map(e => e.key);
+            sel.userData.edgeSearch = { outer: true, inner: true };
+            applyEdgeChange(sel);
         });
 
         btnClearAllEdges.addEventListener('click', () => {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
-            sel.userData.activeEdges = [];
-            rebuildObjectBevelGeometry(sel);
-            createEdgeSelectionHandles(sel);
+            ensureEdgeBase(sel);
+            sel.userData.edgeKeys = [];
+            sel.userData.edgeSearch = { outer: false, inner: false };
+            applyEdgeChange(sel);
         });
+
+        // Einzelne Kante per Klick an-/abwählen
+        function toggleEdgeByHandle(sel, handle) {
+            ensureEdgeBase(sel);
+            const key = handle.userData.edgeKey;
+            const keys = sel.userData.edgeKeys;
+            const i = keys.indexOf(key);
+            if (i > -1) keys.splice(i, 1); else keys.push(key);
+            applyEdgeChange(sel);
+        }
 
         function refreshEdges(mesh) {
             if (!mesh || !mesh.geometry) return;
@@ -3921,25 +4306,7 @@
             if (selectedObjects.length === 1 && isEdgeSelectMode && edgeHandles.children.length > 0) {
                 const edgeIntersects = raycaster.intersectObjects(edgeHandles.children, false);
                 if (edgeIntersects.length > 0) {
-                    const clickedEdge = edgeIntersects[0].object;
-                    const edgeId = clickedEdge.userData.edgeId;
-                    const sel = selectedObjects[0];
-                    if (!sel.userData.activeEdges) sel.userData.activeEdges = [];
-
-                    const idx = sel.userData.activeEdges.indexOf(edgeId);
-                    if (idx > -1) {
-                        sel.userData.activeEdges.splice(idx, 1);
-                    } else {
-                        sel.userData.activeEdges.push(edgeId);
-                    }
-
-                    if (!sel.userData.bevelMode || sel.userData.bevelMode === 'none') {
-                        sel.userData.bevelMode = 'chamfer';
-                    }
-
-                    rebuildObjectBevelGeometry(sel);
-                    updateBevelUI();
-                    if (typeof saveState === 'function') saveState();
+                    toggleEdgeByHandle(selectedObjects[0], edgeIntersects[0].object);
                     return;
                 }
             }
@@ -4338,10 +4705,12 @@
             }
 
             if (activeCorner && selectedObjects.length === 1) {
+                const wasScaling = !activeCorner.userData.isElevation;
                 activeCorner.material.color.setHex(activeCorner.userData.baseColor);
                 activeCorner = null;
                 snapGuideGroup.clear();
                 controls.enabled = true;
+                if (wasScaling) rebuildBevelAfterScale(selectedObjects[0]);
                 if (typeof saveState === 'function') saveState();
             }
         });
@@ -4362,6 +4731,8 @@
             if (obj.userData.groupChildren) {
                 clone.userData.groupChildren = obj.userData.groupChildren.map(c => cloneObjectDeepForHistory(c));
             }
+            if (obj.userData.splitParts) clone.userData.splitParts = obj.userData.splitParts; // Geometrien, nicht JSON
+            shareEdgeData(obj, clone);
             return clone;
         }
 
@@ -4398,34 +4769,33 @@
             updateUndoRedoButtons();
         }
 
-        function undo() {
-            if (historyStack.length === 0) return;
-            const currentState = interactableObjects.map(obj => {
-                const c = cloneObjectDeepForHistory(obj);
-                obj.matrix.decompose(c.position, c.quaternion, c.scale);
-                c.visible = obj.visible;
+        // Der Verlauf enthält nach jeder Änderung einen Schnappschuss; der oberste ist der aktuelle Zustand.
+        // Wiederhergestellt werden Kopien, damit die Schnappschüsse selbst unverändert bleiben.
+        function cloneState(state) {
+            return state.map(o => {
+                const c = cloneObjectDeepForHistory(o);
+                c.visible = o.visible;
                 return c;
             });
-            redoStack.push(currentState);
-            restoreState(historyStack.pop());
+        }
+
+        function undo() {
+            if (historyStack.length < 2) return;
+            redoStack.push(historyStack.pop());
+            restoreState(cloneState(historyStack[historyStack.length - 1]));
             markDirty();
         }
 
         function redo() {
             if (redoStack.length === 0) return;
-            const currentState = interactableObjects.map(obj => {
-                const c = cloneObjectDeepForHistory(obj);
-                obj.matrix.decompose(c.position, c.quaternion, c.scale);
-                c.visible = obj.visible;
-                return c;
-            });
-            historyStack.push(currentState);
-            restoreState(redoStack.pop());
+            const state = redoStack.pop();
+            historyStack.push(state);
+            restoreState(cloneState(state));
             markDirty();
         }
 
         function updateUndoRedoButtons() {
-            if (undoBtnTop) undoBtnTop.disabled = (historyStack.length === 0);
+            if (undoBtnTop) undoBtnTop.disabled = (historyStack.length < 2);
             if (redoBtnTop) redoBtnTop.disabled = (redoStack.length === 0);
         }
 
@@ -4493,6 +4863,9 @@
             if (source.userData.activeEdges) {
                 clone.userData.activeEdges = [...source.userData.activeEdges];
             }
+            if (source.userData.edgeKeys) clone.userData.edgeKeys = [...source.userData.edgeKeys];
+            if (source.userData.edgeSearch) clone.userData.edgeSearch = { ...source.userData.edgeSearch };
+            shareEdgeData(source, clone);
             if (source.userData.isGroup && source.userData.groupChildren) {
                 clone.userData.groupChildren = source.userData.groupChildren.map(child => deepCloneCADObject(child));
             }
