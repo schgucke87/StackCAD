@@ -25,6 +25,20 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 
+// PHP-Warnungen dürfen die JSON-Antwort nicht verfälschen (manche Hoster zeigen sie sonst an).
+ini_set('display_errors', '0');
+// Schwere Fehler (z. B. Speicherlimit) als lesbare JSON-Meldung zurückgeben statt einer leeren Antwort.
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e !== null && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        echo json_encode(['error' => 'PHP-Fehler: ' . $e['message']], JSON_UNESCAPED_UNICODE);
+    }
+});
+
 const PROJECT_DIR  = __DIR__ . '/projects';
 const FAVORITE_DIR  = __DIR__ . '/Favoriten';
 const GENERATOR_DIR = __DIR__ . '/Generatoren';
@@ -84,23 +98,60 @@ function readJsonBody(): array
     return ['raw' => $raw, 'data' => $data];
 }
 
+/**
+ * Liest Name und Vorschaubild einer Projekt-/Favoriten-Datei.
+ * Große Dateien werden nicht komplett dekodiert (das bräuchte ein Vielfaches der
+ * Dateigröße an Speicher), sondern nur ihr Anfang gelesen: StackCAD schreibt
+ * "name" und "thumbnail" immer vor die Objektdaten.
+ */
+function readMeta(string $path): ?array
+{
+    $size = @filesize($path);
+    if ($size === false || !is_readable($path)) {
+        return null;
+    }
+    if ($size <= 3 * 1024 * 1024) {
+        $data = json_decode((string)@file_get_contents($path), true);
+        if (!is_array($data)) {
+            return null;
+        }
+        return ['name' => $data['name'] ?? null, 'thumbnail' => $data['thumbnail'] ?? null];
+    }
+
+    $head = (string)@file_get_contents($path, false, null, 0, 2 * 1024 * 1024);
+    $name = null;
+    if (preg_match('/^\s*\{.{0,200}?"name"\s*:\s*("(?:[^"\\\\]|\\\\.){0,1000}")/s', $head, $m)) {
+        $name = json_decode($m[1]);
+    }
+    $thumb = null;
+    $pos = strpos($head, '"thumbnail":"');
+    if ($pos !== false) {
+        $start = $pos + strlen('"thumbnail":"');
+        $end = strpos($head, '"', $start);
+        if ($end !== false) {
+            $thumb = substr($head, $start, $end - $start);
+        }
+    }
+    return ['name' => $name, 'thumbnail' => $thumb];
+}
+
 /** Liste aller JSON-Dateien eines Ordners (neueste zuerst) mit Name und Vorschaubild. */
 function listDir(string $dir): array
 {
     $files = glob($dir . '/*.json') ?: [];
     usort($files, function ($a, $b) {
-        return filemtime($b) <=> filemtime($a);
+        return (int)@filemtime($b) <=> (int)@filemtime($a);
     });
     $list = [];
     foreach ($files as $path) {
-        $data = json_decode((string)file_get_contents($path), true);
-        if (!is_array($data)) {
-            continue;
+        $meta = readMeta($path);
+        if ($meta === null) {
+            continue; // unlesbare oder kaputte Datei überspringen
         }
         $list[] = [
             'filename'  => basename($path),
-            'name'      => cleanName(is_string($data['name'] ?? null) ? $data['name'] : basename($path, '.json')),
-            'thumbnail' => cleanThumbnail($data['thumbnail'] ?? null),
+            'name'      => cleanName(is_string($meta['name']) ? $meta['name'] : basename($path, '.json')),
+            'thumbnail' => cleanThumbnail($meta['thumbnail']),
         ];
     }
     return $list;

@@ -2061,9 +2061,7 @@
             try {
                 // Warnen, wenn dabei ein anderes Projekt mit gleichem Dateinamen überschrieben würde
                 if (filename !== lastServerFilename) {
-                    const res = await fetch('api.php?action=list&t=' + Date.now());
-                    if (!res.ok) throw new Error('Server-Fehler ' + res.status);
-                    const existing = await res.json();
+                    const existing = await apiJson('api.php?action=list&t=' + Date.now());
                     if (existing.some(p => p.filename === filename)) {
                         const ok = await confirmDialog({
                             title: 'Projekt überschreiben?',
@@ -2077,19 +2075,19 @@
                 projectNameInput.value = name;
                 saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-blue-200';
                 saveStatusEl.innerText = '⏳ speichere …';
-                const res = await fetch('api.php?action=save', {
+                await apiJson('api.php?action=save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(currentProjectData(true))
                 });
-                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
                 lastServerFilename = filename;
                 markSaved('server');
                 return true;
             } catch (err) {
                 console.error('Speichern auf dem Server fehlgeschlagen:', err);
                 updateSaveStatus('Speichern fehlgeschlagen');
-                setTimeout(() => updateSaveStatus(), 4000);
+                saveStatusEl.title = err.message;
+                setTimeout(() => { saveStatusEl.title = ''; updateSaveStatus(); }, 8000);
                 return false;
             }
         }
@@ -2535,14 +2533,44 @@
             return dataUrl;
         }
 
+        // Ruft api.php (oder eine JSON-Datei) ab und liefert verständliche Fehlermeldungen
+        async function apiJson(url, options) {
+            let res;
+            try {
+                res = await fetch(url, options);
+            } catch (e) {
+                throw new Error('Server nicht erreichbar (' + e.message + ')');
+            }
+            const text = await res.text();
+            let data = null;
+            try { data = JSON.parse(text); } catch (e) { /* keine gültige JSON-Antwort */ }
+            const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+            if (!res.ok) throw new Error(`HTTP ${res.status}` + (data && data.error ? `: ${data.error}` : snippet ? `: ${snippet}` : ''));
+            if (data === null) throw new Error(snippet ? 'Ungültige Antwort: ' + snippet : 'Leere Antwort vom Server');
+            return data;
+        }
+
+        function showGalleryError(title, err) {
+            cloudProjectsGallery.innerHTML = '';
+            const box = document.createElement('div');
+            box.className = 'col-span-full text-center text-red-500 py-8 flex flex-col gap-1';
+            const t = document.createElement('div');
+            t.className = 'font-semibold';
+            t.innerText = title;
+            const d = document.createElement('div');
+            d.className = 'text-[11px] text-slate-500 dark:text-slate-400 break-all';
+            d.innerText = err.message;
+            box.append(t, d);
+            cloudProjectsGallery.appendChild(box);
+        }
+
         async function openServerGallery() {
                 cloudModal.classList.remove('hidden'); cloudModal.classList.add('flex');
                 cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Lade Projekte vom Server...</div>';
                 
                 try {
-                    const response = await fetch('api.php?action=list');
-                    if (!response.ok) throw new Error('Server Fehler');
-                    const projects = await response.json();
+                    const projects = await apiJson('api.php?action=list&t=' + Date.now());
+                    if (!Array.isArray(projects)) throw new Error('Unerwartete Antwort von api.php');
                     
                     cloudProjectsGallery.innerHTML = '';
                     if (projects.length === 0) {
@@ -2580,9 +2608,16 @@
                         card.querySelector('div').appendChild(deleteBtn);
                         
                         card.onclick = async () => {
+                            card.classList.add('opacity-50');
+                            let fullData;
+                            try {
+                                fullData = await apiJson('projects/' + encodeURIComponent(data.filename) + '?t=' + Date.now());
+                            } catch (err) {
+                                console.error('Projekt konnte nicht geladen werden:', err);
+                                showGalleryError(`Projekt „${data.filename}“ konnte nicht geladen werden.`, err);
+                                return;
+                            }
                             cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex');
-                            const res = await fetch('projects/' + encodeURIComponent(data.filename) + '?t=' + new Date().getTime());
-                            const fullData = await res.json();
                             loadProjectData(fullData, fullData.name);
                             lastServerFilename = data.filename;
                             markClean('server');
@@ -2591,7 +2626,7 @@
                     });
                 } catch (error) {
                     console.error("Fehler beim Laden:", error);
-                    cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-red-500 py-8">Fehler beim Verbinden mit api.php.<br>Unterstützt dein Webserver PHP?</div>';
+                    showGalleryError('Projektliste konnte nicht vom Server geladen werden.', error);
                 }
         }
         
