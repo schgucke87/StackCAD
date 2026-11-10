@@ -26,22 +26,24 @@ function respond(int $status, $data): void
     exit;
 }
 
-/** Projektname -> sicherer Dateiname (nur a-z, 0-9, _ und -). */
+/**
+ * Projektname -> Dateiname. Jedes Zeichen außer a-z, 0-9, _ und - wird zu "_"
+ * (gleiches Schema wie die bisherige api.php, damit bestehende Projekte beim
+ * erneuten Speichern überschrieben statt doppelt angelegt werden).
+ */
 function safeFilename(string $name): string
 {
-    $map  = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ß' => 'ss'];
-    $base = preg_replace('/[^A-Za-z0-9_-]+/', '_', strtr($name, $map));
-    $base = trim((string)$base, '_');
+    $base = (string)preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
     if ($base === '') {
         $base = 'Unbenannt';
     }
-    return substr($base, 0, 80) . '.json';
+    return substr($base, 0, 200) . '.json';
 }
 
 /** Prüft einen übergebenen Dateinamen und liefert den vollen Pfad oder null. */
 function resolveFile(string $file): ?string
 {
-    if (!preg_match('/^[A-Za-z0-9_-]{1,80}\.json$/', $file)) {
+    if (!preg_match('/^[A-Za-z0-9_-]{1,200}\.json$/', $file)) {
         return null;
     }
     return PROJECT_DIR . '/' . $file;
@@ -50,16 +52,26 @@ function resolveFile(string $file): ?string
 /** Name als reinen Text ausliefern (das Frontend setzt ihn per innerHTML ein). */
 function cleanName(string $name): string
 {
-    return htmlspecialchars(mb_substr($name, 0, 120), ENT_QUOTES, 'UTF-8');
+    $name = function_exists('mb_substr') ? mb_substr($name, 0, 120, 'UTF-8') : substr($name, 0, 120);
+    return htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** Nur eingebettete Bilder als Vorschaubild zulassen. */
-function cleanThumbnail($thumb): ?string
+/** Nur eingebettete Bilder (data:image/...;base64) als Vorschaubild zulassen. */
+function cleanThumbnail($thumb): string
 {
-    if (is_string($thumb) && preg_match('#^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$#', $thumb)) {
-        return $thumb;
+    if (!is_string($thumb)) {
+        return '';
     }
-    return null;
+    foreach (['data:image/jpeg;base64,', 'data:image/png;base64,', 'data:image/webp;base64,'] as $prefix) {
+        $len = strlen($prefix);
+        if (strncmp($thumb, $prefix, $len) === 0) {
+            $body = substr($thumb, $len);
+            // strspn statt Regex: robust auch bei großen Bildern
+            return strspn($body, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=') === strlen($body)
+                ? $thumb : '';
+        }
+    }
+    return '';
 }
 
 if (!is_dir(PROJECT_DIR) && !mkdir(PROJECT_DIR, 0775, true)) {
@@ -87,11 +99,13 @@ switch ($action) {
         if ($ok === false) {
             respond(500, ['error' => 'Speichern fehlgeschlagen']);
         }
-        respond(200, ['ok' => true, 'filename' => $filename]);
+        respond(200, ['success' => true, 'filename' => $filename]);
 
     case 'list':
         $files = glob(PROJECT_DIR . '/*.json') ?: [];
-        usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
+        usort($files, function ($a, $b) {
+            return filemtime($b) <=> filemtime($a); // neueste zuerst
+        });
         $list = [];
         foreach ($files as $path) {
             $data = json_decode((string)file_get_contents($path), true);
@@ -114,7 +128,7 @@ switch ($action) {
         if (is_file($path) && !unlink($path)) {
             respond(500, ['error' => 'Löschen fehlgeschlagen']);
         }
-        respond(200, ['ok' => true]);
+        respond(200, ['success' => true]);
 
     default:
         respond(400, ['error' => 'Unbekannte Aktion']);
