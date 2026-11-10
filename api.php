@@ -7,6 +7,12 @@
  *   GET  api.php?action=list                              -> [{filename, name, thumbnail}, ...]
  *   GET  api.php?action=delete&file=<dateiname.json>      -> löscht die Datei
  *
+ * Favoriten (wiederverwendbare Objekte, Ordner Favoriten/):
+ *   POST api.php?action=fav_save      Body: Favoriten-JSON -> Favoriten/<name>.json (Name wird bei Bedarf eindeutig gemacht)
+ *   GET  api.php?action=fav_list                           -> [{filename, name, thumbnail}, ...]
+ *   GET  api.php?action=fav_get&file=<dateiname.json>      -> komplette Favoriten-Daten
+ *   GET  api.php?action=fav_delete&file=<dateiname.json>   -> löscht den Favoriten
+ *
  * Geladen wird ein Projekt direkt über projects/<dateiname>.json.
  * Hinweis: Es gibt keine Authentifizierung. Nur in vertrauenswürdigen
  * Umgebungen betreiben oder den Zugriff per Webserver absichern.
@@ -16,7 +22,8 @@ declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
 
-const PROJECT_DIR = __DIR__ . '/projects';
+const PROJECT_DIR  = __DIR__ . '/projects';
+const FAVORITE_DIR = __DIR__ . '/Favoriten';
 const MAX_BYTES   = 20 * 1024 * 1024; // 20 MB pro Projekt
 
 function respond(int $status, $data): void
@@ -41,12 +48,70 @@ function safeFilename(string $name): string
 }
 
 /** Prüft einen übergebenen Dateinamen und liefert den vollen Pfad oder null. */
-function resolveFile(string $file): ?string
+function resolveFile(string $file, string $dir = PROJECT_DIR): ?string
 {
     if (!preg_match('/^[A-Za-z0-9_-]{1,200}\.json$/', $file)) {
         return null;
     }
-    return PROJECT_DIR . '/' . $file;
+    return $dir . '/' . $file;
+}
+
+function ensureDir(string $dir): void
+{
+    if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
+        respond(500, ['error' => 'Ordner ' . basename($dir) . ' konnte nicht angelegt werden']);
+    }
+}
+
+/** Liest den JSON-Body eines POST-Requests und prüft die Grundstruktur. */
+function readJsonBody(): array
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        respond(405, ['error' => 'POST erforderlich']);
+    }
+    $raw = file_get_contents('php://input', false, null, 0, MAX_BYTES + 1);
+    if ($raw === false || strlen($raw) > MAX_BYTES) {
+        respond(413, ['error' => 'Daten zu groß']);
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data) || !isset($data['objects']) || !is_array($data['objects'])) {
+        respond(400, ['error' => 'Ungültige Daten']);
+    }
+    return ['raw' => $raw, 'data' => $data];
+}
+
+/** Liste aller JSON-Dateien eines Ordners (neueste zuerst) mit Name und Vorschaubild. */
+function listDir(string $dir): array
+{
+    $files = glob($dir . '/*.json') ?: [];
+    usort($files, function ($a, $b) {
+        return filemtime($b) <=> filemtime($a);
+    });
+    $list = [];
+    foreach ($files as $path) {
+        $data = json_decode((string)file_get_contents($path), true);
+        if (!is_array($data)) {
+            continue;
+        }
+        $list[] = [
+            'filename'  => basename($path),
+            'name'      => cleanName(is_string($data['name'] ?? null) ? $data['name'] : basename($path, '.json')),
+            'thumbnail' => cleanThumbnail($data['thumbnail'] ?? null),
+        ];
+    }
+    return $list;
+}
+
+function deleteIn(string $dir): void
+{
+    $path = resolveFile((string)($_GET['file'] ?? ''), $dir);
+    if ($path === null) {
+        respond(400, ['error' => 'Ungültiger Dateiname']);
+    }
+    if (is_file($path) && !unlink($path)) {
+        respond(500, ['error' => 'Löschen fehlgeschlagen']);
+    }
+    respond(200, ['success' => true]);
 }
 
 /** Name als reinen Text ausliefern (das Frontend setzt ihn per innerHTML ein). */
@@ -74,61 +139,60 @@ function cleanThumbnail($thumb): string
     return '';
 }
 
-if (!is_dir(PROJECT_DIR) && !mkdir(PROJECT_DIR, 0775, true)) {
-    respond(500, ['error' => 'Projektordner konnte nicht angelegt werden']);
-}
-
 $action = $_GET['action'] ?? '';
 
 switch ($action) {
+    // ---------------- Projekte ----------------
     case 'save':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            respond(405, ['error' => 'POST erforderlich']);
-        }
-        $raw = file_get_contents('php://input', false, null, 0, MAX_BYTES + 1);
-        if ($raw === false || strlen($raw) > MAX_BYTES) {
-            respond(413, ['error' => 'Projekt zu groß']);
-        }
-        $data = json_decode($raw, true);
-        if (!is_array($data) || !isset($data['objects']) || !is_array($data['objects'])) {
-            respond(400, ['error' => 'Ungültige Projektdaten']);
-        }
-        $name     = is_string($data['name'] ?? null) ? $data['name'] : 'Unbenannt';
+        ensureDir(PROJECT_DIR);
+        $body     = readJsonBody();
+        $name     = is_string($body['data']['name'] ?? null) ? $body['data']['name'] : 'Unbenannt';
         $filename = safeFilename($name);
-        $ok = file_put_contents(PROJECT_DIR . '/' . $filename, $raw, LOCK_EX);
-        if ($ok === false) {
+        if (file_put_contents(PROJECT_DIR . '/' . $filename, $body['raw'], LOCK_EX) === false) {
             respond(500, ['error' => 'Speichern fehlgeschlagen']);
         }
         respond(200, ['success' => true, 'filename' => $filename]);
 
     case 'list':
-        $files = glob(PROJECT_DIR . '/*.json') ?: [];
-        usort($files, function ($a, $b) {
-            return filemtime($b) <=> filemtime($a); // neueste zuerst
-        });
-        $list = [];
-        foreach ($files as $path) {
-            $data = json_decode((string)file_get_contents($path), true);
-            if (!is_array($data)) {
-                continue;
-            }
-            $list[] = [
-                'filename'  => basename($path),
-                'name'      => cleanName(is_string($data['name'] ?? null) ? $data['name'] : basename($path, '.json')),
-                'thumbnail' => cleanThumbnail($data['thumbnail'] ?? null),
-            ];
-        }
-        respond(200, $list);
+        ensureDir(PROJECT_DIR);
+        respond(200, listDir(PROJECT_DIR));
 
     case 'delete':
-        $path = resolveFile((string)($_GET['file'] ?? ''));
-        if ($path === null) {
-            respond(400, ['error' => 'Ungültiger Dateiname']);
+        deleteIn(PROJECT_DIR);
+
+    // ---------------- Favoriten ----------------
+    case 'fav_save':
+        ensureDir(FAVORITE_DIR);
+        $body = readJsonBody();
+        $name = is_string($body['data']['name'] ?? null) && trim($body['data']['name']) !== '' ? $body['data']['name'] : 'Favorit';
+        // Vorhandene Favoriten nie überschreiben: Name_2, Name_3, ...
+        $base     = substr(safeFilename($name), 0, -5);
+        $filename = $base . '.json';
+        for ($i = 2; file_exists(FAVORITE_DIR . '/' . $filename); $i++) {
+            $filename = $base . '_' . $i . '.json';
         }
-        if (is_file($path) && !unlink($path)) {
-            respond(500, ['error' => 'Löschen fehlgeschlagen']);
+        $handle = @fopen(FAVORITE_DIR . '/' . $filename, 'x'); // 'x' = nur neu anlegen
+        if ($handle === false || fwrite($handle, $body['raw']) === false) {
+            respond(500, ['error' => 'Speichern fehlgeschlagen']);
         }
-        respond(200, ['success' => true]);
+        fclose($handle);
+        respond(200, ['success' => true, 'filename' => $filename]);
+
+    case 'fav_list':
+        ensureDir(FAVORITE_DIR);
+        respond(200, listDir(FAVORITE_DIR));
+
+    case 'fav_get':
+        $path = resolveFile((string)($_GET['file'] ?? ''), FAVORITE_DIR);
+        if ($path === null || !is_file($path)) {
+            respond(404, ['error' => 'Favorit nicht gefunden']);
+        }
+        http_response_code(200);
+        readfile($path);
+        exit;
+
+    case 'fav_delete':
+        deleteIn(FAVORITE_DIR);
 
     default:
         respond(400, ['error' => 'Unbekannte Aktion']);

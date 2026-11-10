@@ -139,6 +139,7 @@
                     <button id="btnCopyTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Kopieren (Strg+C)" disabled>📋</button>
                     <button id="btnPasteTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Einfügen (Strg+V)" disabled>📥</button>
                     <button id="btnDuplicateTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Duplizieren (Strg+D)" disabled>📑</button>
+                    <button id="btnFavoriteTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Auswahl als Favorit speichern" disabled>⭐</button>
                     <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
                     <button id="btnGroupTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Gruppieren (Strg+G)" disabled>🔗</button>
                     <button id="btnUngroupTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Gruppierung aufheben (Strg+Shift+G)" disabled>🔓</button>
@@ -255,6 +256,28 @@
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button id="btnCancelImportOptions" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
                 <button id="btnDoImportWithOptions" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg shadow cursor-pointer">Importieren</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ALS FAVORIT SPEICHERN -->
+    <div id="favoriteModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>⭐</span> Als Favorit speichern</h3>
+                <button id="btnCloseFavoriteModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+            </div>
+            <div class="flex flex-col gap-3 text-xs">
+                <img id="favoritePreview" alt="" class="w-full h-36 object-contain rounded-lg bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <div>
+                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Name:</label>
+                    <input type="text" id="favoriteNameInput" maxlength="80" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <span id="favoriteStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="btnCancelFavoriteModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnDoSaveFavorite" class="px-4 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg shadow cursor-pointer">Speichern</button>
             </div>
         </div>
     </div>
@@ -530,9 +553,10 @@
         <div>
             <!-- KATEGORIEN TABS -->
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mb-3">
-                <button id="tabShapes" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all">Formen</button>
-                <button id="tabGenerators" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all">Generatoren</button>
-                <button id="tabTools" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all">Tools</button>
+                <button id="tabShapes" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all">Formen</button>
+                <button id="tabGenerators" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Generatoren</button>
+                <button id="tabTools" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Tools</button>
+                <button id="tabFavorites" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all" title="Gespeicherte Objekte zur Wiederverwendung">Favoriten</button>
             </div>
 
             <!-- FORM-BIBLIOTHEK (STANDARD & ERWEITERT) -->
@@ -601,6 +625,16 @@
                     <span class="text-2xl">✍️</span>
                     <span>Fläche Skizzieren</span>
                 </button>
+            </div>
+
+            <!-- FAVORITEN (Ordner Favoriten/ auf dem Server) -->
+            <div id="sectionFavorites" class="flex flex-col gap-2 hidden">
+                <button id="btnAddFavorite" class="w-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold py-2 px-3 rounded-xl cursor-pointer text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed" title="Ausgewählte Objekte als Favorit speichern" disabled>
+                    ⭐ Auswahl als Favorit speichern
+                </button>
+                <div id="favoritesGallery" class="grid grid-cols-2 gap-2 text-xs">
+                    <!-- Wird beim Öffnen des Reiters vom Server geladen -->
+                </div>
             </div>
         </div>
 
@@ -868,26 +902,24 @@
         const inputGearHeight = document.getElementById('inputGearHeight');
         const inputGearHole = document.getElementById('inputGearHole');
 
-        const tabShapes = document.getElementById('tabShapes');
-        const tabGenerators = document.getElementById('tabGenerators');
-        const tabTools = document.getElementById('tabTools');
-        const sectionShapes = document.getElementById('sectionShapes');
-        const sectionGenerators = document.getElementById('sectionGenerators');
-        const sectionTools = document.getElementById('sectionTools');
+        const TAB_ACTIVE_CLASS = 'flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all';
+        const TAB_INACTIVE_CLASS = 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all';
+        const tabs = {
+            shapes:     { tab: document.getElementById('tabShapes'),     section: document.getElementById('sectionShapes') },
+            generators: { tab: document.getElementById('tabGenerators'), section: document.getElementById('sectionGenerators') },
+            tools:      { tab: document.getElementById('tabTools'),      section: document.getElementById('sectionTools') },
+            favorites:  { tab: document.getElementById('tabFavorites'),  section: document.getElementById('sectionFavorites') }
+        };
 
         function switchTab(activeTabId) {
-            tabShapes.className = activeTabId === 'shapes' ? 'flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all' : 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all';
-            tabGenerators.className = activeTabId === 'generators' ? 'flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all' : 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all';
-            tabTools.className = activeTabId === 'tools' ? 'flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all' : 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all';
-            
-            sectionShapes.classList.toggle('hidden', activeTabId !== 'shapes');
-            sectionGenerators.classList.toggle('hidden', activeTabId !== 'generators');
-            sectionTools.classList.toggle('hidden', activeTabId !== 'tools');
+            Object.entries(tabs).forEach(([id, t]) => {
+                t.tab.className = id === activeTabId ? TAB_ACTIVE_CLASS : TAB_INACTIVE_CLASS;
+                t.section.classList.toggle('hidden', id !== activeTabId);
+            });
+            if (activeTabId === 'favorites' && typeof loadFavorites === 'function') loadFavorites();
         }
 
-        tabShapes.addEventListener('click', () => switchTab('shapes'));
-        tabGenerators.addEventListener('click', () => switchTab('generators'));
-        if(tabTools) tabTools.addEventListener('click', () => switchTab('tools'));
+        Object.keys(tabs).forEach(id => tabs[id].tab.addEventListener('click', () => switchTab(id)));
 
         openGearModal.addEventListener('click', () => {
             gearModal.classList.remove('hidden');
@@ -2344,6 +2376,221 @@
         document.getElementById('btnCloseCloudModal').addEventListener('click', () => { cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex'); });
         document.getElementById('btnCancelCloudModal').addEventListener('click', () => { cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex'); });
 
+        // =========================================================================
+        // FAVORITEN: Objekte zur Wiederverwendung im Server-Ordner Favoriten/
+        // =========================================================================
+        const favoriteModal = document.getElementById('favoriteModal');
+        const favoriteNameInput = document.getElementById('favoriteNameInput');
+        const favoritePreview = document.getElementById('favoritePreview');
+        const favoriteStatus = document.getElementById('favoriteStatus');
+        const favoritesGallery = document.getElementById('favoritesGallery');
+        const btnDoSaveFavorite = document.getElementById('btnDoSaveFavorite');
+        let pendingFavoriteThumbnail = '';
+
+        // Vorschaubild nur der übergebenen Objekte, in einer eigenen kleinen Szene gerendert
+        function renderObjectsThumbnail(objs) {
+            const w = 320, h = 240;
+            const thumbRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+            thumbRenderer.setSize(w, h);
+            const thumbScene = new THREE.Scene();
+            thumbScene.background = new THREE.Color(0x1e293b);
+            thumbScene.add(new THREE.AmbientLight(0xffffff, 0.5));
+            const light = new THREE.DirectionalLight(0xffffff, 1.2);
+            light.position.set(120, 250, 150);
+            thumbScene.add(light);
+            const back = new THREE.DirectionalLight(0xffffff, 0.6);
+            back.position.set(-150, 120, -150);
+            thumbScene.add(back);
+
+            const clones = [];
+            objs.forEach(o => {
+                const c = o.clone();
+                c.material = o.material.clone();
+                if (c.material.emissive) c.material.emissive.setHex(0x000000);
+                thumbScene.add(c);
+                clones.push(c);
+            });
+
+            const box = new THREE.Box3();
+            clones.forEach(c => box.expandByObject(c));
+            const sphere = box.getBoundingSphere(new THREE.Sphere());
+            const cam = new THREE.PerspectiveCamera(35, w / h, 0.1, 10000);
+            const dist = Math.max(sphere.radius, 1) / Math.sin(THREE.MathUtils.degToRad(35 / 2)) * 1.05;
+            cam.position.copy(sphere.center).add(new THREE.Vector3(1, 0.85, 1.1).normalize().multiplyScalar(dist));
+            cam.lookAt(sphere.center);
+
+            thumbRenderer.render(thumbScene, cam);
+            const url = thumbRenderer.domElement.toDataURL('image/jpeg', 0.8);
+            clones.forEach(c => c.material.dispose());
+            thumbRenderer.dispose();
+            thumbRenderer.forceContextLoss();
+            return url;
+        }
+
+        function openFavoriteModal() {
+            if (selectedObjects.length === 0) return;
+            pendingFavoriteThumbnail = renderObjectsThumbnail(selectedObjects);
+            favoritePreview.src = pendingFavoriteThumbnail;
+            favoriteNameInput.value = selectedObjects.length === 1 ? (selectedObjects[0].userData.name || 'Favorit') : 'Favorit';
+            favoriteStatus.innerText = '';
+            btnDoSaveFavorite.disabled = false;
+            favoriteModal.classList.remove('hidden');
+            favoriteModal.classList.add('flex');
+            favoriteNameInput.focus();
+            favoriteNameInput.select();
+        }
+
+        function closeFavoriteModal() {
+            favoriteModal.classList.add('hidden');
+            favoriteModal.classList.remove('flex');
+        }
+
+        document.getElementById('btnFavoriteTop').addEventListener('click', openFavoriteModal);
+        document.getElementById('btnAddFavorite').addEventListener('click', openFavoriteModal);
+        document.getElementById('btnCloseFavoriteModal').addEventListener('click', closeFavoriteModal);
+        document.getElementById('btnCancelFavoriteModal').addEventListener('click', closeFavoriteModal);
+        favoriteNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') btnDoSaveFavorite.click();
+            if (e.key === 'Escape') closeFavoriteModal();
+        });
+
+        btnDoSaveFavorite.addEventListener('click', async () => {
+            const objs = [...selectedObjects];
+            if (objs.length === 0) return;
+            const name = favoriteNameInput.value.trim() || 'Favorit';
+
+            // Positionen relativ zur Mitte/Unterkante der Auswahl speichern,
+            // damit der Favorit später an beliebiger Stelle eingefügt werden kann.
+            const box = new THREE.Box3();
+            objs.forEach(o => box.expandByObject(o));
+            const origin = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+            const objects = objs.map(o => {
+                o.position.sub(origin);
+                o.updateMatrix(); o.updateMatrixWorld();
+                const json = serializeCleanObject(o);
+                o.position.add(origin);
+                o.updateMatrix(); o.updateMatrixWorld();
+                return json;
+            });
+
+            btnDoSaveFavorite.disabled = true;
+            favoriteStatus.innerText = 'Speichere …';
+            try {
+                const res = await fetch('api.php?action=fav_save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ version: 1, type: 'favorite', name, thumbnail: pendingFavoriteThumbnail, objects })
+                });
+                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                closeFavoriteModal();
+                switchTab('favorites');
+            } catch (err) {
+                console.error('Favorit speichern fehlgeschlagen:', err);
+                favoriteStatus.innerText = 'Fehler beim Speichern. Läuft der PHP-Server (api.php)?';
+                btnDoSaveFavorite.disabled = false;
+            }
+        });
+
+        function showFavoritesMessage(text, isError = false) {
+            favoritesGallery.innerHTML = '';
+            const msg = document.createElement('div');
+            msg.className = `col-span-full text-center py-4 text-[11px] ${isError ? 'text-red-500' : 'text-slate-400 italic'}`;
+            msg.innerText = text;
+            favoritesGallery.appendChild(msg);
+        }
+
+        async function loadFavorites() {
+            showFavoritesMessage('Lade Favoriten …');
+            let favorites;
+            try {
+                const res = await fetch('api.php?action=fav_list&t=' + Date.now());
+                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                favorites = await res.json();
+            } catch (err) {
+                console.error('Favoriten laden fehlgeschlagen:', err);
+                showFavoritesMessage('Favoriten konnten nicht geladen werden. Sie benötigen den PHP-Server (api.php).', true);
+                return;
+            }
+            if (!Array.isArray(favorites) || favorites.length === 0) {
+                showFavoritesMessage('Noch keine Favoriten. Objekte auswählen und mit ⭐ speichern.');
+                return;
+            }
+
+            favoritesGallery.innerHTML = '';
+            favorites.forEach(fav => {
+                const card = document.createElement('div');
+                card.className = 'group relative bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-amber-400 rounded-xl overflow-hidden cursor-pointer transition-all flex flex-col';
+                card.title = 'In die Szene einfügen';
+
+                const img = document.createElement('img');
+                img.className = 'w-full h-20 object-cover bg-slate-800';
+                img.alt = '';
+                if (fav.thumbnail) img.src = fav.thumbnail;
+
+                const label = document.createElement('div');
+                label.className = 'px-2 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate';
+                label.innerHTML = fav.name; // api.php liefert den Namen bereits HTML-escaped
+
+                const del = document.createElement('button');
+                del.className = 'absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-red-100 hover:bg-red-500 hover:text-white text-red-600 rounded px-1 py-0.5 text-[10px] font-bold';
+                del.innerText = '🗑️';
+                del.title = 'Favorit löschen';
+                del.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.innerText = 'Sicher?'; return; }
+                    try {
+                        const res = await fetch('api.php?action=fav_delete&file=' + encodeURIComponent(fav.filename));
+                        if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                        card.remove();
+                        if (favoritesGallery.children.length === 0) showFavoritesMessage('Noch keine Favoriten. Objekte auswählen und mit ⭐ speichern.');
+                    } catch (err) {
+                        console.error('Favorit löschen fehlgeschlagen:', err);
+                        del.innerText = '❌';
+                    }
+                });
+
+                card.addEventListener('click', () => insertFavorite(fav.filename, card));
+                card.append(img, label, del);
+                favoritesGallery.appendChild(card);
+            });
+        }
+
+        async function insertFavorite(filename, card) {
+            card.classList.add('opacity-50');
+            try {
+                const res = await fetch('api.php?action=fav_get&file=' + encodeURIComponent(filename));
+                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                const data = await res.json();
+
+                // Neben der Mitte einfügen, damit mehrfach eingefügte Favoriten nicht exakt übereinander liegen
+                const dx = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+                const dz = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+                const added = [];
+                (data.objects || []).forEach(objData => {
+                    try {
+                        const obj = deserializeCleanObject(objData);
+                        obj.position.x += dx;
+                        obj.position.z += dz;
+                        obj.updateMatrixWorld();
+                        scene.add(obj);
+                        interactableObjects.push(obj);
+                        added.push(obj);
+                    } catch (err) {
+                        console.error('Objekt aus Favorit konnte nicht geladen werden:', err);
+                    }
+                });
+                if (added.length > 0) {
+                    updateObjectList();
+                    selectObjects(added);
+                    if (typeof saveState === 'function') saveState();
+                }
+            } catch (err) {
+                console.error('Favorit einfügen fehlgeschlagen:', err);
+            } finally {
+                card.classList.remove('opacity-50');
+            }
+        }
+
         btnSplitTop.addEventListener('click', () => {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
@@ -3188,6 +3435,8 @@
             
             if (btnCopyTop) btnCopyTop.disabled = (selectedObjects.length === 0);
             if (btnDuplicateTop) btnDuplicateTop.disabled = (selectedObjects.length === 0);
+            document.getElementById('btnFavoriteTop').disabled = (selectedObjects.length === 0);
+            document.getElementById('btnAddFavorite').disabled = (selectedObjects.length === 0);
             if (btnDropTop) btnDropTop.disabled = (selectedObjects.length === 0);
             
             if (selectedObjects.length === 1) {

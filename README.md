@@ -14,7 +14,8 @@ Speichern und Laden als JSON-Datei sowie der STL-Export funktionieren auch so.
 php -S localhost:8000
 ```
 
-Danach http://localhost:8000 öffnen. Projekte landen im Ordner `projects/`.
+Danach http://localhost:8000 öffnen. Projekte landen im Ordner `projects/`,
+Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 
 ## Aufbau
 
@@ -23,6 +24,7 @@ Danach http://localhost:8000 öffnen. Projekte landen im Ordner `projects/`.
 | `index.html`  | Komplette Anwendung (UI, 3D-Ansicht, Werkzeuge)             |
 | `api.php`     | Speichern, Auflisten und Löschen von Projekten auf dem Server |
 | `projects/`   | Gespeicherte Projekte (JSON)                                |
+| `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
 
 ## Abhängigkeiten (per CDN geladen)
 
