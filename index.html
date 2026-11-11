@@ -1500,15 +1500,17 @@
             }
             const mat = obj.material.clone();
             if (mat.emissive) mat.emissive.setHex(0x000000);   // keine Auswahl-Aufhellung
+            if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.6);   // weniger Glanzpunkte
             const mesh = new THREE.Mesh(obj.geometry, mat);
             mesh.quaternion.copy(obj.quaternion);
             mesh.scale.copy(obj.scale);
             mesh.updateMatrixWorld();
             listThumbScene.add(mesh);
 
-            const box = new THREE.Box3().setFromObject(mesh);
-            const sphere = box.getBoundingSphere(new THREE.Sphere());
-            const dist = Math.max(sphere.radius, 0.1) / Math.sin(THREE.MathUtils.degToRad(15)) * 1.02;
+            // eng anliegende Hüllkugel (bei Kugel, Kegel usw. deutlich kleiner als die um den Quader)
+            if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+            const sphere = obj.geometry.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
+            const dist = Math.max(sphere.radius, 0.1) / Math.sin(THREE.MathUtils.degToRad(15)) * 1.04;
             listThumbCamera.position.copy(sphere.center).add(new THREE.Vector3(1, 0.85, 1.1).normalize().multiplyScalar(dist));
             listThumbCamera.near = dist / 100; listThumbCamera.far = dist * 4;
             listThumbCamera.updateProjectionMatrix();
@@ -4875,34 +4877,13 @@
             if (typeof saveState === 'function') saveState();
         }
 
-        // --- Standardformen Generierung ---
-        document.getElementById('addCube').addEventListener('click', () => addObject(new THREE.BoxGeometry(20, 20, 20), 'box'));
-        document.getElementById('addSphere').addEventListener('click', () => addObject(new THREE.SphereGeometry(12, 32, 32), 'sphere'));
-        document.getElementById('addCylinder').addEventListener('click', () => addObject(new THREE.CylinderGeometry(10, 10, 25, 32), 'cylinder'));
-        
+        // --- Standardformen: eine Liste für Buttons, Klick und Miniaturen ---
         function createRoofGeometry() {
             const shape = new THREE.Shape();
             shape.moveTo(-10, -10); shape.lineTo(10, -10); shape.lineTo(0, 10); shape.closePath();
             const geo = new THREE.ExtrudeGeometry(shape, { depth: 20, bevelEnabled: false });
             geo.center(); geo.computeBoundingBox(); return geo;
         }
-        document.getElementById('addRoof').addEventListener('click', () => addObject(createRoofGeometry(), 'roof'));
-        document.getElementById('addCone').addEventListener('click', () => addObject(new THREE.ConeGeometry(12, 25, 32), 'cone'));
-        document.getElementById('addTorus').addEventListener('click', () => addObject(new THREE.TorusGeometry(10, 3.5, 24, 48), 'torus'));
-        
-        // --- Neue Formen Generierung ---
-        document.getElementById('addPyramid').addEventListener('click', () => {
-            const geo = new THREE.ConeGeometry(14, 20, 4);
-            geo.rotateY(Math.PI / 4);
-            addObject(geo, 'pyramid');
-        });
-        
-        document.getElementById('addPolygon').addEventListener('click', () => {
-            const geo = new THREE.CylinderGeometry(12, 12, 20, 6);
-            geo.rotateY(Math.PI / 6); 
-            addObject(geo, 'polygon');
-        });
-        
         function createRoundRoofGeometry() {
             const shape = new THREE.Shape();
             shape.moveTo(-10, 0);
@@ -4912,14 +4893,6 @@
             geo.center();
             return geo;
         }
-        document.getElementById('addRoundRoof').addEventListener('click', () => addObject(createRoundRoofGeometry(), 'roundRoof'));
-        
-        document.getElementById('addHemisphere').addEventListener('click', () => {
-            const geo = new THREE.SphereGeometry(12, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-            geo.computeBoundingBox();
-            addObject(geo, 'hemisphere');
-        });
-        
         function createWedgeGeometry() {
             const shape = new THREE.Shape();
             shape.moveTo(-10, -10);
@@ -4930,7 +4903,41 @@
             geo.center();
             return geo;
         }
-        document.getElementById('addWedge').addEventListener('click', () => addObject(createWedgeGeometry(), 'wedge'));
+
+        const STANDARD_SHAPES = [
+            { button: 'addCube',       type: 'box',        make: () => new THREE.BoxGeometry(20, 20, 20) },
+            { button: 'addSphere',     type: 'sphere',     make: () => new THREE.SphereGeometry(12, 32, 32) },
+            { button: 'addCylinder',   type: 'cylinder',   make: () => new THREE.CylinderGeometry(10, 10, 25, 32) },
+            { button: 'addRoof',       type: 'roof',       make: createRoofGeometry },
+            { button: 'addCone',       type: 'cone',       make: () => new THREE.ConeGeometry(12, 25, 32) },
+            { button: 'addTorus',      type: 'torus',      make: () => new THREE.TorusGeometry(10, 3.5, 24, 48) },
+            { button: 'addPyramid',    type: 'pyramid',    make: () => { const g = new THREE.ConeGeometry(14, 20, 4); g.rotateY(Math.PI / 4); return g; } },
+            { button: 'addPolygon',    type: 'polygon',    make: () => { const g = new THREE.CylinderGeometry(12, 12, 20, 6); g.rotateY(Math.PI / 6); return g; } },
+            { button: 'addRoundRoof',  type: 'roundRoof',  make: createRoundRoofGeometry },
+            { button: 'addHemisphere', type: 'hemisphere', make: () => { const g = new THREE.SphereGeometry(12, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.computeBoundingBox(); return g; } },
+            { button: 'addWedge',      type: 'wedge',      make: createWedgeGeometry }
+        ];
+
+        STANDARD_SHAPES.forEach(shape => {
+            const btn = document.getElementById(shape.button);
+            btn.addEventListener('click', () => addObject(shape.make(), shape.type));
+            // Emoji durch eine echte 3D-Miniatur der Form ersetzen (bei Fehler bleibt das Emoji)
+            try {
+                const geo = shape.make();
+                const mesh = new THREE.Mesh(geo, getDefaultMaterial());
+                mesh.userData = {};
+                const img = document.createElement('img');
+                img.alt = '';
+                img.className = 'w-10 h-10 pointer-events-none';
+                img.src = renderListThumb(mesh, 112);
+                const icon = btn.querySelector('span.text-2xl');
+                if (icon) icon.replaceWith(img);
+                geo.dispose();
+                mesh.material.dispose();
+            } catch (err) {
+                console.error('Miniatur für Form konnte nicht erzeugt werden:', err);
+            }
+        });
 
         function selectObjects(objs) {
             selectedObjects.forEach(obj => obj.material.emissive.setHex(0x000000));
