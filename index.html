@@ -1741,6 +1741,82 @@
         const dimY = document.createElement('input');
         const dimZ = document.createElement('input');
         
+        // ---------- Richtung beim Ändern eines Maßes ----------
+        // Je Richtung wird gemerkt, welches Ende stehen bleibt: 'min', 'center' (beidseitig) oder 'max'.
+        // Voreinstellung wie bisher: Breite/Tiefe beidseitig, Höhe wächst nach oben (Unterkante fest).
+        const DIM_GROW_KEY = 'stackcad.dimGrow';
+        let dimGrowMode = { x: 'center', y: 'min', z: 'center' };
+        try { dimGrowMode = { ...dimGrowMode, ...JSON.parse(localStorage.getItem(DIM_GROW_KEY) || '{}') }; } catch (e) { /* Speicher nicht verfügbar */ }
+
+        const dimDirBar = document.createElement('div');
+        dimDirBar.className = 'absolute z-40 hidden items-center gap-0.5 bg-white/95 dark:bg-slate-800/95 border border-slate-300 dark:border-slate-600 rounded-lg shadow-md p-0.5 text-[10px] font-semibold whitespace-nowrap';
+        document.body.appendChild(dimDirBar);
+        let dimDirFor = null;   // Maßfeld, zu dem die Leiste gerade gehört
+
+        const axisOfDim = (el) => (el === dimX ? 'x' : el === dimY ? 'y' : 'z');
+
+        // Punkt auf der Bounding-Box (andere Richtungen mittig), in Weltkoordinaten
+        function dimAnchorWorld(obj, axis, which) {
+            const bb = obj.geometry.boundingBox;
+            const c = bb.getCenter(new THREE.Vector3());
+            if (which === 'min') c[axis] = bb.min[axis];
+            if (which === 'max') c[axis] = bb.max[axis];
+            return c.applyMatrix4(obj.matrixWorld);
+        }
+
+        function showDimDirBar(el) {
+            if (selectedObjects.length !== 1) return;
+            const sel = selectedObjects[0];
+            const axis = axisOfDim(el);
+            if (!sel.geometry.boundingBox) sel.geometry.computeBoundingBox();
+            sel.updateMatrixWorld();
+            const toScreen = (v) => { const q = v.clone().project(activeCamera); return { x: (q.x * 0.5 + 0.5) * window.innerWidth, y: (-q.y * 0.5 + 0.5) * window.innerHeight }; };
+            const a = toScreen(dimAnchorWorld(sel, axis, 'min')), b = toScreen(dimAnchorWorld(sel, axis, 'max'));
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const horizontal = Math.abs(dx) >= Math.abs(dy);
+            const minFirst = horizontal ? dx >= 0 : dy >= 0;      // liegt das min-Ende links bzw. oben?
+            // "wächst nach links/oben": das linke/obere Ende bewegt sich, das andere bleibt fest
+            const options = [
+                { fixed: minFirst ? 'max' : 'min', label: horizontal ? '◀ links' : '▲ oben', title: horizontal ? 'Länge ändert sich nach links' : 'Länge ändert sich nach oben' },
+                { fixed: 'center', label: horizontal ? '◀▶' : '▲▼', title: 'Länge ändert sich auf beiden Seiten gleich' },
+                { fixed: minFirst ? 'min' : 'max', label: horizontal ? 'rechts ▶' : '▼ unten', title: horizontal ? 'Länge ändert sich nach rechts' : 'Länge ändert sich nach unten' }
+            ];
+            dimDirBar.innerHTML = '';
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                const active = dimGrowMode[axis] === opt.fixed;
+                btn.className = `px-1.5 py-0.5 rounded cursor-pointer ${active ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'}`;
+                btn.innerText = opt.label;
+                btn.title = opt.title + ' (dann Enter)';
+                btn.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();       // Fokus bleibt im Maßfeld
+                    e.stopPropagation();
+                    dimGrowMode[axis] = opt.fixed;
+                    try { localStorage.setItem(DIM_GROW_KEY, JSON.stringify(dimGrowMode)); } catch (err) { /* egal */ }
+                    showDimDirBar(el);
+                });
+                dimDirBar.appendChild(btn);
+            });
+            dimDirFor = el;
+            dimDirBar.classList.remove('hidden');
+            dimDirBar.classList.add('flex');
+            positionDimDirBar();
+        }
+
+        function positionDimDirBar() {
+            if (!dimDirFor) return;
+            const r = dimDirFor.getBoundingClientRect();
+            const w = dimDirBar.offsetWidth;
+            dimDirBar.style.left = Math.max(4, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 4)) + 'px';
+            dimDirBar.style.top = (r.bottom + 6) + 'px';
+        }
+
+        function hideDimDirBar() {
+            dimDirFor = null;
+            dimDirBar.classList.add('hidden');
+            dimDirBar.classList.remove('flex');
+        }
+
         [dimX, dimY, dimZ].forEach(el => {
             el.type = 'text';
             el.className = 'absolute bg-white/95 dark:bg-slate-800/95 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-900 dark:text-white text-[11px] font-mono px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600 hover:border-blue-400 shadow-md z-30 transition-all duration-150 text-center focus:outline-none focus:ring-2 focus:ring-blue-500 pointer-events-auto cursor-pointer';
@@ -1749,6 +1825,8 @@
             document.body.appendChild(el);
             
             el.addEventListener('pointerdown', (e) => e.stopPropagation());
+            el.addEventListener('focus', () => showDimDirBar(el));
+            el.addEventListener('blur', () => { if (dimDirFor === el) hideDimDirBar(); });
             
             el.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
@@ -1763,17 +1841,15 @@
                     sel.geometry.computeBoundingBox();
                     const baseSize = new THREE.Vector3();
                     sel.geometry.boundingBox.getSize(baseSize);
-                    
-                    if (el === dimX) {
-                        sel.scale.x = newValue / baseSize.x;
-                    } else if (el === dimY) {
-                        const oldHeight = baseSize.y * sel.scale.y;
-                        sel.scale.y = newValue / baseSize.y;
-                        const heightDiff = newValue - oldHeight;
-                        sel.position.y += heightDiff / 2;
-                    } else if (el === dimZ) {
-                        sel.scale.z = newValue / baseSize.z;
-                    }
+
+                    // Das gewählte Ende (bzw. die Mitte) bleibt an seinem Platz
+                    const axis = axisOfDim(el);
+                    sel.updateMatrixWorld();
+                    const fixedBefore = dimAnchorWorld(sel, axis, dimGrowMode[axis]);
+                    sel.scale[axis] = newValue / baseSize[axis];
+                    sel.updateMatrixWorld();
+                    const fixedAfter = dimAnchorWorld(sel, axis, dimGrowMode[axis]);
+                    sel.position.add(fixedBefore.sub(fixedAfter));
                     
                     sel.updateMatrixWorld();
                     rebuildBevelAfterScale(sel);
@@ -6261,10 +6337,12 @@
                 new THREE.Vector3(0, 0, 1), dimX, `${realSize.x.toFixed(1)} mm`
             );
              
+            // Höhe an der vorderen linken Kante (nach links versetzt), damit sie nicht über der
+            // Tiefenbemaßung an der rechten Ecke liegt
             createDimLine(
-                new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.max.z),
-                new THREE.Vector3(bbox.max.x, bbox.max.y, bbox.max.z),
-                new THREE.Vector3(1, 0, 0), dimY, `${realSize.y.toFixed(1)} mm`
+                new THREE.Vector3(bbox.min.x, bbox.min.y, bbox.max.z),
+                new THREE.Vector3(bbox.min.x, bbox.max.y, bbox.max.z),
+                new THREE.Vector3(-1, 0, 0), dimY, `${realSize.y.toFixed(1)} mm`
             );
              
             createDimLine(
@@ -6274,6 +6352,7 @@
             );
              
             setTimeout(() => { dimX.style.opacity = '1'; dimY.style.opacity = '1'; dimZ.style.opacity = '1'; }, 10);
+            positionDimDirBar();
         }
 
         // =========================================================================
