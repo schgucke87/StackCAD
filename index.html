@@ -4327,6 +4327,84 @@
             return { pts, X, Y, half };
         }
 
+        // Zusammenhängende Kanten zu einem Zug verbinden (z. B. der Rand einer Aussparung): Treffen an
+        // einer Ecke genau zwei gewählte Kanten aufeinander, die eine Fläche gemeinsam haben, wird das
+        // Profil durchgehend auf Gehrung geführt. Einzelne Fasen-Körper mit geraden Enden würden an
+        // einspringenden Ecken Keile stehen lassen bzw. Stufen schneiden.
+        function mergeEdgeRuns(chosen) {
+            const vkey = (v) => `${Math.round(v.x * 200)},${Math.round(v.y * 200)},${Math.round(v.z * 200)}`;
+            const sameN = (a, b) => a.dot(b) > 0.999;
+            const runs = chosen.map(e => e.type === 'chain'
+                ? { convex: e.convex, closed: !!e.closed, pts: e.pointsS.map(q => q.clone()), segs: e.segs.map(sg => ({ ...sg })), src: e }
+                : { convex: e.convex, closed: false, pts: [e.p0s.clone(), e.p1s.clone()],
+                    segs: [{ d: e.d.clone(), length: e.length, t1: e.t1, t2: e.t2, n1: e.n1, n2: e.n2 }], src: e });
+            // wie viele gewählte Kanten (egal ob außen/innen) treffen sich an jedem Endpunkt?
+            const degree = new Map();
+            runs.forEach(r => { if (r.closed) return; [r.pts[0], r.pts[r.pts.length - 1]].forEach(v => { const k = vkey(v); degree.set(k, (degree.get(k) || 0) + 1); }); });
+            const reverse = (r) => {
+                r.pts.reverse();
+                r.segs = r.segs.reverse().map(sg => ({ ...sg, d: sg.d.clone().negate() }));
+            };
+            const shareFace = (a, b) => [a.n1, a.n2].some(x => [b.n1, b.n2].some(y => sameN(x, y)));
+            let merged = true;
+            while (merged) {
+                merged = false;
+                outer: for (let i = 0; i < runs.length; i++) {
+                    const A = runs[i];
+                    if (A.closed) continue;
+                    for (let j = 0; j < runs.length; j++) {
+                        if (i === j) continue;
+                        const B = runs[j];
+                        if (B.closed || B.convex !== A.convex) continue;
+                        const aEnd = vkey(A.pts[A.pts.length - 1]);
+                        let bAt = null;
+                        if (vkey(B.pts[0]) === aEnd) bAt = 'start';
+                        else if (vkey(B.pts[B.pts.length - 1]) === aEnd) bAt = 'end';
+                        if (!bAt || degree.get(aEnd) !== 2) continue;
+                        const lastA = A.segs[A.segs.length - 1], firstB = bAt === 'start' ? B.segs[0] : B.segs[B.segs.length - 1];
+                        if (!shareFace(lastA, firstB)) continue;
+                        // nicht zurücklaufen (fast gerade umkehrende Kanten)
+                        if (bAt === 'end') reverse(B);
+                        if (lastA.d.dot(B.segs[0].d) < -0.95) continue;
+                        A.pts.push(...B.pts.slice(1));
+                        A.segs.push(...B.segs);
+                        runs.splice(j, 1);
+                        // geschlossen?
+                        if (A.pts.length > 3 && vkey(A.pts[0]) === vkey(A.pts[A.pts.length - 1]) && shareFace(A.segs[0], A.segs[A.segs.length - 1])) {
+                            A.pts.pop();
+                            A.closed = true;
+                        }
+                        merged = true;
+                        break outer;
+                    }
+                    // auch am Anfang von A anhängen: A umdrehen und im nächsten Durchlauf erneut versuchen
+                }
+                if (!merged) {
+                    // zweiter Versuch: Läufe umdrehen, deren Anfang an ein anderes Ende passt
+                    for (let i = 0; i < runs.length && !merged; i++) {
+                        const A = runs[i];
+                        if (A.closed) continue;
+                        const aStart = vkey(A.pts[0]);
+                        if (degree.get(aStart) !== 2) continue;
+                        const other = runs.find((B, j) => j !== i && !B.closed && B.convex === A.convex &&
+                            (vkey(B.pts[0]) === aStart || vkey(B.pts[B.pts.length - 1]) === aStart));
+                        if (other && !A._flipped) { reverse(A); A._flipped = true; merged = true; }
+                    }
+                }
+            }
+            return runs.map(r => {
+                if (r.segs.length === 1 || (r.src.type === 'chain' && r.segs.length === r.src.segs.length && !r._flipped)) return r.src;
+                // durchgehend dieselbe Fläche als n1/t1 führen, damit die Profile an den Gehrungen zusammenpassen
+                for (let k = 1; k < r.segs.length; k++) {
+                    const prev = r.segs[k - 1], sg = r.segs[k];
+                    const swap = sg.n1.dot(prev.n2) + sg.n2.dot(prev.n1) > sg.n1.dot(prev.n1) + sg.n2.dot(prev.n2);
+                    if (swap) r.segs[k] = { ...sg, t1: sg.t2, t2: sg.t1, n1: sg.n2, n2: sg.n1 };
+                }
+                return { type: 'chain', convex: r.convex, closed: r.closed, pointsS: r.pts, segs: r.segs,
+                    length: r.segs.reduce((a, sg) => a + sg.length, 0) };
+            });
+        }
+
         // Gerade Kante: Profil entlang der Kante extrudieren
         function buildEdgeCutter(e, mode, r, segments) {
             const { pts, X, Y } = edgeProfile(e.d, e.t1, e.t2, e.n1, e.n2, e.convex, mode, r, segments);
@@ -5086,7 +5164,8 @@
                     brush = new Brush(removeSliverTriangles(result.geometry));
                     brush.updateMatrixWorld();
                 };
-                chosen.filter(e => e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), SUBTRACTION));
+                const runs = mergeEdgeRuns(chosen);
+                runs.filter(e => e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), SUBTRACTION));
                 // Kugelecken (nur bei Rundung, abschaltbar)
                 if (mode === 'fillet' && ud.roundCorners !== false) {
                     findRoundCorners(edges, chosen, r).forEach(corner => {
@@ -5094,7 +5173,7 @@
                         if (cutter) apply(cutter, SUBTRACTION);
                     });
                 }
-                chosen.filter(e => !e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), ADDITION));
+                runs.filter(e => !e.convex).forEach(e => apply(e.type === 'chain' ? buildChainCutter(e, mode, r, segments) : buildEdgeCutter(e, mode, r, segments), ADDITION));
                 newGeo = brush.geometry;
                 if (!newGeo.attributes.position || newGeo.attributes.position.count === 0) {
                     throw new Error('Das Ergebnis ist leer – der Radius ist vermutlich zu groß.');
