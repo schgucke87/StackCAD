@@ -567,6 +567,16 @@
                 </select>
             </div>
 
+            <!-- SPIEGELN -->
+            <div class="flex flex-col gap-1.5 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Spiegeln</span>
+                <div class="flex gap-1.5">
+                    <button id="btnMirrorX" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Links ↔ rechts spiegeln (an der Objektmitte)">↔ Links/Rechts</button>
+                    <button id="btnMirrorZ" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Vorne ↔ hinten spiegeln (an der Objektmitte)">⇅ Vorne/Hinten</button>
+                    <button id="btnMirrorY" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Oben ↔ unten spiegeln (an der Objektmitte)">↕ Oben/Unten</button>
+                </div>
+            </div>
+
             <!-- KANTEN-BEARBEITUNG -->
             <div id="bevelSection" data-single-only class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div class="flex items-center justify-between">
@@ -3689,6 +3699,111 @@
             updateObjectList();
             if (typeof saveState === 'function') saveState();
         });
+
+        // =========================================================================
+        // SPIEGELN: an der Mitte der Auswahl, entlang einer Welt-Achse (x, y = Höhe, z)
+        // Die Spiegelung wird in die Form eingerechnet (keine negative Skalierung), damit Kanten-
+        // werkzeug, Hohlkörper, Gruppieren und STL-Export unverändert funktionieren. Die Drehung
+        // wird so angepasst, dass auch gedrehte Objekte exakt an der Welt-Ebene gespiegelt werden.
+        // =========================================================================
+        function mirrorGeometryLocal(geo, k, c) {
+            const sc = [1, 1, 1]; sc[k] = -1;
+            const m = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z)
+                .multiply(new THREE.Matrix4().makeScale(sc[0], sc[1], sc[2]))
+                .multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+            geo.applyMatrix4(m);
+            // Umlaufsinn der Dreiecke umdrehen, sonst zeigen die Flächen nach innen
+            if (geo.index) {
+                const idx = geo.index;
+                for (let i = 0; i < idx.count; i += 3) { const b = idx.getX(i + 1); idx.setX(i + 1, idx.getX(i + 2)); idx.setX(i + 2, b); }
+                idx.needsUpdate = true;
+            } else {
+                Object.values(geo.attributes).forEach(attr => {
+                    const n = attr.itemSize, arr = attr.array;
+                    for (let t = 0; t < attr.count; t += 3) for (let j = 0; j < n; j++) {
+                        const i1 = (t + 1) * n + j, i2 = (t + 2) * n + j;
+                        const tmp = arr[i1]; arr[i1] = arr[i2]; arr[i2] = tmp;
+                    }
+                    attr.needsUpdate = true;
+                });
+            }
+            geo.computeBoundingBox();
+            geo.computeBoundingSphere();
+            return geo;
+        }
+
+        function mirrorObject(obj, axisIdx, pivot) {
+            obj.updateMatrixWorld();
+            const n = new THREE.Vector3(); n.setComponent(axisIdx, 1);
+            const R = new THREE.Matrix4().makeRotationFromQuaternion(obj.quaternion);
+            // lokale Achse, die am besten zur Welt-Achse passt (dann bleibt die Drehung gleich)
+            let k = 0, best = -1;
+            for (let i = 0; i < 3; i++) {
+                const d = Math.abs(new THREE.Vector3().setComponent(i, 1).applyMatrix4(R).dot(n));
+                if (d > best) { best = d; k = i; }
+            }
+            obj.geometry.computeBoundingBox();
+            const c = obj.geometry.boundingBox.getCenter(new THREE.Vector3());
+            const centerWorld = c.clone().applyMatrix4(obj.matrixWorld);
+
+            // Kantenauswahl merken (in lokalen Koordinaten), um sie nach dem Spiegeln wiederzufinden
+            const ud = obj.userData;
+            const sk = (v) => { const r = v.clone(); r.setComponent(k, 2 * c.getComponent(k) - v.getComponent(k)); return r; };
+            let remembered = null;
+            if (getEdgeBase(obj) && Array.isArray(ud.edgeKeys) && ud.edgeKeys.length) {
+                const edges = getObjectEdges(obj) || [];
+                remembered = edges.filter(e => ud.edgeKeys.includes(e.key)).map(e => ({
+                    type: e.type,
+                    at: sk(e.type === 'line' ? e.midU : e.pointsU.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / e.pointsU.length))
+                }));
+            }
+
+            // Form und Grundform spiegeln (Kopien, falls Geometrien geteilt werden)
+            obj.geometry = mirrorGeometryLocal(obj.geometry.clone(), k, c);
+            const base = getEdgeBase(obj);
+            if (base) setEdgeBase(obj, mirrorGeometryLocal(base.clone(), k, c));
+            if (ud.shell && Array.isArray(ud.shell.dir)) { ud.shell = { ...ud.shell, dir: ud.shell.dir.slice() }; ud.shell.dir[k] = -ud.shell.dir[k]; }
+
+            if (remembered) {
+                const edges = getObjectEdges(obj) || [];
+                ud.edgeKeys = remembered.map(r => {
+                    let hit = null, dist = Infinity;
+                    edges.forEach(e => {
+                        if (e.type !== r.type) return;
+                        const at = e.type === 'line' ? e.midU : e.pointsU.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / e.pointsU.length);
+                        const d = at.distanceTo(r.at);
+                        if (d < dist) { dist = d; hit = e; }
+                    });
+                    return hit && dist < 0.05 ? hit.key : null;
+                }).filter(Boolean);
+            }
+
+            // Drehung: R' = W · R · S_k (W = Spiegelung an der Welt-Ebene)
+            const W = new THREE.Matrix4().makeScale(axisIdx === 0 ? -1 : 1, axisIdx === 1 ? -1 : 1, axisIdx === 2 ? -1 : 1);
+            const Sk = new THREE.Matrix4().makeScale(k === 0 ? -1 : 1, k === 1 ? -1 : 1, k === 2 ? -1 : 1);
+            obj.quaternion.setFromRotationMatrix(W.clone().multiply(R).multiply(Sk));
+            // Lage: Objektmitte an der Ebene durch den Drehpunkt spiegeln
+            const target = centerWorld.clone(); target.setComponent(axisIdx, 2 * pivot.getComponent(axisIdx) - centerWorld.getComponent(axisIdx));
+            obj.updateMatrixWorld();
+            const nowCenter = c.clone().applyMatrix4(obj.matrixWorld);
+            obj.position.add(target.sub(nowCenter));
+            obj.updateMatrixWorld();
+            refreshEdges(obj);
+        }
+
+        function mirrorSelection(axisIdx) {
+            if (!selectedObjects.length) return;
+            const box = new THREE.Box3();
+            selectedObjects.forEach(o => { o.updateMatrixWorld(); box.expandByObject(o); });
+            const pivot = box.getCenter(new THREE.Vector3());
+            selectedObjects.forEach(o => mirrorObject(o, axisIdx, pivot));
+            selectObjects([...selectedObjects]);      // Griffe, Maße und Kantenanzeige neu aufbauen
+            updateObjectList();
+            if (typeof saveState === 'function') saveState();
+        }
+        document.getElementById('btnMirrorX').addEventListener('click', () => mirrorSelection(0));
+        document.getElementById('btnMirrorZ').addEventListener('click', () => mirrorSelection(2));
+        document.getElementById('btnMirrorY').addEventListener('click', () => mirrorSelection(1));
 
         function updateHoleUI() {
             if (!selectedObjects.length) return;
