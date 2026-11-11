@@ -168,26 +168,8 @@
                 </button>
             </div>
 
-            <!-- Rechter Bereich: Bearbeitungswerkzeuge & Dark Mode -->
+            <!-- Rechter Bereich: Dark Mode -->
             <div class="flex items-center gap-1.5 shrink-0">
-                <div class="flex items-center gap-1 bg-blue-700/60 dark:bg-slate-800 p-0.5 rounded-lg border border-blue-400/30 dark:border-slate-700">
-                    <button id="undoBtnTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Rückgängig (Strg+Z)" disabled>↶</button>
-                    <button id="redoBtnTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Wiederholen (Strg+Y)" disabled>↷</button>
-                    <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
-                    <button id="btnCopyTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Kopieren (Strg+C)" disabled>📋</button>
-                    <button id="btnPasteTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Einfügen (Strg+V)" disabled>📥</button>
-                    <button id="btnDuplicateTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Duplizieren (Strg+D)" disabled>📑</button>
-                    <button id="btnFavoriteTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Auswahl als Favorit speichern" disabled>⭐</button>
-                    <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
-                    <button id="btnSplitTop" class="p-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Importierte OBJ-Teile trennen" disabled>✂️</button>
-                    <button id="btnEdgeToolTop" class="p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Kanten direkt am Objekt anklicken (K)" disabled>✨</button>
-                    <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
-                    <button id="btnDropTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 text-red-100 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Auf Boden absetzen (D)" disabled>⏬</button>
-                    <button id="deleteBtnTop" class="p-1.5 rounded hover:bg-red-600/80 text-red-100 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Löschen (Entf)" disabled>🗑️</button>
-                </div>
-
-                <div class="w-[1px] h-5 bg-blue-400/50 dark:bg-slate-700 mx-0.5"></div>
-
                 <!-- Dark Mode -->
                 <button id="toggleDarkModeBtn" class="bg-blue-700 hover:bg-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-blue-400/30 dark:border-slate-700 shadow transition-colors cursor-pointer" title="Dark Mode umschalten">
                     <span id="darkModeIcon">☀️</span>
@@ -349,6 +331,26 @@
                 <button id="btnCancelFavoriteModal" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
                 <button id="btnDoSaveFavorite" class="px-4 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 rounded-lg shadow cursor-pointer">Speichern</button>
             </div>
+        </div>
+    </div>
+
+    <!-- BEARBEITEN (über „Ansicht & Würfel“) -->
+    <div id="editPanel" data-collapse-key="edit" class="collapsible absolute top-[68px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2">
+        <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
+            <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Bearbeiten</h2>
+            <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1 text-slate-700 dark:text-slate-200">
+            <button id="undoBtnTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Rückgängig (Strg+Z)" disabled>↶</button>
+            <button id="redoBtnTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Wiederholen (Strg+Y)" disabled>↷</button>
+            <button id="btnCopyTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Kopieren (Strg+C)" disabled>📋</button>
+            <button id="btnPasteTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Einfügen (Strg+V)" disabled>📥</button>
+            <button id="btnDuplicateTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Duplizieren (Strg+D)" disabled>📑</button>
+            <button id="btnFavoriteTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Auswahl als Favorit speichern" disabled>⭐</button>
+            <button id="btnSplitTop" class="bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/30 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Importierte OBJ-Teile trennen" disabled>✂️</button>
+            <button id="btnEdgeToolTop" class="bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/30 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Kanten direkt am Objekt anklicken (K)" disabled>✨</button>
+            <button id="btnDropTop" class="bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Auf Boden absetzen (D)" disabled>⏬</button>
+            <button id="deleteBtnTop" class="bg-red-50 hover:bg-red-100 dark:bg-red-500/15 dark:hover:bg-red-500/30 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center" title="Löschen (Entf)" disabled>🗑️</button>
         </div>
     </div>
 
@@ -1795,8 +1797,10 @@
         try { collapsedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { collapsedState = {}; }
         // Die Objektliste sitzt direkt unter „Ansicht & Würfel“ und rückt beim Einklappen nach oben
         function layoutLeftPanels() {
+            const edit = document.getElementById('editPanel');
             const wrap = document.getElementById('viewcube-wrapper'), list = document.getElementById('objectListSidebar');
             if (!wrap || !list) return;
+            if (edit) wrap.style.top = (edit.getBoundingClientRect().bottom + 12) + 'px';
             const bottom = wrap.getBoundingClientRect().bottom;
             list.style.top = (bottom + 12) + 'px';
             list.style.maxHeight = `calc(100vh - ${Math.round(bottom + 28)}px)`;
@@ -5043,7 +5047,7 @@
                 ensureEdgeBase(sel);
                 btnEdgeSelectMode.className = 'text-[11px] bg-amber-500 text-white px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer shadow-xs';
                 btnEdgeSelectMode.innerText = '✅ Fertig';
-                if (btnEdgeToolTop) btnEdgeToolTop.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold shadow-md transition-colors text-xs cursor-pointer';
+                if (btnEdgeToolTop) btnEdgeToolTop.className = 'bg-amber-500 text-slate-950 shadow-md h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center';
                 // Haken zeigen den tatsächlichen Zustand: alle / einige / keine Kanten des Typs gewählt
                 const edgesNow = getObjectEdges(sel) || [];
                 const keysNow = sel.userData.edgeKeys || [];
@@ -5060,7 +5064,7 @@
             } else {
                 btnEdgeSelectMode.className = 'text-[11px] bg-slate-700 hover:bg-amber-500 hover:text-white text-slate-200 px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer shadow-2xs';
                 btnEdgeSelectMode.innerText = '🎯 Kanten wählen';
-                if (btnEdgeToolTop) btnEdgeToolTop.className = 'p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+                if (btnEdgeToolTop) btnEdgeToolTop.className = 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:hover:bg-amber-500/30 h-8 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors text-sm cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center';
                 edgeSelectHint.classList.add('hidden');
                 edgeSelectHint.classList.remove('flex');
                 edgeHandles.clear();
