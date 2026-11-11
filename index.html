@@ -519,105 +519,8 @@
         </div>
     </div>
 
-    <!-- RECHTE SEITENLEISTE (MIT KATEGORIEN / TABS) -->
-    <aside class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
-        
-        <div id="shapePickerPanel" data-collapse-key="picker" class="collapsible">
-            <div class="collapse-head flex items-center justify-between mb-2" title="Ein-/Ausklappen">
-                <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Formen & Werkzeuge</h2>
-                <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
-            </div>
-            <!-- KATEGORIEN TABS -->
-            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mb-3">
-                <button id="tabShapes" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all">Formen</button>
-                <button id="tabGenerators" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Generatoren</button>
-                <button id="tabTools" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Tools</button>
-                <button id="tabFavorites" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all" title="Gespeicherte Objekte zur Wiederverwendung">Favoriten</button>
-            </div>
-
-            <!-- FORM-BIBLIOTHEK (STANDARD & ERWEITERT) -->
-            <div id="sectionShapes" class="grid grid-cols-2 gap-2">
-                <button id="addCube" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🧊</span>
-                    <span>Quader</span>
-                </button>
-                <button id="addSphere" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">⚽</span>
-                    <span>Kugel</span>
-                </button>
-                <button id="addCylinder" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🛢️</span>
-                    <span>Zylinder</span>
-                </button>
-                <button id="addRoof" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🏠</span>
-                    <span>Dach</span>
-                </button>
-                <button id="addCone" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">⛺</span>
-                    <span>Kegel</span>
-                </button>
-                <button id="addTorus" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🍩</span>
-                    <span>Ring (Torus)</span>
-                </button>
-                <button id="addPyramid" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🔺</span>
-                    <span>Pyramide</span>
-                </button>
-                <button id="addPolygon" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">⬡</span>
-                    <span>Polygon</span>
-                </button>
-                <button id="addRoundRoof" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🌈</span>
-                    <span>Rundes Dach</span>
-                </button>
-                <button id="addHemisphere" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">🥣</span>
-                    <span>Halbkugel</span>
-                </button>
-                <button id="addWedge" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
-                    <span class="text-2xl">📐</span>
-                    <span>Keil</span>
-                </button>
-            </div>
-
-            <!-- GENERATOREN (Plugins aus dem Ordner Generatoren/) -->
-            <div id="sectionGenerators" class="flex flex-col gap-2 hidden">
-                <div id="generatorsGallery" class="grid grid-cols-2 gap-2 text-xs">
-                    <!-- Wird beim ersten Öffnen des Reiters geladen -->
-                </div>
-                <button id="btnReloadGenerators" class="self-end text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Ordner Generatoren/ neu einlesen">↻ Neu laden</button>
-            </div>
-
-            <!-- TOOLS BIBLIOTHEK -->
-            <div id="sectionTools" class="grid grid-cols-2 gap-2 hidden">
-                <button id="btnSketchMode" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2">
-                    <span class="text-2xl">✍️</span>
-                    <span>Fläche Skizzieren</span>
-                </button>
-                <button id="btnShellTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Ausgewähltes Objekt hohl machen (Gehäuse mit einstellbarer Wandstärke)">
-                    <span class="text-2xl">📦</span>
-                    <span>Hohl machen (Gehäuse)</span>
-                </button>
-            </div>
-
-            <!-- FAVORITEN (Ordner Favoriten/ auf dem Server) -->
-            <div id="sectionFavorites" class="flex flex-col gap-2 hidden">
-                <button id="btnAddFavorite" class="w-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold py-2 px-3 rounded-xl cursor-pointer text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed" title="Ausgewählte Objekte als Favorit speichern" disabled>
-                    ⭐ Auswahl als Favorit speichern
-                </button>
-                <div id="favoritesGallery" class="grid grid-cols-2 gap-2 text-xs">
-                    <!-- Wird beim Öffnen des Reiters vom Server geladen -->
-                </div>
-            </div>
-        </div>
-
-        <hr class="border-slate-100 dark:border-slate-800 my-1">
-
-        <!-- EIGENSCHAFTEN PANEL -->
-        <div id="propertiesPanel" data-collapse-key="props" class="collapsible flex-col gap-3 hidden">
+    <!-- FORM-EIGENSCHAFTEN (links neben „Formen & Werkzeuge“, nur bei Auswahl sichtbar) -->
+        <div id="propertiesPanel" data-collapse-key="props" class="collapsible absolute top-[68px] right-[316px] z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex-col gap-3 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200 hidden">
             <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
                 <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
                 <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
@@ -735,6 +638,103 @@
                 </label>
             </div>
         </div>
+
+    <!-- RECHTE SEITENLEISTE (MIT KATEGORIEN / TABS) -->
+    <aside class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
+        
+        <div id="shapePickerPanel" data-collapse-key="picker" class="collapsible">
+            <div class="collapse-head flex items-center justify-between mb-2" title="Ein-/Ausklappen">
+                <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Formen & Werkzeuge</h2>
+                <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+            </div>
+            <!-- KATEGORIEN TABS -->
+            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mb-3">
+                <button id="tabShapes" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all">Formen</button>
+                <button id="tabGenerators" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Generatoren</button>
+                <button id="tabTools" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all">Tools</button>
+                <button id="tabFavorites" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-all" title="Gespeicherte Objekte zur Wiederverwendung">Favoriten</button>
+            </div>
+
+            <!-- FORM-BIBLIOTHEK (STANDARD & ERWEITERT) -->
+            <div id="sectionShapes" class="grid grid-cols-2 gap-2">
+                <button id="addCube" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🧊</span>
+                    <span>Quader</span>
+                </button>
+                <button id="addSphere" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">⚽</span>
+                    <span>Kugel</span>
+                </button>
+                <button id="addCylinder" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🛢️</span>
+                    <span>Zylinder</span>
+                </button>
+                <button id="addRoof" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🏠</span>
+                    <span>Dach</span>
+                </button>
+                <button id="addCone" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">⛺</span>
+                    <span>Kegel</span>
+                </button>
+                <button id="addTorus" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🍩</span>
+                    <span>Ring (Torus)</span>
+                </button>
+                <button id="addPyramid" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🔺</span>
+                    <span>Pyramide</span>
+                </button>
+                <button id="addPolygon" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">⬡</span>
+                    <span>Polygon</span>
+                </button>
+                <button id="addRoundRoof" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🌈</span>
+                    <span>Rundes Dach</span>
+                </button>
+                <button id="addHemisphere" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">🥣</span>
+                    <span>Halbkugel</span>
+                </button>
+                <button id="addWedge" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs">
+                    <span class="text-2xl">📐</span>
+                    <span>Keil</span>
+                </button>
+            </div>
+
+            <!-- GENERATOREN (Plugins aus dem Ordner Generatoren/) -->
+            <div id="sectionGenerators" class="flex flex-col gap-2 hidden">
+                <div id="generatorsGallery" class="grid grid-cols-2 gap-2 text-xs">
+                    <!-- Wird beim ersten Öffnen des Reiters geladen -->
+                </div>
+                <button id="btnReloadGenerators" class="self-end text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Ordner Generatoren/ neu einlesen">↻ Neu laden</button>
+            </div>
+
+            <!-- TOOLS BIBLIOTHEK -->
+            <div id="sectionTools" class="grid grid-cols-2 gap-2 hidden">
+                <button id="btnSketchMode" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2">
+                    <span class="text-2xl">✍️</span>
+                    <span>Fläche Skizzieren</span>
+                </button>
+                <button id="btnShellTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Ausgewähltes Objekt hohl machen (Gehäuse mit einstellbarer Wandstärke)">
+                    <span class="text-2xl">📦</span>
+                    <span>Hohl machen (Gehäuse)</span>
+                </button>
+            </div>
+
+            <!-- FAVORITEN (Ordner Favoriten/ auf dem Server) -->
+            <div id="sectionFavorites" class="flex flex-col gap-2 hidden">
+                <button id="btnAddFavorite" class="w-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold py-2 px-3 rounded-xl cursor-pointer text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed" title="Ausgewählte Objekte als Favorit speichern" disabled>
+                    ⭐ Auswahl als Favorit speichern
+                </button>
+                <div id="favoritesGallery" class="grid grid-cols-2 gap-2 text-xs">
+                    <!-- Wird beim Öffnen des Reiters vom Server geladen -->
+                </div>
+            </div>
+        </div>
+
+
 
         <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 flex flex-col gap-1 mt-auto">
             <span class="font-bold text-slate-700 dark:text-slate-300">Tipps zur Steuerung:</span>
@@ -1798,6 +1798,7 @@
         document.querySelectorAll('.collapsible[data-collapse-key]').forEach(panel => {
             const key = panel.dataset.collapseKey;
             const head = panel.querySelector(':scope > .collapse-head');
+            if (key === 'picker') collapsedState[key] = false;      // startet immer aufgeklappt
             panel.classList.toggle('collapsed', !!collapsedState[key]);
             head.addEventListener('click', () => {
                 const now = !panel.classList.contains('collapsed');
