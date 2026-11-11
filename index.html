@@ -1461,10 +1461,85 @@
         });
 
 
+        // ---------- Miniaturansichten in der Objektliste ----------
+        // Ein gemeinsamer kleiner Renderer; jede Miniatur wird zwischengespeichert und nur neu
+        // gezeichnet, wenn sich Form, Farbe, Darstellung, Drehung oder Skalierung ändern.
+        const THUMB_PX = 56;                     // gerendert (doppelt so groß wie angezeigt)
+        const listThumbCache = new WeakMap();    // Objekt -> { key, url }
+        let listThumbImgs = new Map();           // Objekt -> <img> in der aktuellen Liste
+        let listThumbRenderer = null, listThumbScene = null, listThumbCamera = null;
+
+        function listThumbKey(obj) {
+            const m = obj.material;
+            return [obj.geometry.uuid, m.color.getHexString(), m.vertexColors ? 1 : 0, m.wireframe ? 1 : 0, m.opacity,
+                obj.userData.isHole ? 1 : 0,
+                obj.scale.toArray().map(v => v.toFixed(3)).join(','),
+                obj.quaternion.toArray().map(v => v.toFixed(3)).join(',')].join('|');
+        }
+
+        function renderListThumb(obj) {
+            if (!listThumbRenderer) {
+                listThumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+                listThumbRenderer.setPixelRatio(1);
+                listThumbRenderer.setSize(THUMB_PX, THUMB_PX);
+                listThumbScene = new THREE.Scene();
+                listThumbScene.add(new THREE.AmbientLight(0xffffff, 0.6));
+                const key = new THREE.DirectionalLight(0xffffff, 1.3);
+                key.position.set(120, 250, 150);
+                const back = new THREE.DirectionalLight(0xffffff, 0.5);
+                back.position.set(-150, 100, -150);
+                listThumbScene.add(key, back);
+                listThumbCamera = new THREE.PerspectiveCamera(30, 1, 0.1, 100000);
+            }
+            const mat = obj.material.clone();
+            if (mat.emissive) mat.emissive.setHex(0x000000);   // keine Auswahl-Aufhellung
+            const mesh = new THREE.Mesh(obj.geometry, mat);
+            mesh.quaternion.copy(obj.quaternion);
+            mesh.scale.copy(obj.scale);
+            mesh.updateMatrixWorld();
+            listThumbScene.add(mesh);
+
+            const box = new THREE.Box3().setFromObject(mesh);
+            const sphere = box.getBoundingSphere(new THREE.Sphere());
+            const dist = Math.max(sphere.radius, 0.1) / Math.sin(THREE.MathUtils.degToRad(15)) * 1.02;
+            listThumbCamera.position.copy(sphere.center).add(new THREE.Vector3(1, 0.85, 1.1).normalize().multiplyScalar(dist));
+            listThumbCamera.near = dist / 100; listThumbCamera.far = dist * 4;
+            listThumbCamera.updateProjectionMatrix();
+            listThumbCamera.lookAt(sphere.center);
+
+            listThumbRenderer.setClearColor(0x000000, 0);
+            listThumbRenderer.render(listThumbScene, listThumbCamera);
+            const url = listThumbRenderer.domElement.toDataURL('image/png');
+            listThumbScene.remove(mesh);
+            mat.dispose();
+            return url;
+        }
+
+        // Aktualisiert nur Miniaturen, deren Objekt sich verändert hat
+        function refreshListThumbnails() {
+            listThumbImgs.forEach((img, obj) => {
+                if (!obj.geometry || !obj.material || !obj.material.color) return;
+                const key = listThumbKey(obj);
+                let entry = listThumbCache.get(obj);
+                if (!entry || entry.key !== key) {
+                    try {
+                        entry = { key, url: renderListThumb(obj) };
+                        listThumbCache.set(obj, entry);
+                    } catch (err) {
+                        console.error('Miniatur konnte nicht erzeugt werden:', err);
+                        return;
+                    }
+                }
+                if (img.src !== entry.url) img.src = entry.url;
+            });
+        }
+        setInterval(() => { if (listThumbImgs.size) refreshListThumbnails(); }, 1000);
+
         function updateObjectList() {
             const objectListContent = document.getElementById('objectListContent');
             if (!objectListContent) return;
             objectListContent.innerHTML = '';
+            listThumbImgs = new Map();
             
             if (interactableObjects.length === 0) {
                 const emptyMsg = document.createElement('div');
@@ -1525,6 +1600,14 @@
                     nameSpan.addEventListener('dblclick', doRename);
                     renameBtn.addEventListener('click', doRename);
 
+                    const thumb = document.createElement('img');
+                    thumb.alt = '';
+                    thumb.className = `w-7 h-7 flex-shrink-0 rounded bg-slate-100 dark:bg-slate-800 ${obj.visible ? '' : 'opacity-40'}`;
+                    const cached = listThumbCache.get(obj);
+                    if (cached) thumb.src = cached.url;
+                    listThumbImgs.set(obj, thumb);
+
+                    nameContainer.appendChild(thumb);
                     nameContainer.appendChild(nameSpan);
                     nameContainer.appendChild(renameBtn);
 
@@ -1560,6 +1643,7 @@
                     objectListContent.appendChild(item);
                 });
             }
+            refreshListThumbnails();
             updateProjectColors();
         }
 
