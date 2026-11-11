@@ -1291,8 +1291,9 @@
                 const child = gridGroup.children[0];
                 gridGroup.remove(child);
                 if (child.geometry) child.geometry.dispose();
-                if (child.material) child.material.dispose();
+                if (child.material) { if (child.material.map) child.material.map.dispose(); child.material.dispose(); }
             }
+            workplaneLabel = null;
 
             const darkColor = isDarkMode ? 0x334155 : 0x94a3b8;
             const lightColor = isDarkMode ? 0x1e293b : 0xe2e8f0;
@@ -1347,6 +1348,56 @@
             gridGroup.add(borderLine);
 
             gridPlateDimensionLabel.innerText = `${Math.round(gridWidth)} × ${Math.round(gridDepth)} mm`;
+            updateWorkplaneLabel();
+        }
+
+        // Projektname vorne links in die Arbeitsfläche „eingeprägt“ – zeigt, wo vorne ist
+        let workplaneLabel = null;
+        function updateWorkplaneLabel() {
+            if (workplaneLabel) {
+                gridGroup.remove(workplaneLabel);
+                workplaneLabel.geometry.dispose();
+                workplaneLabel.material.map.dispose();
+                workplaneLabel.material.dispose();
+                workplaneLabel = null;
+            }
+            const input = document.getElementById('projectNameInput');
+            const name = ((input && input.value) || '').trim();
+            if (!name) return;
+            const px = 96;                                       // Schrifthöhe auf der Textur
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const font = `700 ${px}px Inter, "Segoe UI", system-ui, sans-serif`;
+            ctx.font = font;
+            const textW = Math.ceil(ctx.measureText(name).width);
+            canvas.width = Math.min(4096, textW + px);
+            canvas.height = Math.round(px * 1.5);
+            ctx.font = font;
+            ctx.textBaseline = 'middle';
+            const y = canvas.height / 2, x = px / 2;
+            // Prägung: heller Rand unten rechts, dunkler oben links, Schrift dazwischen
+            ctx.fillStyle = isDarkMode ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.9)';
+            ctx.fillText(name, x + 3, y + 3);
+            ctx.fillStyle = isDarkMode ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.25)';
+            ctx.fillText(name, x - 2, y - 2);
+            ctx.fillStyle = isDarkMode ? 'rgba(148,163,184,0.45)' : 'rgba(100,116,139,0.55)';
+            ctx.fillText(name, x, y);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+            // Größe: Schrifthöhe ~6 % der Tiefe (4–16 mm), höchstens 70 % der Breite lang
+            let h = Math.min(16, Math.max(4, gridDepth * 0.06)) * 1.5;
+            let w = h * canvas.width / canvas.height;
+            const maxW = gridWidth * 0.7;
+            if (w > maxW) { h *= maxW / w; w = maxW; }
+            const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
+            const margin = Math.min(6, gridDepth * 0.03);
+            mesh.position.set(-gridWidth / 2 + margin - h * 0.1 + w / 2, 0.04, gridDepth / 2 - margin - h / 2 + h * 0.1);
+            mesh.renderOrder = -1;
+            mesh.raycast = () => {};
+            workplaneLabel = mesh;
+            gridGroup.add(mesh);
         }
 
         refreshGrid();
@@ -2084,6 +2135,7 @@
             interactableObjects = [];
             updateObjectList();
             projectNameInput.value = 'Neues_Projekt';
+            updateWorkplaneLabel();
             historyStack = [];
             redoStack = [];
             saveState();
@@ -2291,6 +2343,7 @@
         function markClean(target) { isDirty = false; saveTarget = target; lastSavedAt = null; updateSaveStatus(); }
         function markSaved(target) { isDirty = false; saveTarget = target; lastSavedAt = new Date(); updateSaveStatus(); }
         projectNameInput.addEventListener('input', markDirty);
+        projectNameInput.addEventListener('input', updateWorkplaneLabel);
 
         window.addEventListener('beforeunload', (e) => {
             if (isDirty && interactableObjects.length > 0) { e.preventDefault(); e.returnValue = ''; }
@@ -2466,6 +2519,7 @@
                     }
                 }
                 projectNameInput.value = name;
+                updateWorkplaneLabel();
                 saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-blue-200';
                 saveStatusEl.innerText = '⏳ speichere …';
                 await apiJson('api.php?action=save', {
@@ -2904,6 +2958,7 @@
             updateObjectList();
             if (typeof saveState === 'function') saveState();
             if (projectNameInput) projectNameInput.value = data.name || fallbackName;
+            updateWorkplaneLabel();
         }
 
         // --- PROJEKTE AUF DEM SERVER (via PHP) ---
