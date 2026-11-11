@@ -847,30 +847,42 @@
         const toggleLightingBtn = document.getElementById('toggleLightingBtn');
         const lightingIcon = document.getElementById('lightingIcon');
 
+        // Ansichten: Studio (nur markante Kanten), Technisch (alle Kanten der Dreiecke), Natürlich (ohne Linien)
+        const LIGHTING_KEY = 'stackcad.lighting';
+        const LIGHTING_MODES = ['studio', 'technical', 'natural'];
+        let lightingMode = 'studio';
+        try { const m = localStorage.getItem(LIGHTING_KEY); if (LIGHTING_MODES.includes(m)) lightingMode = m; } catch (e) {}
+        function applyLightingMode() {
+            isNaturalLighting = lightingMode === 'natural';
+            if (isNaturalLighting) {
+                toggleLightingBtn.className = 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700';
+                lightingIcon.innerText = '🌿 Natürlich';
+                ambientLight.color.setHex(0xfffaed);
+                ambientLight.intensity = 0.6;
+                dirLight.color.setHex(0xffedd5);
+                dirLight.intensity = 0.9;
+                dirLight.position.set(200, 300, 150);
+                hemisphereLight.visible = true;
+                backLight.visible = false;
+            } else {
+                toggleLightingBtn.className = 'bg-blue-600 text-white font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-xs border border-blue-600';
+                lightingIcon.innerText = lightingMode === 'technical' ? '📐 Technisch' : '☀️ Studio';
+                ambientLight.color.setHex(0xffffff);
+                ambientLight.intensity = 0.4;
+                dirLight.color.setHex(0xffffff);
+                dirLight.intensity = 1.2;
+                dirLight.position.set(120, 250, 150);
+                hemisphereLight.visible = false;
+                backLight.visible = true;
+            }
+        }
         if (toggleLightingBtn) {
+            toggleLightingBtn.title = 'Ansicht umschalten: Studio (markante Kanten) → Technisch (alle Kanten) → Natürlich (ohne Linien)';
+            applyLightingMode();
             toggleLightingBtn.addEventListener('click', () => {
-                isNaturalLighting = !isNaturalLighting;
-                if (isNaturalLighting) {
-                    toggleLightingBtn.className = 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700';
-                    lightingIcon.innerText = '🌿 Natürlich';
-                    ambientLight.color.setHex(0xfffaed);
-                    ambientLight.intensity = 0.6;
-                    dirLight.color.setHex(0xffedd5);
-                    dirLight.intensity = 0.9;
-                    dirLight.position.set(200, 300, 150);
-                    hemisphereLight.visible = true;
-                    backLight.visible = false;
-                } else {
-                    toggleLightingBtn.className = 'bg-blue-600 text-white font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-xs border border-blue-600';
-                    lightingIcon.innerText = '☀️ Studio';
-                    ambientLight.color.setHex(0xffffff);
-                    ambientLight.intensity = 0.4;
-                    dirLight.color.setHex(0xffffff);
-                    dirLight.intensity = 1.2;
-                    dirLight.position.set(120, 250, 150);
-                    hemisphereLight.visible = false;
-                    backLight.visible = true;
-                }
+                lightingMode = LIGHTING_MODES[(LIGHTING_MODES.indexOf(lightingMode) + 1) % LIGHTING_MODES.length];
+                try { localStorage.setItem(LIGHTING_KEY, lightingMode); } catch (e) {}
+                applyLightingMode();
                 interactableObjects.forEach(obj => refreshEdges(obj));
             });
         }
@@ -5249,7 +5261,7 @@
             });
             oldEdges.forEach(e => {
                 mesh.remove(e);
-                if (e.geometry) e.geometry.dispose();
+                if (e.geometry && !e.userData.sharedGeometry) e.geometry.dispose();
                 if (e.material) e.material.dispose();
             });
 
@@ -5257,7 +5269,8 @@
                 return;
             }
 
-            const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 25);
+            const studio = lightingMode !== 'technical';
+            const edgesGeo = studio ? studioEdgeGeometry(mesh.geometry) : new THREE.EdgesGeometry(mesh.geometry, 25);
             const baseCol = new THREE.Color(mesh.userData.baseColor !== undefined ? mesh.userData.baseColor : 0x0066f5);
             const edgeCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.45);
 
@@ -5268,9 +5281,76 @@
             });
 
             const line = new THREE.LineSegments(edgesGeo, lineMat);
-            line.userData = { isFeatureEdge: true };
-            line.raycast = function() {}; 
+            line.userData = { isFeatureEdge: true, sharedGeometry: studio };
+            line.raycast = function() {};
             mesh.add(line);
+        }
+
+        // Studio-Ansicht: nur markante Kanten (Knick ab 35°). Vorher werden T-Kreuzungen aufgelöst und
+        // die Normalen von Splitter-Dreiecken aus den Nachbarn übernommen – sonst würden bei Gruppen,
+        // Rundungen usw. die Ränder fast jedes Dreiecks als Linie erscheinen.
+        const studioEdgeCache = new WeakMap();
+        function studioEdgeGeometry(geometry) {
+            const cached = studioEdgeCache.get(geometry);
+            if (cached && cached.version === geometry.attributes.position.version) return cached.geo;
+            let g;
+            try { g = makeConforming(geometry); } catch (e) { g = geometry.index ? geometry.toNonIndexed() : geometry; }
+            const pos = g.attributes.position;
+            const ids = new Map(), P = [];
+            const idOf = new Int32Array(pos.count);
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+                const k = Math.round(x * 1e3) + ',' + Math.round(y * 1e3) + ',' + Math.round(z * 1e3);
+                let id = ids.get(k);
+                if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); }
+                idOf[i] = id;
+            }
+            const triCount = pos.count / 3;
+            const normals = new Array(triCount).fill(null);
+            const edgeFaces = new Map();
+            const ab = new THREE.Vector3(), ac = new THREE.Vector3();
+            for (let f = 0; f < triCount; f++) {
+                const a = idOf[f * 3], b = idOf[f * 3 + 1], c = idOf[f * 3 + 2];
+                if (a === b || b === c || a === c) continue;
+                const A = P[a], B = P[b], C = P[c];
+                const n = ab.subVectors(B, A).clone().cross(ac.subVectors(C, A));
+                const len = n.length();
+                const maxEdge = Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A));
+                const height = maxEdge > 0 ? len / maxEdge : 0;
+                if (height > 0.002 && (height > 0.05 || height > 0.01 * maxEdge)) normals[f] = n.divideScalar(len);
+                [[a, b], [b, c], [c, a]].forEach(([u, v]) => {
+                    const k = u < v ? u + '_' + v : v + '_' + u;
+                    let list = edgeFaces.get(k);
+                    if (!list) edgeFaces.set(k, list = []);
+                    list.push(f);
+                });
+            }
+            // Splitter übernehmen die Normale eines verlässlichen Nachbarn
+            for (let pass = 0, changed = true; changed && pass < 20; pass++) {
+                changed = false;
+                edgeFaces.forEach(list => {
+                    const known = list.find(f => normals[f]);
+                    if (known === undefined) return;
+                    list.forEach(f => { if (!normals[f]) { normals[f] = normals[known]; changed = true; } });
+                });
+            }
+            const cosLimit = Math.cos(35 * Math.PI / 180);
+            const out = [];
+            edgeFaces.forEach((list, k) => {
+                const fs = list.filter(f => normals[f]);
+                let sharp = false;
+                if (fs.length === 1) sharp = true;              // offener Rand
+                else for (let i = 0; i < fs.length && !sharp; i++) for (let j = i + 1; j < fs.length; j++) {
+                    if (normals[fs[i]].dot(normals[fs[j]]) < cosLimit) { sharp = true; break; }
+                }
+                if (!sharp) return;
+                const [u, v] = k.split('_').map(Number);
+                out.push(P[u].x, P[u].y, P[u].z, P[v].x, P[v].y, P[v].z);
+            });
+            const res = new THREE.BufferGeometry();
+            res.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+            studioEdgeCache.set(geometry, { version: geometry.attributes.position.version, geo: res });
+            return res;
         }
 
         function getDefaultMaterial() {
