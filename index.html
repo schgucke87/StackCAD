@@ -3032,27 +3032,31 @@
                     }
                 });
 
-                card.addEventListener('click', () => insertFavorite(fav.filename, card));
+                card.addEventListener('click', () => { if (!suppressMenuClick) insertFavorite(fav.filename, card); });
+                card.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) startMenuDrag(e, { kind: 'favorite', filename: fav.filename }); });
+                card.title = 'Klicken zum Einfügen oder auf die Arbeitsfläche ziehen';
+                img.draggable = false;
                 card.append(img, label, del);
                 favoritesGallery.appendChild(card);
             });
         }
 
-        async function insertFavorite(filename, card) {
-            card.classList.add('opacity-50');
-            try {
-                const res = await fetch('api.php?action=fav_get&file=' + encodeURIComponent(filename));
-                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
-                const data = await res.json();
+        function loadFavoriteData(filename) {
+            return apiJson('api.php?action=fav_get&file=' + encodeURIComponent(filename));
+        }
 
-                // Neben der Mitte einfügen, damit mehrfach eingefügte Favoriten nicht exakt übereinander liegen
-                const dx = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
-                const dz = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+        // Fügt einen geladenen Favoriten ein; at = Absetzpunkt (Favoriten sind relativ zu ihrer
+        // Unterkanten-Mitte gespeichert), sonst leicht versetzt neben der Mitte
+        function placeFavorite(data, at = null) {
+                const dx = at ? at.x : snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+                const dz = at ? at.z : snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+                const dy = at ? at.y : 0;
                 const added = [];
                 (data.objects || []).forEach(objData => {
                     try {
                         const obj = deserializeCleanObject(objData);
                         obj.position.x += dx;
+                        obj.position.y += dy;
                         obj.position.z += dz;
                         obj.updateMatrixWorld();
                         scene.add(obj);
@@ -3067,12 +3071,130 @@
                     selectObjects(added);
                     if (typeof saveState === 'function') saveState();
                 }
+        }
+
+        async function insertFavorite(filename, card) {
+            card.classList.add('opacity-50');
+            try {
+                placeFavorite(await loadFavoriteData(filename));
             } catch (err) {
                 console.error('Favorit einfügen fehlgeschlagen:', err);
+                showToast('Favorit konnte nicht eingefügt werden: ' + err.message);
             } finally {
                 card.classList.remove('opacity-50');
             }
         }
+
+        // =========================================================================
+        // ZIEHEN AUS DEM MENÜ: Formen und Favoriten direkt auf die Arbeitsfläche ziehen.
+        // Halbtransparente Vorschau unter dem Mauszeiger; über der Oberseite eines Objekts
+        // wird obendrauf gestapelt, sonst auf der Arbeitsfläche abgesetzt.
+        // =========================================================================
+        let menuDrag = null;          // { kind, shape | filename, startX, startY, active, ghost, data, loading }
+        let suppressMenuClick = false;
+        const dropRaycaster = new THREE.Raycaster();
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+        function ghostMaterial() {
+            return new THREE.MeshStandardMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.6 });
+        }
+
+        // Absetzpunkt unter dem Mauszeiger (x/z auf das Raster gerastet, y = Oberfläche)
+        function dropPointAt(clientX, clientY) {
+            const ndc = new THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+            dropRaycaster.setFromCamera(ndc, activeCamera);
+            const hits = dropRaycaster.intersectObjects(interactableObjects.filter(o => o.visible), false);
+            const hit = hits.find(h => h.face);
+            if (hit) {
+                const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+                if (n.y > 0.5) return new THREE.Vector3(snapToGrid(hit.point.x, currentGridStep), hit.point.y, snapToGrid(hit.point.z, currentGridStep));
+            }
+            const p = new THREE.Vector3();
+            if (!dropRaycaster.ray.intersectPlane(groundPlane, p)) return null;
+            return new THREE.Vector3(snapToGrid(p.x, currentGridStep), 0, snapToGrid(p.z, currentGridStep));
+        }
+
+        function pointerOverCanvas(e) {
+            return document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
+        }
+
+        function startMenuDrag(e, info) {
+            if (e.button !== 0) return;
+            e.preventDefault();   // kein Markieren von Text / natives Bild-Ziehen
+            menuDrag = { ...info, startX: e.clientX, startY: e.clientY, active: false, ghost: null };
+        }
+
+        function buildGhost() {
+            const group = new THREE.Group();
+            if (menuDrag.kind === 'shape') {
+                const geo = menuDrag.shape.make();
+                geo.computeBoundingBox();
+                const m = new THREE.Mesh(geo, ghostMaterial());
+                m.position.y = -geo.boundingBox.min.y;     // Unterkante auf dem Absetzpunkt
+                group.add(m);
+            } else {
+                // Favorit: Daten laden, Vorschau sobald vorhanden
+                menuDrag.loading = loadFavoriteData(menuDrag.filename).then(data => {
+                    if (!menuDrag || !menuDrag.ghost) return data;
+                    (data.objects || []).forEach(objData => {
+                        try {
+                            const o = deserializeCleanObject(objData);
+                            o.children.slice().forEach(c => o.remove(c));
+                            o.material = ghostMaterial();
+                            menuDrag.ghost.add(o);
+                        } catch (err) { /* Vorschau ist optional */ }
+                    });
+                    return data;
+                });
+            }
+            group.renderOrder = 997;
+            scene.add(group);
+            return group;
+        }
+
+        function endMenuDrag() {
+            if (menuDrag && menuDrag.ghost) {
+                scene.remove(menuDrag.ghost);
+                menuDrag.ghost.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+            }
+            menuDrag = null;
+            document.body.style.cursor = '';
+        }
+
+        document.addEventListener('pointermove', (e) => {
+            if (!menuDrag) return;
+            if (!menuDrag.active) {
+                if (Math.hypot(e.clientX - menuDrag.startX, e.clientY - menuDrag.startY) < 6) return;
+                menuDrag.active = true;
+                suppressMenuClick = true;      // der folgende Klick auf den Button soll nichts einfügen
+                menuDrag.ghost = buildGhost();
+                document.body.style.cursor = 'grabbing';
+            }
+            const pos = pointerOverCanvas(e) ? dropPointAt(e.clientX, e.clientY) : null;
+            menuDrag.ghost.visible = !!pos;
+            if (pos) menuDrag.ghost.position.copy(pos);
+        });
+
+        document.addEventListener('pointerup', async (e) => {
+            if (!menuDrag) return;
+            const drag = menuDrag;
+            if (!drag.active) { menuDrag = null; return; }   // war nur ein Klick
+            const pos = pointerOverCanvas(e) ? dropPointAt(e.clientX, e.clientY) : null;
+            endMenuDrag();
+            setTimeout(() => { suppressMenuClick = false; }, 0);
+            if (!pos) return;                                  // außerhalb der Arbeitsfläche losgelassen
+            if (drag.kind === 'shape') {
+                addObject(drag.shape.make(), drag.shape.type, pos);
+            } else {
+                try {
+                    placeFavorite(await (drag.loading || loadFavoriteData(drag.filename)), pos);
+                } catch (err) {
+                    console.error('Favorit einfügen fehlgeschlagen:', err);
+                    showToast('Favorit konnte nicht eingefügt werden: ' + err.message);
+                }
+            }
+        });
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuDrag && menuDrag.active) { endMenuDrag(); setTimeout(() => { suppressMenuClick = false; }, 0); } });
 
         btnSplitTop.addEventListener('click', () => {
             if (selectedObjects.length !== 1) return;
@@ -4827,7 +4949,8 @@
             });
         }
 
-        function addObject(geometry, shapeType = 'custom') {
+        // at (optional): Absetzpunkt (x/z = Mitte, y = Unterkante), z. B. beim Ziehen aus dem Menü
+        function addObject(geometry, shapeType = 'custom', at = null) {
             const material = getDefaultMaterial();
             const mesh = new THREE.Mesh(geometry, material);
             
@@ -4863,9 +4986,13 @@
             
             geometry.computeBoundingBox();
             const bbox = geometry.boundingBox;
-            mesh.position.y = snapToGrid(-bbox.min.y, currentGridStep);
-            mesh.position.x = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
-            mesh.position.z = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+            if (at) {
+                mesh.position.set(at.x, at.y - bbox.min.y, at.z);
+            } else {
+                mesh.position.y = snapToGrid(-bbox.min.y, currentGridStep);
+                mesh.position.x = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+                mesh.position.z = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
+            }
 
             refreshEdges(mesh);
 
@@ -4920,7 +5047,9 @@
 
         STANDARD_SHAPES.forEach(shape => {
             const btn = document.getElementById(shape.button);
-            btn.addEventListener('click', () => addObject(shape.make(), shape.type));
+            btn.addEventListener('click', () => { if (!suppressMenuClick) addObject(shape.make(), shape.type); });
+            btn.addEventListener('pointerdown', (e) => startMenuDrag(e, { kind: 'shape', shape }));
+            btn.title = 'Klicken zum Einfügen oder auf die Arbeitsfläche ziehen';
             // Emoji durch eine echte 3D-Miniatur der Form ersetzen (bei Fehler bleibt das Emoji)
             try {
                 const geo = shape.make();
