@@ -5141,7 +5141,7 @@
                 line.raycast = function() {};
                 handle.add(line);
                 handle.renderOrder = 999;
-                handle.userData = { localPosition: posLocal.clone(), baseColor: fillColor, lockAxes: lockAxes, isElevation: isElevation };
+                handle.userData = { localPosition: posLocal.clone(), baseColor: fillColor, lockAxes: lockAxes, isElevation: isElevation, bottomAxis: bottomFace.constAxis, bottomVal: bottomFace.constVal };
                 cornerHandles.add(handle);
             };
 
@@ -5329,6 +5329,12 @@
                         getAnchorAxis(cPos.y, bbox.min.y, bbox.max.y),
                         getAnchorAxis(cPos.z, bbox.min.z, bbox.max.z)
                     );
+                    // Griffe auf der Unterseite: die Unterkante bleibt stehen, damit beim proportionalen
+                    // Skalieren die Höhe nach oben wächst und das Objekt nicht in die Arbeitsfläche sinkt
+                    const bAxis = activeCorner.userData.bottomAxis;
+                    if (bAxis && Math.abs(cPos[bAxis] - activeCorner.userData.bottomVal) < 0.01) {
+                        localAnchor[bAxis] = activeCorner.userData.bottomVal;
+                    }
                      
                     sel.updateMatrixWorld();
                     anchorWorld = localAnchor.clone().applyMatrix4(sel.matrixWorld);
@@ -5617,21 +5623,16 @@
                     if (!lockedAxes.includes('y')) scaleY = getSnappedScale('y', localHit.y, localAnchor.y, baseSize.y);
                     if (!lockedAxes.includes('z')) scaleZ = getSnappedScale('z', localHit.z, localAnchor.z, baseSize.z);
 
-                    if (isProportional && lockedAxes.length === 1) {
-                        const unlocked = ['x', 'y', 'z'].filter(a => !lockedAxes.includes(a));
-                        if (unlocked.length === 2) {
-                            const u1 = unlocked[0], u2 = unlocked[1];
-                            const r1 = (u1 === 'x' ? scaleX : u1 === 'y' ? scaleY : scaleZ) / (u1 === 'x' ? initialScale.x : u1 === 'y' ? initialScale.y : initialScale.z);
-                            const r2 = (u2 === 'x' ? scaleX : u2 === 'y' ? scaleY : scaleZ) / (u2 === 'x' ? initialScale.x : u2 === 'y' ? initialScale.y : initialScale.z);
-                            const maxRatio = Math.max(r1, r2);
-                             
-                            if (u1 === 'x') scaleX = initialScale.x * maxRatio;
-                            if (u1 === 'y') scaleY = initialScale.y * maxRatio;
-                            if (u1 === 'z') scaleZ = initialScale.z * maxRatio;
-                             
-                            if (u2 === 'x') scaleX = initialScale.x * maxRatio;
-                            if (u2 === 'y') scaleY = initialScale.y * maxRatio;
-                            if (u2 === 'z') scaleZ = initialScale.z * maxRatio;
+                    // Proportional: alle drei Richtungen (auch die Höhe) mit demselben Faktor skalieren,
+                    // egal an welchem Griff gezogen wird
+                    if (isProportional) {
+                        const current = { x: scaleX, y: scaleY, z: scaleZ };
+                        const moved = ['x', 'y', 'z'].filter(a => !lockedAxes.includes(a));
+                        if (moved.length) {
+                            const ratio = Math.max(...moved.map(a => current[a] / initialScale[a]));
+                            scaleX = initialScale.x * ratio;
+                            scaleY = initialScale.y * ratio;
+                            scaleZ = initialScale.z * ratio;
                         }
                     }
 
