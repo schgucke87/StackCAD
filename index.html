@@ -798,6 +798,7 @@
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
         import { TransformControls } from 'three/addons/controls/TransformControls.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         import { STLExporter } from 'three/addons/exporters/STLExporter.js';
         import { STLLoader } from 'three/addons/loaders/STLLoader.js';
         import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
@@ -843,6 +844,18 @@
         }
 
         const renderer = createSafeRenderer(container);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        // Umgebungslicht für „Natürlich“: weiche Reflexionen und Raumlicht (einmalig erzeugt)
+        let naturalEnvMap = null;
+        function getNaturalEnvMap() {
+            if (!naturalEnvMap) {
+                const pmrem = new THREE.PMREMGenerator(renderer);
+                naturalEnvMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+                pmrem.dispose();
+            }
+            return naturalEnvMap;
+        }
 
         let isNaturalLighting = false;
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
@@ -850,6 +863,12 @@
 
         const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
         dirLight.position.set(120, 250, 150);
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 1200;
+        dirLight.shadow.bias = -0.0004;
+        dirLight.shadow.normalBias = 0.4;
+        dirLight.shadow.radius = 4;
         scene.add(dirLight);
 
         const backLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -873,13 +892,26 @@
             if (isNaturalLighting) {
                 toggleLightingBtn.className = 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700';
                 lightingIcon.innerText = '🌿 Natürlich';
-                ambientLight.color.setHex(0xfffaed);
-                ambientLight.intensity = 0.6;
-                dirLight.color.setHex(0xffedd5);
-                dirLight.intensity = 0.9;
-                dirLight.position.set(200, 300, 150);
+                // weniger gleichmäßiges Grundlicht, kräftiges Hauptlicht mit weichem Schatten,
+                // schwaches Gegenlicht und Raum-Reflexionen -> mehr Tiefe
+                ambientLight.color.setHex(0xfff6e8);
+                ambientLight.intensity = 0.12;
+                hemisphereLight.color.setHex(0xfff4e0);
+                hemisphereLight.groundColor.setHex(0x3b4252);
+                hemisphereLight.intensity = 0.55;
                 hemisphereLight.visible = true;
-                backLight.visible = false;
+                dirLight.color.setHex(0xffe9cf);
+                dirLight.intensity = 2.2;
+                dirLight.position.set(-110, 260, 150);
+                dirLight.castShadow = true;
+                backLight.visible = true;
+                backLight.color.setHex(0xd6e2ff);
+                backLight.intensity = 0.7;
+                backLight.position.set(200, 120, 60);       // Aufhelllicht von rechts
+                scene.environment = getNaturalEnvMap();
+                scene.environmentIntensity = 0.45;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.05;
             } else {
                 toggleLightingBtn.className = 'bg-blue-600 text-white font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors shadow-xs border border-blue-600';
                 lightingIcon.innerText = lightingMode === 'technical' ? '📐 Technisch' : '☀️ Studio';
@@ -888,8 +920,15 @@
                 dirLight.color.setHex(0xffffff);
                 dirLight.intensity = 1.2;
                 dirLight.position.set(120, 250, 150);
+                dirLight.castShadow = false;
                 hemisphereLight.visible = false;
                 backLight.visible = true;
+                backLight.color.setHex(0xffffff);
+                backLight.intensity = 0.8;
+                backLight.position.set(-150, 150, -150);
+                scene.environment = null;
+                renderer.toneMapping = THREE.NoToneMapping;
+                renderer.toneMappingExposure = 1;
             }
         }
         if (toggleLightingBtn) {
@@ -899,6 +938,7 @@
                 lightingMode = LIGHTING_MODES[(LIGHTING_MODES.indexOf(lightingMode) + 1) % LIGHTING_MODES.length];
                 try { localStorage.setItem(LIGHTING_KEY, lightingMode); } catch (e) {}
                 applyLightingMode();
+                if (shadowCatcher) shadowCatcher.visible = lightingMode === 'natural';
                 interactableObjects.forEach(obj => refreshEdges(obj));
             });
         }
@@ -1348,8 +1388,22 @@
             gridGroup.add(borderLine);
 
             gridPlateDimensionLabel.innerText = `${Math.round(gridWidth)} × ${Math.round(gridDepth)} mm`;
+
+            shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(gridWidth, gridDepth).rotateX(-Math.PI / 2),
+                new THREE.ShadowMaterial({ opacity: isDarkMode ? 0.5 : 0.22 }));
+            shadowCatcher.position.y = 0.045;
+            shadowCatcher.receiveShadow = true;
+            shadowCatcher.raycast = () => {};
+            shadowCatcher.visible = lightingMode === 'natural';
+            gridGroup.add(shadowCatcher);
+            const ext = Math.max(gridWidth, gridDepth) * 0.75;
+            const cam = dirLight.shadow.camera;
+            cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext;
+            cam.updateProjectionMatrix();
+
             updateWorkplaneLabel();
         }
+        let shadowCatcher = null;
 
         // Projektname vorne links in die Arbeitsfläche „eingeprägt“ – zeigt, wo vorne ist
         let workplaneLabel = null;
@@ -7164,6 +7218,8 @@
 
         function animate() {
             requestAnimationFrame(animate);
+            const shadowsOn = lightingMode === 'natural';
+            interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
              
             if (isAnimatingCamera) {
                 const progress = Math.min(1, (performance.now() - animStartTime) / animDuration);
