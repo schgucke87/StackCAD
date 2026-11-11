@@ -5309,7 +5309,22 @@
             const normals = new Array(triCount).fill(null);
             const edgeFaces = new Map();
             const ab = new THREE.Vector3(), ac = new THREE.Vector3();
+            // Innenwände: dasselbe Dreieck einmal vorwärts und einmal rückwärts (bleibt beim Verbinden
+            // von Körpern im Inneren übrig) – beide Seiten weglassen
+            const twins = new Map();
             for (let f = 0; f < triCount; f++) {
+                const t3 = [idOf[f * 3], idOf[f * 3 + 1], idOf[f * 3 + 2]];
+                const m = t3.indexOf(Math.min(...t3));
+                const fwd = t3[(m + 1) % 3] < t3[(m + 2) % 3];
+                const key = [...t3].sort((x, y) => x - y).join('_');
+                let e = twins.get(key);
+                if (!e) twins.set(key, e = { fwd: [], bwd: [] });
+                (fwd ? e.fwd : e.bwd).push(f);
+            }
+            const skip = new Uint8Array(triCount);
+            twins.forEach(e => { const n = Math.min(e.fwd.length, e.bwd.length); for (let i = 0; i < n; i++) { skip[e.fwd[i]] = 1; skip[e.bwd[i]] = 1; } });
+            for (let f = 0; f < triCount; f++) {
+                if (skip[f]) continue;
                 const a = idOf[f * 3], b = idOf[f * 3 + 1], c = idOf[f * 3 + 2];
                 if (a === b || b === c || a === c) continue;
                 const A = P[a], B = P[b], C = P[c];
@@ -5322,29 +5337,47 @@
                     const k = u < v ? u + '_' + v : v + '_' + u;
                     let list = edgeFaces.get(k);
                     if (!list) edgeFaces.set(k, list = []);
-                    list.push(f);
+                    list.push(f * 2 + (u < v ? 0 : 1));      // Dreieck + Laufrichtung der Kante
                 });
             }
             // Splitter übernehmen die Normale eines verlässlichen Nachbarn
             for (let pass = 0, changed = true; changed && pass < 20; pass++) {
                 changed = false;
                 edgeFaces.forEach(list => {
-                    const known = list.find(f => normals[f]);
+                    const known = list.find(e => normals[e >> 1]);
                     if (known === undefined) return;
-                    list.forEach(f => { if (!normals[f]) { normals[f] = normals[known]; changed = true; } });
+                    list.forEach(e => { if (!normals[e >> 1]) { normals[e >> 1] = normals[known >> 1]; changed = true; } });
                 });
             }
+            // Knick nur zwischen zwei Dreiecken, die die Kante gegenläufig durchlaufen (= echte Nachbarn).
+            // Doppelte oder umgedrehte Splitter laufen gleichsinnig und werden so übergangen; offene
+            // Ränder (Reste von T-Kreuzungen) zeichnen wir nicht.
             const cosLimit = Math.cos(35 * Math.PI / 180);
-            const out = [];
+            const sharpEdges = [];
             edgeFaces.forEach((list, k) => {
-                const fs = list.filter(f => normals[f]);
+                const fs = list.filter(e => normals[e >> 1]);
                 let sharp = false;
-                if (fs.length === 1) sharp = true;              // offener Rand
-                else for (let i = 0; i < fs.length && !sharp; i++) for (let j = i + 1; j < fs.length; j++) {
-                    if (normals[fs[i]].dot(normals[fs[j]]) < cosLimit) { sharp = true; break; }
+                for (let i = 0; i < fs.length && !sharp; i++) for (let j = i + 1; j < fs.length; j++) {
+                    if ((fs[i] & 1) === (fs[j] & 1)) continue;
+                    const d = normals[fs[i] >> 1].dot(normals[fs[j] >> 1]);
+                    if (d < cosLimit && d > -0.95) { sharp = true; break; }
                 }
                 if (!sharp) return;
                 const [u, v] = k.split('_').map(Number);
+                sharpEdges.push([u, v]);
+            });
+            // Kurze, vereinzelte Linienstücke (z. B. Reste an Kugelecken) weglassen
+            const parentV = new Map();
+            const findV = (x) => { while (parentV.get(x) !== x) { parentV.set(x, parentV.get(parentV.get(x))); x = parentV.get(x); } return x; };
+            sharpEdges.forEach(([u, v]) => { if (!parentV.has(u)) parentV.set(u, u); if (!parentV.has(v)) parentV.set(v, v); parentV.set(findV(u), findV(v)); });
+            const chainLen = new Map();
+            sharpEdges.forEach(([u, v]) => { const r = findV(u); chainLen.set(r, (chainLen.get(r) || 0) + P[u].distanceTo(P[v])); });
+            geometry.computeBoundingBox();
+            const diag = geometry.boundingBox.getSize(new THREE.Vector3()).length();
+            const minChain = Math.min(3, 0.05 * diag);
+            const out = [];
+            sharpEdges.forEach(([u, v]) => {
+                if (chainLen.get(findV(u)) < minChain) return;
                 out.push(P[u].x, P[u].y, P[u].z, P[v].x, P[v].y, P[v].z);
             });
             const res = new THREE.BufferGeometry();
