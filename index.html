@@ -105,6 +105,11 @@
         .dark .tb-btn { background: #1e293b; border-color: #334155; }
         .dark .tb-btn:hover { background: #334155; }
         .tb-btn .tb-caret { font-size: 9px; opacity: .7; }
+        /* Einklappbare Fenster */
+        .collapsible.collapsed > :not(.collapse-head) { display: none !important; }
+        .collapsible.collapsed > .collapse-head { margin-bottom: 0 !important; }
+        .collapse-head { cursor: pointer; user-select: none; }
+        .collapsible.collapsed .collapse-chevron { transform: rotate(-90deg); }
     </style>
 </head>
 <body class="antialiased text-slate-100 transition-colors duration-200">
@@ -345,9 +350,10 @@
     </div>
 
     <!-- VIEWCUBE MENÜBOX (OBERE LINKE ECKE) -->
-    <div id="viewcube-wrapper" class="absolute top-[68px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2.5">
-        <div class="flex items-center justify-between mb-1">
+    <div id="viewcube-wrapper" data-collapse-key="view" class="collapsible absolute top-[68px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2.5">
+        <div class="collapse-head flex items-center justify-between mb-1" title="Ein-/Ausklappen">
             <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Ansicht & Würfel</h2>
+            <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
         </div>
         <div id="viewcube-container" title="Klicke auf Seiten oder Kanten für Ansichten. Ziehen zum Drehen."></div>
         <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
@@ -516,7 +522,11 @@
     <!-- RECHTE SEITENLEISTE (MIT KATEGORIEN / TABS) -->
     <aside class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
         
-        <div>
+        <div id="shapePickerPanel" data-collapse-key="picker" class="collapsible">
+            <div class="collapse-head flex items-center justify-between mb-2" title="Ein-/Ausklappen">
+                <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Formen & Werkzeuge</h2>
+                <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+            </div>
             <!-- KATEGORIEN TABS -->
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 mb-3">
                 <button id="tabShapes" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-1 rounded-lg shadow-xs cursor-pointer text-[11px] transition-all">Formen</button>
@@ -607,8 +617,11 @@
         <hr class="border-slate-100 dark:border-slate-800 my-1">
 
         <!-- EIGENSCHAFTEN PANEL -->
-        <div id="propertiesPanel" class="flex-col gap-3 hidden">
-            <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
+        <div id="propertiesPanel" data-collapse-key="props" class="collapsible flex-col gap-3 hidden">
+            <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
+                <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
+                <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+            </div>
             
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button id="btnSolid" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all">Festkörper</button>
@@ -1758,6 +1771,34 @@
         // ---------- Richtung beim Ändern eines Maßes ----------
         // Je Richtung wird gemerkt, welches Ende stehen bleibt: 'min', 'center' (beidseitig) oder 'max'.
         // Voreinstellung wie bisher: Breite/Tiefe beidseitig, Höhe wächst nach oben (Unterkante fest).
+        // --- Einklappbare Fenster (Zustand bleibt im Browser gespeichert) ---
+        const COLLAPSE_KEY = 'stackcad.collapsed';
+        let collapsedState = {};
+        try { collapsedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { collapsedState = {}; }
+        // Die Objektliste sitzt direkt unter „Ansicht & Würfel“ und rückt beim Einklappen nach oben
+        function layoutLeftPanels() {
+            const wrap = document.getElementById('viewcube-wrapper'), list = document.getElementById('objectListSidebar');
+            if (!wrap || !list) return;
+            const bottom = wrap.getBoundingClientRect().bottom;
+            list.style.top = (bottom + 12) + 'px';
+            list.style.maxHeight = `calc(100vh - ${Math.round(bottom + 28)}px)`;
+        }
+        document.querySelectorAll('.collapsible[data-collapse-key]').forEach(panel => {
+            const key = panel.dataset.collapseKey;
+            const head = panel.querySelector(':scope > .collapse-head');
+            panel.classList.toggle('collapsed', !!collapsedState[key]);
+            head.addEventListener('click', () => {
+                const now = !panel.classList.contains('collapsed');
+                panel.classList.toggle('collapsed', now);
+                collapsedState[key] = now;
+                try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsedState)); } catch (e) {}
+                layoutLeftPanels();
+            });
+        });
+        window.addEventListener('resize', layoutLeftPanels);
+        layoutLeftPanels();
+        requestAnimationFrame(layoutLeftPanels);
+
         const DIM_GROW_KEY = 'stackcad.dimGrow';
         let dimGrowMode = { x: 'center', y: 'min', z: 'center' };
         try { dimGrowMode = { ...dimGrowMode, ...JSON.parse(localStorage.getItem(DIM_GROW_KEY) || '{}') }; } catch (e) { /* Speicher nicht verfügbar */ }
