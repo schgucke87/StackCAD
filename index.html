@@ -1611,7 +1611,7 @@
                     
                     const renameBtn = document.createElement('button');
                     renameBtn.innerText = '✏️';
-                    renameBtn.className = 'opacity-0 group-hover:opacity-100 transition-opacity text-[10px] flex-shrink-0 cursor-pointer hover:scale-110';
+                    renameBtn.className = 'ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] flex-shrink-0 cursor-pointer hover:scale-110';
                     renameBtn.title = 'Umbenennen';
 
                     const doRename = (e) => {
@@ -1656,7 +1656,6 @@
 
                     nameContainer.appendChild(thumb);
                     nameContainer.appendChild(nameSpan);
-                    nameContainer.appendChild(renameBtn);
 
                     const visibilityBtn = document.createElement('button');
                     visibilityBtn.innerText = obj.visible ? '👁️' : '🚫';
@@ -1685,7 +1684,10 @@
                         }
                     };
 
+                    // Umbenennen-Stift rechts neben dem Auge – nicht mitten in der Zeile, wo ein Klick
+                    // eigentlich das Objekt auswählen soll
                     item.appendChild(nameContainer);
+                    item.appendChild(renameBtn);
                     item.appendChild(visibilityBtn);
                     objectListContent.appendChild(item);
                 });
@@ -3876,7 +3878,7 @@
             if (!getEdgeBase(obj)) {
                 setEdgeBase(obj,
                     ud.shapeType === 'box' ? new THREE.BoxGeometry(20, 20, 20) :
-                    ud.shapeType === 'cylinder' ? new THREE.CylinderGeometry(10, 10, 25, 32) :
+                    ud.shapeType === 'cylinder' && ud.bevelMode && ud.bevelMode !== 'none' ? new THREE.CylinderGeometry(10, 10, 25, 128) :
                     obj.geometry.clone());
             }
             if (!Array.isArray(ud.edgeKeys)) {
@@ -5016,7 +5018,7 @@
             shape.moveTo(-10, 0);
             shape.lineTo(10, 0);
             shape.absarc(0, 0, 10, 0, Math.PI, false);
-            const geo = new THREE.ExtrudeGeometry(shape, { depth: 20, bevelEnabled: false, curveSegments: 16 });
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 20, bevelEnabled: false, curveSegments: 64 });
             geo.center();
             return geo;
         }
@@ -5031,17 +5033,34 @@
             return geo;
         }
 
+        // Geschlossene Halbkugel (Viertelkreis + Bodenfläche als Drehkörper). Die frühere Variante
+        // aus SphereGeometry war unten offen – schlecht für Druck, Gruppieren, Kanten und Gehäuse.
+        function createHemisphereGeometry() {
+            const r = 12, steps = 32;                       // 32 Schritte je Viertelkreis = ca. 2,8°
+            const pts = [new THREE.Vector2(0, 0)];
+            for (let i = 0; i <= steps; i++) {
+                const a = (Math.PI / 2) * (i / steps);
+                pts.push(new THREE.Vector2(Math.max(r * Math.cos(a), 0), r * Math.sin(a)));
+            }
+            pts[pts.length - 1].x = 0;                      // Pol exakt auf der Achse
+            const g = new THREE.LatheGeometry(pts, 128);
+            g.computeVertexNormals();
+            g.computeBoundingBox();
+            return g;
+        }
+
         const STANDARD_SHAPES = [
             { button: 'addCube',       type: 'box',        make: () => new THREE.BoxGeometry(20, 20, 20) },
-            { button: 'addSphere',     type: 'sphere',     make: () => new THREE.SphereGeometry(12, 32, 32) },
-            { button: 'addCylinder',   type: 'cylinder',   make: () => new THREE.CylinderGeometry(10, 10, 25, 32) },
+            // Runde Formen: ca. 2,8° je Facette (Abweichung von der echten Rundung ca. 0,003 mm)
+            { button: 'addSphere',     type: 'sphere',     make: () => new THREE.SphereGeometry(12, 128, 64) },
+            { button: 'addCylinder',   type: 'cylinder',   make: () => new THREE.CylinderGeometry(10, 10, 25, 128) },
             { button: 'addRoof',       type: 'roof',       make: createRoofGeometry },
-            { button: 'addCone',       type: 'cone',       make: () => new THREE.ConeGeometry(12, 25, 32) },
-            { button: 'addTorus',      type: 'torus',      make: () => new THREE.TorusGeometry(10, 3.5, 24, 48) },
+            { button: 'addCone',       type: 'cone',       make: () => new THREE.ConeGeometry(12, 25, 128) },
+            { button: 'addTorus',      type: 'torus',      make: () => new THREE.TorusGeometry(10, 3.5, 48, 128) },
             { button: 'addPyramid',    type: 'pyramid',    make: () => { const g = new THREE.ConeGeometry(14, 20, 4); g.rotateY(Math.PI / 4); return g; } },
             { button: 'addPolygon',    type: 'polygon',    make: () => { const g = new THREE.CylinderGeometry(12, 12, 20, 6); g.rotateY(Math.PI / 6); return g; } },
             { button: 'addRoundRoof',  type: 'roundRoof',  make: createRoundRoofGeometry },
-            { button: 'addHemisphere', type: 'hemisphere', make: () => { const g = new THREE.SphereGeometry(12, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.computeBoundingBox(); return g; } },
+            { button: 'addHemisphere', type: 'hemisphere', make: createHemisphereGeometry },
             { button: 'addWedge',      type: 'wedge',      make: createWedgeGeometry }
         ];
 
