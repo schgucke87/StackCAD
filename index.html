@@ -765,7 +765,7 @@
         import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
         import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
         
-        import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+        import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
         import { Brush, Evaluator, SUBTRACTION, ADDITION } from 'three-bvh-csg';
 
         THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -1385,15 +1385,23 @@
             '#6366f1', '#8b5cf6', '#d946ef', '#f43f5e', '#ffffff', '#94a3b8', '#334155'
         ];
 
+        // Einfarbig färben (eine bunte Gruppe wird dabei komplett umgefärbt)
+        function setUniformColor(obj, hex) {
+            obj.userData.baseColor = hex;
+            if (obj.userData.multiColor) {
+                obj.userData.multiColor = false;
+                obj.material.vertexColors = false;
+                obj.material.needsUpdate = true;
+            }
+            if (!obj.userData.isHole) obj.material.color.setHex(hex);
+        }
+
         function applyColorToSelection(hexString) {
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
             const newColor = parseInt(hexString.replace('#', '0x'));
-            sel.userData.baseColor = newColor;
             objectColorInput.value = hexString;
-            if (!sel.userData.isHole) {
-                sel.material.color.setHex(newColor);
-            }
+            setUniformColor(sel, newColor);
             refreshEdges(sel);
             updateProjectColors();
             if (typeof saveState === 'function') saveState();
@@ -1443,10 +1451,7 @@
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
             const newColor = parseInt(e.target.value.replace('#', '0x'));
-            sel.userData.baseColor = newColor; 
-            if (!sel.userData.isHole) {
-                sel.material.color.setHex(newColor);
-            }
+            setUniformColor(sel, newColor);
             refreshEdges(sel);
         });
 
@@ -1846,6 +1851,7 @@
             if (geo.attributes.position) pure.setAttribute('position', geo.attributes.position.clone());
             if (geo.attributes.normal) pure.setAttribute('normal', geo.attributes.normal.clone());
             if (geo.attributes.uv) pure.setAttribute('uv', geo.attributes.uv.clone());
+            if (geo.attributes.color) pure.setAttribute('color', geo.attributes.color.clone());
             if (geo.index) pure.setIndex(geo.index.clone());
             return pure;
         }
@@ -1863,6 +1869,7 @@
                 bevelRadius: origUserData.bevelRadius,
                 bevelSegments: origUserData.bevelSegments,
                 roundCorners: origUserData.roundCorners,
+                multiColor: origUserData.multiColor,
                 shell: origUserData.shell ? { ...origUserData.shell } : undefined,
                 activeEdges: origUserData.activeEdges ? [...origUserData.activeEdges] : undefined,
                 edgeKeys: origUserData.edgeKeys ? [...origUserData.edgeKeys] : undefined,
@@ -3214,7 +3221,9 @@
         function applyDisplayMode(obj, mode) {
             if (obj.userData.isHole) return;
             obj.userData.displayMode = mode;
-            obj.material.color.setHex(obj.userData.baseColor);
+            const multi = !!(obj.userData.multiColor && obj.geometry && obj.geometry.attributes.color);
+            if (obj.material.vertexColors !== multi) { obj.material.vertexColors = multi; obj.material.needsUpdate = true; }
+            obj.material.color.setHex(multi ? 0xffffff : obj.userData.baseColor);
             
             if (mode === 'normal') {
                 obj.material.transparent = false;
@@ -3260,6 +3269,8 @@
             sel.material.wireframe = false;
             sel.material.transparent = true;
             sel.material.opacity = 0.4; 
+            sel.material.vertexColors = false;
+            sel.material.needsUpdate = true;
             sel.material.color.setHex(0x94a3b8); 
             refreshEdges(sel);
             updateHoleUI();
@@ -4112,6 +4123,47 @@
             return { geometry: result, warning };
         }
 
+        // Färbt jedes Dreieck von geo in der Farbe der nächstgelegenen Fläche der Quellen.
+        // sources: [{ geometry (gleiches Koordinatensystem), color: Hex oder null = eigene Dreiecksfarben }]
+        function colorizeFromSources(geo, sources) {
+            const pos = [], cols = [];
+            const tmp = new THREE.Color();
+            sources.forEach(src => {
+                const g = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry;
+                const p = g.attributes.position, c = g.attributes.color;
+                for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i));
+                if (src.color === null || src.color === undefined) {
+                    for (let t = 0; t < p.count; t += 3) {
+                        if (c) cols.push(c.getX(t), c.getY(t), c.getZ(t)); else cols.push(1, 1, 1);
+                    }
+                } else {
+                    tmp.setHex(src.color);
+                    for (let t = 0; t < p.count; t += 3) cols.push(tmp.r, tmp.g, tmp.b);
+                }
+            });
+            const merged = new THREE.BufferGeometry();
+            merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            const bvh = new MeshBVH(merged);
+            const idx = merged.index;   // MeshBVH legt einen (umsortierten) Index an
+            const g = geo.index ? geo.toNonIndexed() : geo;
+            const p = g.attributes.position;
+            const out = new Float32Array(p.count * 3);
+            const ctr = new THREE.Vector3(), hit = {};
+            for (let t = 0; t < p.count; t += 3) {
+                ctr.set(
+                    (p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3,
+                    (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3,
+                    (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3);
+                bvh.closestPointToPoint(ctr, hit);
+                const tri = idx ? Math.floor(idx.getX(hit.faceIndex * 3) / 3) : hit.faceIndex;
+                for (let k = 0; k < 3; k++) {
+                    out[(t + k) * 3] = cols[tri * 3]; out[(t + k) * 3 + 1] = cols[tri * 3 + 1]; out[(t + k) * 3 + 2] = cols[tri * 3 + 2];
+                }
+            }
+            g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+            return g;
+        }
+
         function rebuildEdgeBevel(obj) {
             let warning = '';
             let bevelCtx = null;      // für den Hohlraum: welche Kanten wie bearbeitet wurden
@@ -4215,6 +4267,9 @@
                 newGeo.scale(1 / s.x, 1 / s.y, 1 / s.z);
                 newGeo.computeVertexNormals();
                 if (res.warning) warning = warning ? warning + ' ' + res.warning : res.warning;
+            }
+            if (ud.multiColor && base.attributes.color && !newGeo.attributes.color) {
+                newGeo = colorizeFromSources(newGeo, [{ geometry: base, color: null }]);
             }
             newGeo.computeBoundingBox();
             if (obj.geometry && obj.geometry !== base) obj.geometry.dispose();
@@ -5655,6 +5710,20 @@
                     throw new Error('Das Ergebnis ist leer (die Bohrungen entfernen alles).');
                 }
                  
+                // Farben: jedes Dreieck bekommt die Farbe des Objekts, von dessen Oberfläche es stammt
+                // (Bohrungswände die Farbe des angebohrten Körpers). Nur nötig, wenn die Farben verschieden sind.
+                const colorKey = (o) => o.userData.multiColor ? 'multi' : o.userData.baseColor;
+                const multi = new Set(solids.map(colorKey)).size > 1 || solids.some(o => o.userData.multiColor);
+                if (multi) {
+                    const sources = solids.map(o => {
+                        o.updateMatrixWorld();
+                        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                        g.applyMatrix4(o.matrixWorld);
+                        return { geometry: g, color: o.userData.multiColor && g.attributes.color ? null : o.userData.baseColor };
+                    });
+                    baseBrush.geometry = colorizeFromSources(baseBrush.geometry, sources);
+                }
+
                 baseBrush.geometry.computeBoundingBox();
                 const center = new THREE.Vector3();
                 baseBrush.geometry.boundingBox.getCenter(center);
@@ -5671,6 +5740,8 @@
                 finalMesh.updateMatrixWorld();
                  
                 finalMesh.userData.baseColor = solids[0].userData.baseColor;
+                finalMesh.userData.multiColor = multi;
+                if (multi) applyDisplayMode(finalMesh, 'normal');
                 finalMesh.userData.isHole = false;
                 finalMesh.userData.shapeType = 'group';
                 finalMesh.userData.name = `Gruppe ${objectCounter++}`;
