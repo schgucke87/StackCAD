@@ -255,10 +255,11 @@
                 </div>
                 <div>
                     <span class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Öffnung:</span>
-                    <div class="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                    <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
                         <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="none" class="hidden" checked>Geschlossen</label>
                         <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="top" class="hidden">Oben offen</label>
                         <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="bottom" class="hidden">Unten offen</label>
+                        <label class="flex items-center justify-center gap-1 py-1.5 rounded-md cursor-pointer has-[:checked]:bg-blue-600 has-[:checked]:text-white text-slate-600 dark:text-slate-300"><input type="radio" name="shellOpening" value="both" class="hidden">Oben + unten offen</label>
                     </div>
                 </div>
                 <p class="text-[11px] text-slate-400 leading-relaxed">Die Wand wird von der Außenseite nach innen gemessen. Die Einstellung bleibt am Objekt gespeichert und kann jederzeit geändert werden.</p>
@@ -4311,7 +4312,9 @@
             return res;
         }
 
+        // openDir: Öffnungsrichtung oder Liste von Richtungen (z. B. oben und unten)
         function buildInnerShell(geo, t, openDir) {
+            const openDirs = !openDir ? [] : Array.isArray(openDir) ? openDir : [openDir];
             const g = geo.index ? geo.toNonIndexed() : geo;
             const pos = g.attributes.position;
             const ids = new Map(), P = [];
@@ -4418,7 +4421,7 @@
                 tri(f).forEach(id => {
                     const list = normalsOf[id];
                     if (!list.some(m => m.dot(gn) > 0.9999)) list.push(gn);
-                    if (openDir && gn.dot(openDir) > 0.5) toOpen[id] = 1;
+                    if (!toOpen[id]) { const k = openDirs.findIndex(d => gn.dot(d) > 0.5); if (k >= 0) toOpen[id] = k + 1; }
                 });
             }
             // Punkte, die nur an Splittern hängen: Richtungen der benachbarten Punkte übernehmen
@@ -4459,7 +4462,7 @@
                 const x = b.applyMatrix3(M.invert());
                 if (x.length() > t * 4) x.setLength(t * 4);     // sehr spitze Ecken begrenzen
                 const q = p.clone().add(x);
-                if (toOpen[id]) q.addScaledVector(openDir, t * 2 + 0.5);
+                if (toOpen[id]) q.addScaledVector(openDirs[toOpen[id] - 1], t * 2 + 0.5);
                 return q;
             });
             // Ebene Flächen nach dem Versetzen aus ihrem neuen Umriss frisch in Dreiecke zerlegen.
@@ -4630,12 +4633,13 @@
             return brush.geometry;
         }
 
-        // shell: { thickness, opening: 'none'|'top'|'bottom', dir: [x,y,z] (Öffnungsrichtung im Objekt) }
+        // shell: { thickness, opening: 'none'|'top'|'bottom'|'both', dir: [x,y,z] (Öffnungsrichtung im Objekt; bei 'both' = oben) }
         // bevelCtx: falls Kanten bearbeitet wurden (siehe rebuildEdgeBevel)
         function applyShell(geo, shell, bevelCtx) {
             if (triangleCount(geo) > SHELL_MAX_TRIANGLES) throw new Error('Das Objekt ist zu detailliert, um es hohl zu machen.');
             const t = shell.thickness;
-            const openDir = shell.opening && shell.opening !== 'none' && shell.dir ? new THREE.Vector3().fromArray(shell.dir).normalize() : null;
+            let openDir = shell.opening && shell.opening !== 'none' && shell.dir ? new THREE.Vector3().fromArray(shell.dir).normalize() : null;
+            if (openDir && shell.opening === 'both') openDir = [openDir, openDir.clone().negate()];
             const outer = makeConforming(geo);
             outer.computeVertexNormals();
             let innerGeo, flipped;
@@ -5128,7 +5132,7 @@
             shellTarget = selectedObjects.length === 1 ? selectedObjects[0] : null;
             const sh = shellTarget && shellTarget.userData.shell;
             document.getElementById('shellObjectName').innerText = shellTarget
-                ? `Objekt: ${shellTarget.userData.name || 'Objekt'}` + (sh ? ` · aktuell ${sh.thickness} mm, ${sh.opening === 'top' ? 'oben offen' : sh.opening === 'bottom' ? 'unten offen' : 'geschlossen'}` : '')
+                ? `Objekt: ${shellTarget.userData.name || 'Objekt'}` + (sh ? ` · aktuell ${sh.thickness} mm, ${sh.opening === 'top' ? 'oben offen' : sh.opening === 'bottom' ? 'unten offen' : sh.opening === 'both' ? 'oben und unten offen' : 'geschlossen'}` : '')
                 : '';
             shellThickness.value = sh ? sh.thickness : 2;
             const opening = sh ? sh.opening : 'none';
