@@ -171,9 +171,6 @@
                     <button id="btnDuplicateTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Duplizieren (Strg+D)" disabled>📑</button>
                     <button id="btnFavoriteTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Auswahl als Favorit speichern" disabled>⭐</button>
                     <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
-                    <button id="btnGroupTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Gruppieren (Strg+G)" disabled>🔗</button>
-                    <button id="btnUngroupTop" class="p-1.5 rounded hover:bg-blue-600 dark:hover:bg-slate-700 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Gruppierung aufheben (Strg+Shift+G)" disabled>🔓</button>
-                    <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
                     <button id="btnSplitTop" class="p-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Importierte OBJ-Teile trennen" disabled>✂️</button>
                     <button id="btnEdgeToolTop" class="p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-200 transition-colors text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="Kanten direkt am Objekt anklicken (K)" disabled>✨</button>
                     <div class="w-[1px] h-4 bg-blue-500/50 dark:bg-slate-700 mx-0.5"></div>
@@ -367,7 +364,10 @@
     <aside id="objectListSidebar" class="absolute top-[320px] left-4 z-10 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2 max-h-[calc(100vh-22rem)] overflow-y-auto transition-colors duration-200">
         <div class="flex items-center justify-between mb-1">
             <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Objekte</h2>
-            <button id="btnToggleAllObjects" class="text-[11px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded shadow-sm transition-colors cursor-pointer" title="Alle ein-/ausblenden">👁️ Alle</button>
+            <div class="flex items-center gap-1">
+                <button id="btnGroupList" class="text-[11px] bg-blue-600 hover:bg-blue-500 text-white px-2 py-1 rounded shadow-sm transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed" title="Mindestens zwei Objekte auswählen (Shift + Klick), dann gruppieren (Strg+G)" disabled>🔗 Gruppieren</button>
+                <button id="btnToggleAllObjects" class="text-[11px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded shadow-sm transition-colors cursor-pointer" title="Alle ein-/ausblenden">👁️ Alle</button>
+            </div>
         </div>
         <div id="objectListContent" class="flex flex-col gap-1">
             <!-- Dynamisch -->
@@ -731,6 +731,9 @@
             <span>• Mausrad drücken: Ansicht verschieben</span>
         </div>
     </aside>
+
+    <!-- Kurze Meldung am unteren Rand -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] hidden max-w-md px-4 py-2 rounded-xl shadow-2xl text-xs font-semibold bg-red-600 text-white"></div>
 
     <!-- Auswahlrahmen -->
     <div id="selectionBox" class="absolute border-2 border-blue-500 bg-blue-500/20 z-30 pointer-events-none hidden rounded"></div>
@@ -1686,8 +1689,27 @@
         const btnCopyTop = document.getElementById('btnCopyTop');
         const btnPasteTop = document.getElementById('btnPasteTop');
         const btnDuplicateTop = document.getElementById('btnDuplicateTop');
-        const btnGroupTop = document.getElementById('btnGroupTop');
-        const btnUngroupTop = document.getElementById('btnUngroupTop');
+        const btnGroupList = document.getElementById('btnGroupList');
+        const toastEl = document.getElementById('toast');
+        let toastTimer = 0;
+        function showToast(text) {
+            toastEl.innerText = text;
+            toastEl.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 6000);
+        }
+
+        // Ein Button in der Objektliste: "Gruppieren" (ab 2 Objekten) bzw. "Auflösen" (eine Gruppe ausgewählt)
+        function updateGroupListButton() {
+            const canGroup = selectedObjects.length >= 2;
+            const canUngroup = !canGroup && selectedObjects.some(o => o.userData.isGroup && o.userData.groupChildren && o.userData.groupChildren.length);
+            btnGroupList.disabled = !canGroup && !canUngroup;
+            btnGroupList.dataset.mode = canUngroup ? 'ungroup' : 'group';
+            btnGroupList.innerText = canUngroup ? '🔓 Auflösen' : '🔗 Gruppieren';
+            btnGroupList.title = canUngroup ? 'Gruppe auflösen (Strg+Shift+G)'
+                : canGroup ? 'Ausgewählte Objekte gruppieren (Strg+G)'
+                : 'Mindestens zwei Objekte auswählen (Shift + Klick), dann gruppieren (Strg+G)';
+        }
         const btnSplitTop = document.getElementById('btnSplitTop');
         const btnEdgeToolTop = document.getElementById('btnEdgeToolTop');
         const modeTranslateBtn = document.getElementById('modeTranslate');
@@ -4753,8 +4775,6 @@
                 updateBevelUI();
 
                 deleteBtnTop.disabled = false;
-                btnGroupTop.disabled = true;
-                btnUngroupTop.disabled = !(sel.userData.isGroup && sel.userData.groupChildren && sel.userData.groupChildren.length > 0);
                 if (btnSplitTop) btnSplitTop.disabled = !sel.userData.splitParts;
             } else if (selectedObjects.length > 1) {
                 isEdgeSelectMode = false;
@@ -4762,8 +4782,6 @@
                 propertiesPanel.classList.add('hidden');
                 propertiesPanel.classList.remove('flex');
                 deleteBtnTop.disabled = false;
-                btnGroupTop.disabled = false;
-                btnUngroupTop.disabled = !selectedObjects.some(o => o.userData.isGroup);
                 if (btnEdgeToolTop) btnEdgeToolTop.disabled = true;
                 if (btnSplitTop) btnSplitTop.disabled = true;
                 dimX.style.display = 'none';
@@ -4775,8 +4793,6 @@
                 propertiesPanel.classList.add('hidden');
                 propertiesPanel.classList.remove('flex');
                 deleteBtnTop.disabled = true;
-                btnGroupTop.disabled = true;
-                btnUngroupTop.disabled = true;
                 if (btnEdgeToolTop) btnEdgeToolTop.disabled = true;
                 if (btnSplitTop) btnSplitTop.disabled = true;
                 dimX.style.display = 'none';
@@ -4784,6 +4800,7 @@
                 dimZ.style.display = 'none';
                 dimensionGroup.clear();
             }
+            updateGroupListButton();
             updateObjectList();
         }
 
@@ -5576,38 +5593,67 @@
             const solids = selectedObjects.filter(o => !o.userData.isHole);
             const holes = selectedObjects.filter(o => o.userData.isHole);
 
-            if (solids.length === 0) return;
+            if (solids.length === 0) {
+                showToast('Zum Gruppieren muss mindestens ein Festkörper dabei sein (nicht nur Bohrungen).');
+                return;
+            }
+
+            // Alle Geometrien auf dieselben Eigenschaften bringen (Position + Normalen). Sonst bricht die
+            // CSG-Bibliothek ab, wenn z. B. ein Quader (mit Textur-Koordinaten) und ein Objekt mit Fase,
+            // Gehäuse oder SVG-Import (ohne Textur-Koordinaten) gemischt werden.
+            const prepared = (o) => {
+                const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                Object.keys(g.attributes).forEach(a => { if (a !== 'position') g.deleteAttribute(a); });
+                g.clearGroups();
+                g.computeVertexNormals();
+                return g;
+            };
 
             try {
                 const evaluator = new Evaluator();
                 evaluator.useGroups = false;
+                evaluator.attributes = ['position', 'normal'];
+                const combine = (brush, other, op) => {
+                    const result = evaluator.evaluate(brush, other, op);
+                    // Das Ergebnis liegt im Koordinatensystem des ersten Objekts und trägt dessen
+                    // Position/Drehung/Skalierung – beim Bereinigen übernehmen
+                    const cleaned = new Brush(removeSliverTriangles(result.geometry));
+                    cleaned.position.copy(result.position);
+                    cleaned.quaternion.copy(result.quaternion);
+                    cleaned.scale.copy(result.scale);
+                    cleaned.updateMatrixWorld();
+                    return cleaned;
+                };
 
-                let baseBrush = new Brush(solids[0].geometry.clone());
+                let baseBrush = new Brush(prepared(solids[0]));
                 baseBrush.position.copy(solids[0].position);
                 baseBrush.quaternion.copy(solids[0].quaternion);
                 baseBrush.scale.copy(solids[0].scale);
                 baseBrush.updateMatrixWorld();
 
                 for (let i = 1; i < solids.length; i++) {
-                    let b = new Brush(solids[i].geometry.clone());
+                    let b = new Brush(prepared(solids[i]));
                     b.position.copy(solids[i].position);
                     b.quaternion.copy(solids[i].quaternion);
                     b.scale.copy(solids[i].scale);
                     b.updateMatrixWorld();
-                    baseBrush = evaluator.evaluate(baseBrush, b, ADDITION);
+                    baseBrush = combine(baseBrush, b, ADDITION);
                 }
 
                 for (let i = 0; i < holes.length; i++) {
-                    let b = new Brush(holes[i].geometry.clone());
+                    let b = new Brush(prepared(holes[i]));
                     b.position.copy(holes[i].position);
                     b.quaternion.copy(holes[i].quaternion);
                     b.scale.copy(holes[i].scale);
                     b.updateMatrixWorld();
-                    baseBrush = evaluator.evaluate(baseBrush, b, SUBTRACTION);
+                    baseBrush = combine(baseBrush, b, SUBTRACTION);
                 }
 
                 baseBrush.updateMatrixWorld();
                 baseBrush.geometry.applyMatrix4(baseBrush.matrixWorld);
+                if (!baseBrush.geometry.attributes.position || baseBrush.geometry.attributes.position.count === 0) {
+                    throw new Error('Das Ergebnis ist leer (die Bohrungen entfernen alles).');
+                }
                  
                 baseBrush.geometry.computeBoundingBox();
                 const center = new THREE.Vector3();
@@ -5648,6 +5694,7 @@
                 if (typeof saveState === 'function') saveState();
             } catch (err) {
                 console.error("Gruppierungsfehler:", err);
+                showToast('Gruppieren fehlgeschlagen: ' + err.message);
             }
         }
 
@@ -5690,8 +5737,9 @@
             if (typeof saveState === 'function') saveState();
         }
 
-        if (btnGroupTop) btnGroupTop.addEventListener('click', groupSelectedObjects);
-        if (btnUngroupTop) btnUngroupTop.addEventListener('click', ungroupSelectedObjects);
+        btnGroupList.addEventListener('click', () => {
+            if (btnGroupList.dataset.mode === 'ungroup') ungroupSelectedObjects(); else groupSelectedObjects();
+        });
 
         window.addEventListener('keydown', (e) => {
             if (['input', 'textarea', 'select'].includes(e.target.tagName.toLowerCase())) return;
