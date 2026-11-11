@@ -748,7 +748,12 @@
     <!-- SKIZZIER OVERLAY -->
     <div id="sketchOverlay" class="absolute top-24 left-1/2 transform -translate-x-1/2 z-30 bg-emerald-100 dark:bg-emerald-900/80 border border-emerald-400 dark:border-emerald-600 p-3 rounded-xl shadow-lg hidden flex-col items-center gap-2 backdrop-blur-md">
         <span class="text-emerald-800 dark:text-emerald-200 font-bold text-xs uppercase tracking-wider">✍️ Skizzier-Modus aktiv</span>
-        <span class="text-[11px] text-emerald-700 dark:text-emerald-300 text-center">Klicke auf die Arbeitsfläche, um Eckpunkte zu setzen.</span>
+        <span id="sketchHint" class="text-[11px] text-emerald-700 dark:text-emerald-300 text-center max-w-[280px]">Klicke auf die Arbeitsfläche oder auf eine Fläche eines Objekts, um dort zu skizzieren.</span>
+        <div class="flex items-center gap-3 text-[11px] text-emerald-800 dark:text-emerald-200">
+            <label class="flex items-center gap-1">Tiefe <input id="sketchDepth" type="number" min="0.1" step="0.5" value="20" class="w-14 px-1 py-0.5 rounded border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs"> mm</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="sketchKind" value="solid" checked> Körper</label>
+            <label class="flex items-center gap-1 cursor-pointer" title="Wird in das Objekt hinein extrudiert – danach mit dem Objekt gruppieren"><input type="radio" name="sketchKind" value="hole"> Bohrung</label>
+        </div>
         <div class="flex gap-2 mt-1">
             <button id="btnCancelSketch" class="px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 rounded shadow-sm cursor-pointer transition-colors">Abbrechen</button>
             <button id="btnFinishSketch" class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded shadow-sm cursor-pointer transition-colors">Fertigstellen</button>
@@ -5573,29 +5578,7 @@
             raycaster.setFromCamera(mouse, activeCamera);
 
             if (isSketchingMode) {
-                raycaster.ray.intersectPlane(sketchPlane, initialHitPoint);
-                if (initialHitPoint) {
-                    const pt = initialHitPoint.clone();
-                     
-                    pt.x = snapToGrid(pt.x, currentGridStep);
-                    pt.z = snapToGrid(pt.z, currentGridStep);
-                     
-                    sketchPoints.push(pt);
-                     
-                    const dotGeo = new THREE.CircleGeometry(0.75, 16);
-                    const dot = new THREE.Mesh(dotGeo, dotMat);
-                    dot.position.copy(pt);
-                    dot.position.y += 0.1;
-                    sketchGroup.add(dot);
-                     
-                    if (sketchPoints.length > 1) {
-                        const lineGeo = new THREE.BufferGeometry().setFromPoints([sketchPoints[sketchPoints.length - 2], pt]);
-                        const lineMat = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2, depthTest: false });
-                        const line = new THREE.Line(lineGeo, lineMat);
-                        line.position.y += 0.1;
-                        sketchGroup.add(line);
-                    }
-                }
+                sketchDown = { x: event.clientX, y: event.clientY };
                 return;
             }
 
@@ -5714,26 +5697,7 @@
 
             if (isSketchingMode) {
                 raycaster.setFromCamera(mouse, activeCamera);
-                let intersectPoint = new THREE.Vector3();
-                if (raycaster.ray.intersectPlane(sketchPlane, intersectPoint)) {
-                    let pt = intersectPoint.clone();
-                     
-                    pt.x = snapToGrid(pt.x, currentGridStep);
-                    pt.z = snapToGrid(pt.z, currentGridStep);
-                     
-                    if (sketchPreviewDot) {
-                        sketchPreviewDot.position.copy(pt);
-                        sketchPreviewDot.position.y = 0.15;
-                        sketchPreviewDot.visible = true;
-                    }
-                     
-                    if (sketchPreviewLine && sketchPoints.length > 0) {
-                        const lastPt = sketchPoints[sketchPoints.length - 1];
-                        sketchPreviewLine.geometry.setFromPoints([lastPt, pt]);
-                        sketchPreviewLine.position.y = 0.15;
-                        sketchPreviewLine.visible = true;
-                    }
-                }
+                updateSketchPreview();
                 return;
             }
 
@@ -6577,11 +6541,16 @@
         // SKIZZIER TOOL (2D -> 3D) LOGIK
         // =========================================================================
         let isSketchingMode = false;
-        let sketchPoints = [];
+        let sketchPoints = [];            // Weltpunkte (für Vorschau)
+        let sketchPts2 = [];              // dieselben Punkte in Ebenen-Koordinaten (s, t)
+        let sketchFrame = null;           // { n, u, v, d, onGround, name }
+        let sketchDown = null;
         const sketchGroup = new THREE.Group();
         scene.add(sketchGroup);
-        const sketchPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const sketchGridGroup = new THREE.Group();
+        scene.add(sketchGridGroup);
         const dotMat = new THREE.MeshBasicMaterial({ color: 0x10b981, depthTest: false });
+        const sketchLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2, depthTest: false });
 
         let sketchPreviewDot = null;
         let sketchPreviewLine = null;
@@ -6590,74 +6559,228 @@
         const sketchOverlay = document.getElementById('sketchOverlay');
         const btnCancelSketch = document.getElementById('btnCancelSketch');
         const btnFinishSketch = document.getElementById('btnFinishSketch');
+        const sketchHint = document.getElementById('sketchHint');
+        const sketchDepthInput = document.getElementById('sketchDepth');
+
+        // Koordinatensystem einer Skizzierebene: u, v liegen in der Ebene (u × v = n).
+        // Waagerechte Flächen: Welt-x und -z wie bisher; Wände: u waagerecht, v zeigt nach oben.
+        function makeSketchFrame(n, point, onGround, name) {
+            n = n.clone().normalize();
+            let u;
+            if (Math.abs(n.y) > 0.9) u = new THREE.Vector3(1, 0, 0);
+            else u = new THREE.Vector3(0, 1, 0).cross(n).normalize();
+            const v = new THREE.Vector3().crossVectors(n, u).normalize();
+            u.crossVectors(v, n).normalize();
+            return { n, u, v, d: n.dot(point), onGround, name };
+        }
+        // Punkt unter der Maus: auf der gewählten Ebene, sonst Objektfläche oder Arbeitsfläche
+        function sketchPick() {
+            if (sketchFrame) {
+                const plane = new THREE.Plane(sketchFrame.n, -sketchFrame.d);
+                const hit = new THREE.Vector3();
+                if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+                return { frame: sketchFrame, point: hit };
+            }
+            const hits = raycaster.intersectObjects(interactableObjects.filter(o => o.visible), false);
+            const h = hits.find(x => x.face);
+            if (h) {
+                const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+                if (n.dot(raycaster.ray.direction) > 0) n.negate();
+                return { frame: makeSketchFrame(n, h.point, false, h.object.userData.name), point: h.point.clone() };
+            }
+            const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+            const hit = new THREE.Vector3();
+            if (!raycaster.ray.intersectPlane(ground, hit)) return null;
+            return { frame: makeSketchFrame(new THREE.Vector3(0, 1, 0), hit, true, null), point: hit };
+        }
+        // auf das Raster der Ebene setzen; liefert [s, t] und den Weltpunkt
+        function sketchSnap(frame, point) {
+            const st = [snapToGrid(point.dot(frame.u), currentGridStep), snapToGrid(point.dot(frame.v), currentGridStep)];
+            return { st, world: sketchWorld(frame, st[0], st[1]) };
+        }
+        function sketchWorld(frame, s2, t2, lift = 0) {
+            return frame.u.clone().multiplyScalar(s2).addScaledVector(frame.v, t2).addScaledVector(frame.n, frame.d + lift);
+        }
+        function orientToFrame(obj, frame) {
+            obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(frame.u, frame.v, frame.n));
+        }
+        // Hilfsraster auf einer Objektfläche (die Arbeitsfläche hat ihr eigenes)
+        function showSketchGrid(frame, center) {
+            sketchGridGroup.clear();
+            if (frame.onGround) return;
+            const step = currentGridStep;
+            const half = Math.min(200, step * 40) / 2;
+            const c = sketchSnap(frame, center).st;
+            const pts = [];
+            for (let k = -half; k <= half + 1e-6; k += step) {
+                pts.push(sketchWorld(frame, c[0] + k, c[1] - half, 0.05), sketchWorld(frame, c[0] + k, c[1] + half, 0.05));
+                pts.push(sketchWorld(frame, c[0] - half, c[1] + k, 0.05), sketchWorld(frame, c[0] + half, c[1] + k, 0.05));
+            }
+            const grid = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+                new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.2, depthTest: false }));
+            grid.renderOrder = 998;
+            sketchGridGroup.add(grid);
+        }
+        function updateSketchHint() {
+            if (!sketchFrame) sketchHint.textContent = 'Klicke auf die Arbeitsfläche oder auf eine Fläche eines Objekts, um dort zu skizzieren.';
+            else sketchHint.textContent = (sketchFrame.onGround ? 'Ebene: Arbeitsfläche' : `Ebene: Fläche von „${sketchFrame.name}“`)
+                + ` · ${sketchPts2.length} Punkt${sketchPts2.length === 1 ? '' : 'e'} – weitere Eckpunkte setzen (Rücktaste: letzten Punkt entfernen).`;
+        }
+        function updateSketchPreview() {
+            const pick = sketchPick();
+            if (!pick || !sketchPreviewDot) { if (sketchPreviewDot) sketchPreviewDot.visible = false; return; }
+            const { st } = sketchSnap(pick.frame, pick.point);
+            sketchPreviewDot.position.copy(sketchWorld(pick.frame, st[0], st[1], 0.15));
+            orientToFrame(sketchPreviewDot, pick.frame);
+            sketchPreviewDot.visible = true;
+            if (sketchFrame && sketchPts2.length > 0) {
+                const last = sketchPts2[sketchPts2.length - 1];
+                sketchPreviewLine.geometry.setFromPoints([sketchWorld(sketchFrame, last[0], last[1], 0.15), sketchWorld(sketchFrame, st[0], st[1], 0.15)]);
+                sketchPreviewLine.visible = true;
+            }
+        }
+        function redrawSketch() {
+            sketchGroup.children.filter(c => c !== sketchPreviewDot && c !== sketchPreviewLine).forEach(c => sketchGroup.remove(c));
+            sketchPts2.forEach((st, i) => {
+                const dot = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), dotMat);
+                dot.position.copy(sketchWorld(sketchFrame, st[0], st[1], 0.1));
+                orientToFrame(dot, sketchFrame);
+                dot.renderOrder = 999;
+                sketchGroup.add(dot);
+                if (i > 0) {
+                    const prev = sketchPts2[i - 1];
+                    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([sketchWorld(sketchFrame, prev[0], prev[1], 0.1), sketchWorld(sketchFrame, st[0], st[1], 0.1)]), sketchLineMat);
+                    line.renderOrder = 999;
+                    sketchGroup.add(line);
+                }
+            });
+            sketchPoints = sketchPts2.map(st => sketchWorld(sketchFrame, st[0], st[1]));
+            if (!sketchPts2.length && sketchPreviewLine) sketchPreviewLine.visible = false;
+            updateSketchHint();
+        }
+        function addSketchPoint() {
+            const pick = sketchPick();
+            if (!pick) return;
+            if (!sketchFrame) {
+                sketchFrame = pick.frame;
+                showSketchGrid(sketchFrame, pick.point);
+                // frontal auf die gewählte Fläche schauen
+                if (!sketchFrame.onGround) snapCameraTo(sketchFrame.n);
+            }
+            const { st } = sketchSnap(sketchFrame, pick.point);
+            const last = sketchPts2[sketchPts2.length - 1];
+            if (last && last[0] === st[0] && last[1] === st[1]) return;      // Doppelklick
+            sketchPts2.push(st);
+            redrawSketch();
+        }
+        function endSketch() {
+            isSketchingMode = false;
+            sketchPoints = []; sketchPts2 = []; sketchFrame = null; sketchDown = null;
+            sketchGroup.clear();
+            sketchGridGroup.clear();
+            sketchOverlay.classList.add('hidden');
+            controls.enableRotate = true;
+        }
+
+        renderer.domElement.addEventListener('pointerup', (event) => {
+            if (!isSketchingMode || !sketchDown || event.button !== 0) return;
+            const moved = Math.hypot(event.clientX - sketchDown.x, event.clientY - sketchDown.y);
+            sketchDown = null;
+            if (moved > 5) return;            // war ein Drehen der Ansicht
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, activeCamera);
+            addSketchPoint();
+        });
+        window.addEventListener('keydown', (e) => {
+            if (!isSketchingMode) return;
+            if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+            if (e.key === 'Escape') { e.preventDefault(); endSketch(); }
+            else if (e.key === 'Backspace') {
+                e.preventDefault();
+                sketchPts2.pop();
+                if (!sketchPts2.length) { sketchFrame = null; sketchGridGroup.clear(); }
+                redrawSketch();
+            }
+            else if (e.key === 'Enter') { e.preventDefault(); btnFinishSketch.click(); }
+        });
 
         btnSketchMode.addEventListener('click', () => {
             isSketchingMode = true;
-            sketchPoints = [];
+            sketchPoints = []; sketchPts2 = []; sketchFrame = null;
             sketchGroup.clear();
-             
+            sketchGridGroup.clear();
+
             if (!sketchPreviewDot) {
                 sketchPreviewDot = new THREE.Mesh(
-                    new THREE.CircleGeometry(0.75, 16).rotateX(-Math.PI/2),
+                    new THREE.CircleGeometry(0.75, 16),
                     new THREE.MeshBasicMaterial({ color: 0x3b82f6, depthTest: false })
                 );
+                sketchPreviewDot.renderOrder = 999;
             }
             if (!sketchPreviewLine) {
                 sketchPreviewLine = new THREE.Line(
                     new THREE.BufferGeometry(),
                     new THREE.LineBasicMaterial({ color: 0x3b82f6, depthTest: false })
                 );
+                sketchPreviewLine.renderOrder = 999;
             }
             sketchPreviewDot.visible = false;
             sketchPreviewLine.visible = false;
             sketchGroup.add(sketchPreviewDot);
             sketchGroup.add(sketchPreviewLine);
 
+            updateSketchHint();
             sketchOverlay.classList.remove('hidden');
-            selectObjects([]); 
-            controls.enableRotate = false;
+            selectObjects([]);
+            controls.enableRotate = true;      // Ziehen dreht die Ansicht, Klicken setzt Punkte
         });
 
-        btnCancelSketch.addEventListener('click', () => {
-            isSketchingMode = false;
-            sketchPoints = [];
-            sketchGroup.clear();
-            sketchOverlay.classList.add('hidden');
-            controls.enableRotate = true;
-        });
+        btnCancelSketch.addEventListener('click', endSketch);
 
         btnFinishSketch.addEventListener('click', () => {
-            if (sketchPoints.length > 2) {
+            if (sketchPts2.length > 2 && sketchFrame) {
+                const frame = sketchFrame;
+                const depth = Math.max(0.1, parseFloat(String(sketchDepthInput.value).replace(',', '.')) || 20);
+                const asHole = (document.querySelector('input[name="sketchKind"]:checked') || {}).value === 'hole';
+
                 const shape = new THREE.Shape();
-                shape.moveTo(sketchPoints[0].x, -sketchPoints[0].z);
-                 
-                for(let i = 1; i < sketchPoints.length; i++) {
-                    shape.lineTo(sketchPoints[i].x, -sketchPoints[i].z);
-                }
-                 
+                shape.moveTo(sketchPts2[0][0], sketchPts2[0][1]);
+                for (let i = 1; i < sketchPts2.length; i++) shape.lineTo(sketchPts2[i][0], sketchPts2[i][1]);
                 shape.closePath();
-                 
-                const extrudeSettings = { depth: 20, bevelEnabled: false };
-                const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-                 
-                geo.rotateX(-Math.PI / 2);
+
+                const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+                // Bohrung: in das Objekt hinein (auf der Arbeitsfläche trotzdem nach oben)
+                if (asHole && !frame.onGround) geo.translate(0, 0, -depth);
+                // aus den Ebenen-Koordinaten in die Welt: x → u, y → v, z → Normale
+                geo.applyMatrix4(new THREE.Matrix4().makeBasis(frame.u, frame.v, frame.n));
+                geo.translate(frame.n.x * frame.d, frame.n.y * frame.d, frame.n.z * frame.d);
                 geo.computeBoundingBox();
-                 
+
                 const center = new THREE.Vector3();
                 geo.boundingBox.getCenter(center);
                 geo.translate(-center.x, -center.y, -center.z);
-                 
+                geo.computeBoundingBox();
+                geo.computeVertexNormals();
+
                 const material = getDefaultMaterial();
                 const mesh = new THREE.Mesh(geo, material);
-                 
+
                 mesh.userData.baseColor = material.color.getHex();
                 mesh.userData.isHole = false;
                 mesh.userData.shapeType = 'sketch';
                 mesh.userData.bevelMode = 'none';
                 mesh.userData.name = `Skizze ${objectCounter++}`;
-                 
                 mesh.position.copy(center);
-                mesh.position.y = -geo.boundingBox.min.y;
+
+                if (asHole) {
+                    mesh.userData.isHole = true;
+                    material.transparent = true;
+                    material.opacity = 0.4;
+                    material.vertexColors = false;
+                    material.color.setHex(0x94a3b8);
+                    material.needsUpdate = true;
+                }
 
                 refreshEdges(mesh);
 
@@ -6666,13 +6789,11 @@
                 updateObjectList();
                 selectObjects([mesh]);
                 if (typeof saveState === 'function') saveState();
+            } else if (sketchPts2.length <= 2) {
+                showToast('Für eine Fläche werden mindestens drei Eckpunkte benötigt.');
+                return;
             }
-             
-            isSketchingMode = false;
-            sketchPoints = [];
-            sketchGroup.clear();
-            sketchOverlay.classList.add('hidden');
-            controls.enableRotate = true;
+            endSketch();
         });
 
         window.addEventListener('resize', () => {
