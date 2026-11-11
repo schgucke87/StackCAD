@@ -1365,6 +1365,14 @@
             return Math.round(val / step) * step;
         }
 
+        // Höhe rasten: die Unterkante kommt auf das Raster, nicht die Objektmitte (sonst schwebt z. B.
+        // ein 25 mm hoher Zylinder nach dem Verschieben 0,5 mm über dem Boden)
+        function snapBottomY(obj, newY, step) {
+            obj.updateMatrixWorld();
+            const bottomOffset = new THREE.Box3().setFromObject(obj).min.y - obj.position.y;
+            return snapToGrid(newY + bottomOffset, step) - bottomOffset;
+        }
+
         const controls = new OrbitControls(activeCamera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
@@ -2559,7 +2567,7 @@
                                 
                                 mergedGeo.computeBoundingBox();
                                 const bbox = mergedGeo.boundingBox;
-                                mesh.position.y = snapToGrid(-bbox.min.y, currentGridStep);
+                                mesh.position.y = -bbox.min.y;
                                 mesh.position.x = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
                                 mesh.position.z = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
 
@@ -4226,7 +4234,8 @@
             const ids = new Map(), P = [];
             const vid = (i) => {
                 const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-                const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+                // auf 1 µm zusammenführen: die CSG-Bibliothek setzt zusammengehörige Punkte leicht versetzt
+                const k = Math.round(x * 1e3) + ',' + Math.round(y * 1e3) + ',' + Math.round(z * 1e3);
                 let id = ids.get(k);
                 if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); }
                 return id;
@@ -4259,7 +4268,7 @@
                             if (v === a || v === b) return;
                             const ap = new THREE.Vector3().subVectors(P[v], A), t = ap.dot(ab) / L2;
                             if (t <= 1e-6 || t >= 1 - 1e-6) return;
-                            if (ap.addScaledVector(ab, -t).lengthSq() < 1e-8) found.push({ v, t });
+                            if (ap.addScaledVector(ab, -t).lengthSq() < 1e-4) found.push({ v, t });   // bis 0,01 mm neben der Kante
                         });
                     }
                 }
@@ -4270,12 +4279,25 @@
             };
             const out = [];
             tris.forEach(([a, b, c]) => {
-                const ring = [a, ...pointsOn(a, b), b, ...pointsOn(b, c), c, ...pointsOn(c, a)];
+                const ab = pointsOn(a, b), bc = pointsOn(b, c), ca = pointsOn(c, a);
+                const ring = [a, ...ab, b, ...bc, c, ...ca];
                 if (ring.length === 3) { out.push(a, b, c); return; }
-                // Fächer vom Schwerpunkt: bleibt im Dreieck, erhält die Ausrichtung
+                // Fächer von einer Ecke, an deren beiden Kanten keine Zusatzpunkte liegen
+                // (ergibt keine entarteten Dreiecke und keine neuen Punkte)
+                const cornerIdx = [
+                    { at: 0, free: !ab.length && !ca.length },
+                    { at: 1 + ab.length, free: !ab.length && !bc.length },
+                    { at: 2 + ab.length + bc.length, free: !bc.length && !ca.length }
+                ].find(cn => cn.free);
+                if (cornerIdx) {
+                    const r = [...ring.slice(cornerIdx.at), ...ring.slice(0, cornerIdx.at)];
+                    for (let k = 1; k < r.length - 1; k++) out.push(r[0], r[k], r[k + 1]);
+                    return;
+                }
+                // sonst Fächer vom Schwerpunkt (bleibt im Dreieck, erhält die Ausrichtung)
                 const ctr = P.length;
                 P.push(new THREE.Vector3().add(P[a]).add(P[b]).add(P[c]).divideScalar(3));
-                for (let i = 0; i < ring.length; i++) out.push(ctr, ring[i], ring[(i + 1) % ring.length]);
+                for (let k = 0; k < ring.length; k++) out.push(ctr, ring[k], ring[(k + 1) % ring.length]);
             });
             const arr = new Float32Array(out.length * 3);
             out.forEach((id, i) => { arr[i * 3] = P[id].x; arr[i * 3 + 1] = P[id].y; arr[i * 3 + 2] = P[id].z; });
@@ -4287,28 +4309,133 @@
         function buildInnerShell(geo, t, openDir) {
             const g = geo.index ? geo.toNonIndexed() : geo;
             const pos = g.attributes.position;
-            const ids = new Map(), P = [], normalsOf = [];
+            const ids = new Map(), P = [];
             const idOf = new Int32Array(pos.count);
             for (let i = 0; i < pos.count; i++) {
                 const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
                 const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
                 let id = ids.get(k);
-                if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); normalsOf.push([]); }
+                if (id === undefined) { id = P.length; ids.set(k, id); P.push(new THREE.Vector3(x, y, z)); }
                 idOf[i] = id;
             }
-            const faceN = [];
-            const toOpen = new Uint8Array(P.length);
-            for (let t3 = 0; t3 < pos.count; t3 += 3) {
-                const a = P[idOf[t3]], b = P[idOf[t3 + 1]], c = P[idOf[t3 + 2]];
+            const triCount = pos.count / 3;
+            const tri = (f) => [idOf[f * 3], idOf[f * 3 + 1], idOf[f * 3 + 2]];
+            const faceN = [], faceArea = [];       // faceArea = Normale × doppelte Fläche (mit Vorzeichen)
+            const len2 = [], maxE = [];
+            for (let f = 0; f < triCount; f++) {
+                const [ia, ib, ic] = tri(f);
+                const a = P[ia], b = P[ib], c = P[ic];
                 const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-                const len = n.length();                       // = doppelte Fläche
-                const reliable = len > 2e-3;                  // Dreiecke unter 0,001 mm² haben unzuverlässige Normalen
-                faceN.push(reliable ? n.divideScalar(len) : null);
-                if (!reliable) continue;
-                for (let k = 0; k < 3; k++) {
-                    const list = normalsOf[idOf[t3 + k]];
-                    if (!list.some(m => m.dot(n) > 0.9999)) list.push(n);
-                    if (openDir && n.dot(openDir) > 0.5) toOpen[idOf[t3 + k]] = 1;
+                faceArea.push(n);
+                len2.push(n.length());                        // = doppelte Fläche
+                maxE.push(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)));
+            }
+            // Sehr kleine oder schmale Dreiecke (CSG-Splitter) haben unbrauchbare Normalen. Die Grenzen
+            // richten sich nach der typischen Dreiecksgröße, damit fein aufgelöste Formen (z. B. Kugeln)
+            // nicht komplett als Splitter gelten: normal Fläche ab 0,001 mm² und Höhe ab 0,05 mm.
+            const sortedLen = len2.filter(l => l > 0).sort((x, y) => x - y);
+            const median = sortedLen.length ? sortedLen[sortedLen.length >> 1] / 2 : 1;
+            const areaMin = Math.min(1e-3, 0.05 * median), heightMin = Math.min(0.05, 0.1 * Math.sqrt(2 * median));
+            for (let f = 0; f < triCount; f++) {
+                const len = len2[f], height = maxE[f] > 0 ? len / maxE[f] : 0;
+                const ok = len / 2 > areaMin && height > heightMin && (height > 0.05 || height > 0.01 * maxE[f]);
+                faceN.push(ok ? faceArea[f].clone().divideScalar(len) : null);
+            }
+            // Flächen nach Ebenen sammeln. Die Ausrichtung der Dreiecke spielt dabei keine Rolle: liegen
+            // zwei Körper bündig aufeinander, legt die CSG-Berechnung dort oft hauchdünne, gegenläufige
+            // Splitter übereinander. Die heben sich beim Zählen der gerichteten Randkanten unten auf.
+            // (Über Ebenen statt über Nachbarschaft, weil Splitterketten eine Fläche sonst zerstückeln.)
+            const parent = Array.from({ length: triCount }, (_, k) => k);
+            const find = (k) => (parent[k] === k ? k : (parent[k] = find(parent[k])));
+            const edgeFaces = new Map();
+            for (let f = 0; f < triCount; f++) {
+                const [a, b, c] = tri(f);
+                [[a, b], [b, c], [c, a]].forEach(([u, v]) => {
+                    const k = u < v ? u + '_' + v : v + '_' + u;
+                    if (!edgeFaces.has(k)) edgeFaces.set(k, []);
+                    edgeFaces.get(k).push(f);
+                });
+            }
+            const planes = [];                                  // { n, d, root }
+            const planeKeys = new Map();
+            const planeOfFace = new Int32Array(triCount).fill(-1);
+            const onPl = (f, pl) => tri(f).every(v => Math.abs(pl.n.dot(P[v]) - pl.d) < 1e-3);
+            for (let f = 0; f < triCount; f++) {
+                const n = faceN[f];
+                if (!n) continue;
+                const d = n.dot(P[tri(f)[0]]);
+                // Ebenen über einen gerundeten Schlüssel finden (sonst bei Kugeln mit tausenden Facetten sehr langsam)
+                const sgn = (Math.abs(n.x) > 1e-6 ? n.x : Math.abs(n.y) > 1e-6 ? n.y : n.z) < 0 ? -1 : 1;
+                const key = Math.round(n.x * sgn * 200) + ',' + Math.round(n.y * sgn * 200) + ',' + Math.round(n.z * sgn * 200) + ',' + Math.round(d * sgn * 20);
+                if (!planeKeys.has(key)) planeKeys.set(key, []);
+                const bucket = planeKeys.get(key);
+                let k = bucket.find(j => Math.abs(planes[j].n.dot(n)) > 0.9999 && onPl(f, planes[j]));
+                if (k === undefined) { k = planes.length; planes.push({ n, d, root: f }); bucket.push(k); }
+                planeOfFace[f] = k;
+                parent[find(f)] = find(planes[k].root);
+            }
+            // Splitter: der Ebene zuordnen, in der sie liegen; liegen sie in mehreren (entlang einer
+            // Kante), die Ebene mit den meisten Nachbarn nehmen
+            for (let pass = 0, changed = true; changed && pass < 20; pass++) {
+                changed = false;
+                for (let f = 0; f < triCount; f++) {
+                    if (planeOfFace[f] >= 0 || faceN[f]) continue;
+                    const votes = new Map();
+                    const [a, b, c] = tri(f);
+                    [[a, b], [b, c], [c, a]].forEach(([u, v]) => edgeFaces.get(u < v ? u + '_' + v : v + '_' + u).forEach(h => {
+                        const k = planeOfFace[h];
+                        if (h !== f && k >= 0 && onPl(f, planes[k])) votes.set(k, (votes.get(k) || 0) + 1);
+                    }));
+                    if (!votes.size) continue;
+                    const k = [...votes.entries()].sort((x, y) => y[1] - x[1])[0][0];
+                    planeOfFace[f] = k; parent[find(f)] = find(planes[k].root); changed = true;
+                }
+            }
+            const groups = new Map();
+            for (let f = 0; f < triCount; f++) {
+                const r = find(f);
+                if (!groups.has(r)) groups.set(r, []);
+                groups.get(r).push(f);
+            }
+            // Richtung jeder Fläche = Summe der gerichteten Dreiecksflächen; Dreiecke, die dagegen
+            // zeigen, sind Splitter und zählen für die Versatzrichtung der Punkte nicht mit
+            const groupN = new Map();
+            groups.forEach((faces, r) => {
+                const net = new THREE.Vector3();
+                faces.forEach(f => net.add(faceArea[f]));
+                groupN.set(r, net.length() > 1e-9 ? net.normalize() : null);
+            });
+            const normalsOf = P.map(() => []);
+            const toOpen = new Uint8Array(P.length);
+            for (let f = 0; f < triCount; f++) {
+                const n = faceN[f], gn = groupN.get(find(f));
+                if (!n || !gn || n.dot(gn) <= 0) continue;
+                tri(f).forEach(id => {
+                    const list = normalsOf[id];
+                    if (!list.some(m => m.dot(gn) > 0.9999)) list.push(gn);
+                    if (openDir && gn.dot(openDir) > 0.5) toOpen[id] = 1;
+                });
+            }
+            // Punkte, die nur an Splittern hängen: Richtungen der benachbarten Punkte übernehmen
+            // (die Normale eines Splitters selbst ist unbrauchbar und würde Zacken erzeugen)
+            let missing = [];
+            normalsOf.forEach((l, id) => { if (!l.length) missing.push(id); });
+            if (missing.length) {
+                const nbrs = new Map(missing.map(id => [id, new Set()]));
+                for (let f = 0; f < triCount; f++) {
+                    const ids3 = tri(f);
+                    ids3.forEach(id => { const s = nbrs.get(id); if (s) ids3.forEach(o => { if (o !== id) s.add(o); }); });
+                }
+                for (let pass = 0; missing.length && pass < 10; pass++) {
+                    const found = [];
+                    missing.forEach(id => {
+                        const list = [];
+                        nbrs.get(id).forEach(o => normalsOf[o].forEach(n => { if (!list.some(m => m.dot(n) > 0.9999)) list.push(n); }));
+                        if (list.length) found.push([id, list]);
+                    });
+                    if (!found.length) break;
+                    found.forEach(([id, list]) => { normalsOf[id] = list; });
+                    missing = missing.filter(id => !normalsOf[id].length);
                 }
             }
             const inner = P.map((p, id) => {
@@ -4330,18 +4457,99 @@
                 if (toOpen[id]) q.addScaledVector(openDir, t * 2 + 0.5);
                 return q;
             });
-            // Umgeklappte Dreiecke = Stellen dünner als zweimal die Wandstärke
+            // Ebene Flächen nach dem Versetzen aus ihrem neuen Umriss frisch in Dreiecke zerlegen.
+            // (CSG-Ergebnisse bestehen oft aus langen, schmalen Dreiecken; beim Versetzen der Punkte
+            // würden die umklappen, obwohl die versetzte Fläche selbst gültig ist.)
+            const outPos = [];
+            const pushTri = (a, b, c) => outPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+            const loopArea = (pts) => { let s2 = 0; for (let k = 0; k < pts.length; k++) { const p1 = pts[k], p2 = pts[(k + 1) % pts.length]; s2 += p1.x * p2.y - p2.x * p1.y; } return s2 / 2; };
             let flipped = 0;
-            const arr = new Float32Array(pos.count * 3);
-            for (let i = 0; i < pos.count; i++) { const q = inner[idOf[i]]; arr[i * 3] = q.x; arr[i * 3 + 1] = q.y; arr[i * 3 + 2] = q.z; }
-            for (let t3 = 0, f = 0; t3 < pos.count; t3 += 3, f++) {
-                if (!faceN[f]) continue;
-                const a = inner[idOf[t3]], b = inner[idOf[t3 + 1]], c = inner[idOf[t3 + 2]];
-                const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-                if (n.dot(faceN[f]) < 0) flipped++;
-            }
+            groups.forEach((faces, r) => {
+                const nFace = groupN.get(r);
+                const fallback = () => faces.forEach(f => { const [a, b, c] = tri(f); pushTri(inner[a], inner[b], inner[c]); });
+                if (!nFace) return;                               // Fläche hebt sich vollständig auf
+                if (faces.length === 1) { fallback(); return; }
+                // Rand der Fläche: gerichtete Kanten zählen (u→v +1, v→u −1); was übrig bleibt, ist der Rand
+                const net = new Map();
+                faces.forEach(f => { const [a, b, c] = tri(f); [[a, b], [b, c], [c, a]].forEach(([u, v]) => {
+                    const k = u < v ? u + '_' + v : v + '_' + u;
+                    net.set(k, (net.get(k) || 0) + (u < v ? 1 : -1));
+                }); });
+                const next = new Map();
+                let bad = false;
+                net.forEach((cnt, k) => {
+                    if (cnt === 0) return;
+                    if (Math.abs(cnt) > 1) { bad = true; return; }
+                    const [s1, s2] = k.split('_').map(Number);
+                    const [u, v] = cnt > 0 ? [s1, s2] : [s2, s1];
+                    if (next.has(u)) bad = true;
+                    next.set(u, v);
+                });
+                if (bad || !next.size) { fallback(); return; }
+                const loops = [];
+                const seen = new Set();
+                for (const start of next.keys()) {
+                    if (seen.has(start)) continue;
+                    const loop = [];
+                    let v = start;
+                    for (let guard = 0; guard <= next.size; guard++) {
+                        if (seen.has(v)) break;
+                        seen.add(v); loop.push(v);
+                        v = next.get(v);
+                        if (v === undefined) { bad = true; break; }
+                    }
+                    if (v !== start) bad = true;
+                    loops.push(loop);
+                }
+                if (bad) { fallback(); return; }
+                // 2D-Basis in der Ebene (u × w = n)
+                const u = new THREE.Vector3().crossVectors(nFace, Math.abs(nFace.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize();
+                const w = new THREE.Vector3().crossVectors(nFace, u);
+                const to2 = (q) => new THREE.Vector2(q.dot(u), q.dot(w));
+                const loops2 = loops.map(l => l.map(v => to2(inner[v])));
+                const areas = loops2.map(loopArea);
+                // umgeklappt? Vorzeichen der Umrissfläche vorher/nachher vergleichen. Nur größere Flächen
+                // zählen (dünner Boden o. Ä.); kleine Facetten, z. B. wo eine Kugel flach auf eine Ebene trifft,
+                // klappen beim Versetzen gelegentlich um, ohne dass das Ergebnis darunter leidet.
+                const loopsP = loops.map(l => l.map(v => to2(P[v])));
+                const before = loopsP.map(loopArea);
+                loops.forEach((l, k) => { if (Math.sign(before[k]) !== Math.sign(areas[k]) && Math.abs(before[k]) >= t * t) flipped++; });
+                // Eine Ebene kann mehrere getrennte Flächen enthalten (z. B. vier Tischbeine auf dem Boden):
+                // Außenumrisse (positiv) und Löcher (negativ) einander zuordnen
+                const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+                const outers = before.map((a, k) => k).filter(k => before[k] > 0);
+                if (!outers.length) { fallback(); return; }
+                const holesOf = new Map(outers.map(k => [k, []]));
+                for (let k = 0; k < loops.length; k++) {
+                    if (before[k] > 0) continue;
+                    const cands = outers.filter(o => inside(loopsP[k][0], loopsP[o]));
+                    if (!cands.length) { bad = true; break; }
+                    holesOf.get(cands.reduce((m, o) => (before[o] < before[m] ? o : m)))?.push(k);
+                }
+                if (bad) { fallback(); return; }
+                for (const o of outers) {
+                    const order = [o, ...holesOf.get(o)];
+                    const verts = order.flatMap(k => loops[k]);
+                    let trisIdx;
+                    try {
+                        trisIdx = THREE.ShapeUtils.triangulateShape(loops2[o], order.slice(1).map(k => loops2[k]));
+                    } catch (e) { trisIdx = null; }
+                    if (!trisIdx || !trisIdx.length) {
+                        // nur diesen Teil mit den ursprünglichen Dreiecken ausgeben
+                        const vs = new Set(verts);
+                        faces.forEach(f => { const [a, b, c] = tri(f); if (vs.has(a) || vs.has(b) || vs.has(c)) pushTri(inner[a], inner[b], inner[c]); });
+                        continue;
+                    }
+                    trisIdx.forEach(([a, b, c]) => {
+                        const A = inner[verts[a]], B = inner[verts[b]], C = inner[verts[c]];
+                        const nn = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A));
+                        if (nn.dot(nFace) >= 0) pushTri(A, B, C); else pushTri(A, C, B);
+                    });
+                }
+            });
+
             const out = new THREE.BufferGeometry();
-            out.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+            out.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
             out.computeVertexNormals();
             return { geometry: out, flipped };
         }
@@ -4426,6 +4634,7 @@
             const outer = makeConforming(geo);
             outer.computeVertexNormals();
             let innerGeo, flipped;
+            const tooThin = () => new Error(`Das Objekt ist an manchen Stellen dünner als ${(2 * t).toFixed(1)} mm (zweimal die Wandstärke), z. B. ein dünner Boden oder Steg. Dort passt keine Wand hinein. Bitte die Wandstärke verringern oder die dünne Stelle entfernen.`);
             if (bevelCtx) {
                 // Innenhülle aus der sauberen Grundform, danach innen passend zu den Kanten bearbeiten
                 const innerBase = buildInnerShell(makeConforming(bevelCtx.scaledBase), t, openDir);
@@ -4434,6 +4643,7 @@
             } else {
                 ({ geometry: innerGeo, flipped } = buildInnerShell(outer, t, openDir));
             }
+            if (flipped) throw tooThin();
 
             const evaluator = new Evaluator();
             evaluator.useGroups = false;
@@ -4448,10 +4658,7 @@
             if (after >= before * 0.999) {
                 throw new Error('Es konnte kein Hohlraum erzeugt werden – das Objekt ist vermutlich dünner als zweimal die Wandstärke.');
             }
-            const warning = flipped
-                ? `Hinweis: Das Objekt ist an manchen Stellen dünner als ${(2 * t).toFixed(1)} mm (zweimal die Wandstärke) – dort kann die Wand fehlerhaft sein.`
-                : '';
-            return { geometry: result, warning };
+            return { geometry: result, warning: '' };
         }
 
         // Färbt jedes Dreieck von geo in der Farbe der nächstgelegenen Fläche der Quellen.
@@ -5067,7 +5274,7 @@
             if (at) {
                 mesh.position.set(at.x, at.y - bbox.min.y, at.z);
             } else {
-                mesh.position.y = snapToGrid(-bbox.min.y, currentGridStep);
+                mesh.position.y = -bbox.min.y;
                 mesh.position.x = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
                 mesh.position.z = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
             }
@@ -5582,7 +5789,7 @@
                         }
 
                         obj.position.x = snapToGrid(newX, currentGridStep);
-                        obj.position.y = snapToGrid(newY, currentGridStep);
+                        obj.position.y = newY;      // waagerechtes Verschieben ändert die Höhe nicht
                         obj.position.z = snapToGrid(newZ, currentGridStep);
                         obj.updateMatrixWorld();
                     });
@@ -5652,7 +5859,7 @@
                             }
                         }
 
-                        sel.position.y = snapToGrid(newY, currentGridStep); 
+                        sel.position.y = snapBottomY(sel, newY, currentGridStep);
                         sel.updateMatrixWorld();
                         updateDimensions();
                         updateCornerHandles();
@@ -6056,8 +6263,19 @@
                     baseBrush = combine(baseBrush, b, ADDITION);
                 }
 
+                // Bohrungen minimal (0,01 mm) vergrößern: liegen ihre Flächen genau bündig mit denen des
+                // Körpers (z. B. Bohrung von Boden bis Deckel), erzeugt die CSG-Berechnung dort sonst
+                // tausende hauchdünne, übereinanderliegende Splitter, an denen u. a. „Hohl machen“ scheitert.
+                const enlarged = (o) => {
+                    const g = prepared(o);
+                    g.computeBoundingBox();
+                    const c = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3());
+                    const grow = (k) => (size[k] * Math.abs(o.scale[k]) > 1e-6 ? 1 + 0.01 / (size[k] * Math.abs(o.scale[k])) : 1);
+                    g.translate(-c.x, -c.y, -c.z).scale(grow('x'), grow('y'), grow('z')).translate(c.x, c.y, c.z);
+                    return g;
+                };
                 for (let i = 0; i < holes.length; i++) {
-                    let b = new Brush(prepared(holes[i]));
+                    let b = new Brush(enlarged(holes[i]));
                     b.position.copy(holes[i].position);
                     b.quaternion.copy(holes[i].quaternion);
                     b.scale.copy(holes[i].scale);
@@ -6195,7 +6413,7 @@
                 if (dx !== 0 || dy !== 0 || dz !== 0) {
                     selectedObjects.forEach(obj => {
                         obj.position.x = snapToGrid(obj.position.x + dx, currentGridStep);
-                        obj.position.y = snapToGrid(obj.position.y + dy, currentGridStep);
+                        if (dy !== 0) obj.position.y = snapBottomY(obj, obj.position.y + dy, currentGridStep);
                         obj.position.z = snapToGrid(obj.position.z + dz, currentGridStep);
                         obj.updateMatrixWorld();
                     });
@@ -6439,7 +6657,7 @@
                 mesh.userData.name = `Skizze ${objectCounter++}`;
                  
                 mesh.position.copy(center);
-                mesh.position.y = snapToGrid(-geo.boundingBox.min.y, currentGridStep);
+                mesh.position.y = -geo.boundingBox.min.y;
 
                 refreshEdges(mesh);
 
