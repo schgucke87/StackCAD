@@ -109,6 +109,9 @@
         .collapsible.collapsed > :not(.collapse-head) { display: none !important; }
         .collapsible.collapsed > .collapse-head { margin-bottom: 0 !important; }
         .collapse-head { cursor: pointer; user-select: none; }
+        /* Mehrfachauswahl: nur Eigenschaften zeigen, die für alle Objekte gleichzeitig gehen */
+        #propertiesPanel.multi-select [data-single-only] { display: none !important; }
+        #propertiesPanel:not(.multi-select) [data-multi-only] { display: none !important; }
         .collapsible.collapsed .collapse-chevron { transform: rotate(-90deg); }
     </style>
 </head>
@@ -522,10 +525,11 @@
     <!-- FORM-EIGENSCHAFTEN (links neben „Formen & Werkzeuge“, nur bei Auswahl sichtbar) -->
         <div id="propertiesPanel" data-collapse-key="props" class="collapsible absolute top-[68px] right-[316px] z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex-col gap-3 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200 hidden">
             <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
-                <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
+                <h2 id="propertiesTitle" class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
                 <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
             </div>
             
+            <p data-multi-only class="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Änderungen gelten für alle markierten Objekte. Kanten, Drehen und Skalieren gehen nur einzeln.</p>
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button id="btnSolid" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all">Festkörper</button>
                 <button id="btnHole" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all">Bohrung</button>
@@ -562,7 +566,7 @@
             </div>
 
             <!-- KANTEN-BEARBEITUNG -->
-            <div id="bevelSection" class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div id="bevelSection" data-single-only class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
                         <span>✨</span> Kanten
@@ -618,7 +622,7 @@
                 <span id="bevelStatus" class="hidden text-[11px] text-red-600 dark:text-red-400"></span>
             </div>
 
-            <div class="flex gap-1.5 mt-1">
+            <div data-single-only class="flex gap-1.5 mt-1">
                 <button id="modeTranslate" class="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold py-2 px-1 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-[11px] transition-all flex items-center justify-center gap-1" title="An Achsen ausrichten">
                     <span>↔️</span> Pos
                 </button>
@@ -630,7 +634,7 @@
                 </button>
             </div>
 
-            <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner mt-1">
+            <div data-single-only class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner mt-1">
                 <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Prop. Skalieren</span>
                 <label class="relative inline-flex items-center cursor-pointer">
                     <input type="checkbox" id="toggleProportional" class="sr-only peer">
@@ -1442,13 +1446,15 @@
             if (!obj.userData.isHole) obj.material.color.setHex(hex);
         }
 
+        // Bohrungen behalten ihr Grau; bei Mehrfachauswahl werden alle Festkörper eingefärbt
+        const colorTargets = () => selectedObjects.filter(o => !o.userData.isHole);
         function applyColorToSelection(hexString) {
-            if (selectedObjects.length !== 1) return;
-            const sel = selectedObjects[0];
+            const targets = colorTargets();
+            if (!targets.length) return;
             const newColor = parseInt(hexString.replace('#', '0x'));
             objectColorInput.value = hexString;
-            setUniformColor(sel, newColor);
-            refreshEdges(sel);
+            targets.forEach(o => { setUniformColor(o, newColor); refreshEdges(o); });
+            updateObjectList();
             updateProjectColors();
             if (typeof saveState === 'function') saveState();
         }
@@ -1494,14 +1500,14 @@
         }
 
         objectColorInput.addEventListener('input', (e) => {
-            if (selectedObjects.length !== 1) return;
-            const sel = selectedObjects[0];
+            const targets = colorTargets();
+            if (!targets.length) return;
             const newColor = parseInt(e.target.value.replace('#', '0x'));
-            setUniformColor(sel, newColor);
-            refreshEdges(sel);
+            targets.forEach(o => { setUniformColor(o, newColor); refreshEdges(o); });
         });
 
         objectColorInput.addEventListener('change', (e) => {
+            updateObjectList();
             updateProjectColors();
             if (typeof saveState === 'function') saveState();
         });
@@ -1998,6 +2004,7 @@
         const modeRotateBtn = document.getElementById('modeRotate');
         const modeFreeBtn = document.getElementById('modeFree');
         const propertiesPanel = document.getElementById('propertiesPanel');
+        const propertiesTitle = document.getElementById('propertiesTitle');
         const btnSolid = document.getElementById('btnSolid');
         const btnHole = document.getElementById('btnHole');
         const displayModeSelect = document.getElementById('displayModeSelect');
@@ -3644,43 +3651,52 @@
         }
 
         displayModeSelect.addEventListener('change', (e) => {
-            if (selectedObjects.length !== 1) return;
-            applyDisplayMode(selectedObjects[0], e.target.value);
-            refreshEdges(selectedObjects[0]);
+            const targets = colorTargets();
+            if (!targets.length) return;
+            targets.forEach(o => { applyDisplayMode(o, e.target.value); refreshEdges(o); });
             if (typeof saveState === 'function') saveState();
         });
 
         btnSolid.addEventListener('click', () => {
-            if (selectedObjects.length !== 1) return;
-            const sel = selectedObjects[0];
-            sel.userData.isHole = false;
-            applyDisplayMode(sel, sel.userData.displayMode || 'normal');
-            refreshEdges(sel);
+            if (!selectedObjects.length) return;
+            selectedObjects.forEach(sel => {
+                sel.userData.isHole = false;
+                applyDisplayMode(sel, sel.userData.displayMode || 'normal');
+                refreshEdges(sel);
+            });
             updateHoleUI();
             updateObjectList();
             if (typeof saveState === 'function') saveState();
         });
 
         btnHole.addEventListener('click', () => {
-            if (selectedObjects.length !== 1) return;
-            const sel = selectedObjects[0];
-            sel.userData.isHole = true;
-            sel.material.wireframe = false;
-            sel.material.transparent = true;
-            sel.material.opacity = 0.4; 
-            sel.material.vertexColors = false;
-            sel.material.needsUpdate = true;
-            sel.material.color.setHex(0x94a3b8); 
-            refreshEdges(sel);
+            if (!selectedObjects.length) return;
+            selectedObjects.forEach(sel => {
+                sel.userData.isHole = true;
+                sel.material.wireframe = false;
+                sel.material.transparent = true;
+                sel.material.opacity = 0.4;
+                sel.material.vertexColors = false;
+                sel.material.needsUpdate = true;
+                sel.material.color.setHex(0x94a3b8);
+                refreshEdges(sel);
+            });
             updateHoleUI();
             updateObjectList();
             if (typeof saveState === 'function') saveState();
         });
 
         function updateHoleUI() {
-            if (selectedObjects.length !== 1) return;
-            const sel = selectedObjects[0];
-            if (sel.userData.isHole) {
+            if (!selectedObjects.length) return;
+            const sel = selectedObjects.find(o => !o.userData.isHole) || selectedObjects[0];
+            const holes = selectedObjects.filter(o => o.userData.isHole).length;
+            if (holes > 0 && holes < selectedObjects.length) {
+                // gemischt: keiner der beiden Knöpfe aktiv, Farbe gilt für die Festkörper
+                btnSolid.className = 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs';
+                btnHole.className = 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs';
+                objectColorInput.disabled = false;
+                displayModeSelect.disabled = false;
+            } else if (sel.userData.isHole) {
                 btnSolid.className = 'flex-1 bg-transparent text-slate-600 dark:text-slate-400 font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs';
                 btnHole.className = 'flex-1 bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs';
                 objectColorInput.disabled = true;
@@ -5554,8 +5570,9 @@
                 createCornerHandles(sel);
                 updateDimensions();
 
-                propertiesPanel.classList.remove('hidden');
+                propertiesPanel.classList.remove('hidden', 'multi-select');
                 propertiesPanel.classList.add('flex');
+                propertiesTitle.textContent = 'Form-Eigenschaften';
                 objectColorInput.value = '#' + sel.userData.baseColor.toString(16).padStart(6, '0');
                 updateHoleUI();
                 updateBevelUI();
@@ -5565,8 +5582,12 @@
             } else if (selectedObjects.length > 1) {
                 isEdgeSelectMode = false;
                 selectedObjects.forEach(obj => obj.material.emissive.setHex(0x222222));
-                propertiesPanel.classList.add('hidden');
-                propertiesPanel.classList.remove('flex');
+                propertiesPanel.classList.remove('hidden');
+                propertiesPanel.classList.add('flex', 'multi-select');
+                propertiesTitle.textContent = `Eigenschaften · ${selectedObjects.length} Objekte`;
+                const firstSolid = selectedObjects.find(o => !o.userData.isHole) || selectedObjects[0];
+                objectColorInput.value = '#' + (firstSolid.userData.baseColor ?? 0x0066f5).toString(16).padStart(6, '0');
+                updateHoleUI();
                 deleteBtnTop.disabled = false;
                 if (btnEdgeToolTop) btnEdgeToolTop.disabled = true;
                 if (btnSplitTop) btnSplitTop.disabled = true;
