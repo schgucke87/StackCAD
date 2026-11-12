@@ -1,7 +1,7 @@
 // StackCAD Generator-Plugin: 3D-Text aus einer three.js-Schriftart
 const FONTS = [
-    { value: 'helvetiker_bold.typeface.json',          label: 'Helvetica Fett' },
-    { value: 'helvetiker_regular.typeface.json',       label: 'Helvetica' },
+    { value: 'helvetiker_bold.typeface.json',          label: 'Helvetiker Fett' },
+    { value: 'helvetiker_regular.typeface.json',       label: 'Helvetiker' },
     { value: 'optimer_bold.typeface.json',             label: 'Optimer Fett' },
     { value: 'optimer_regular.typeface.json',          label: 'Optimer' },
     { value: 'gentilis_bold.typeface.json',            label: 'Gentilis Fett' },

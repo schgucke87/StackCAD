@@ -4,12 +4,13 @@
  * Strategie:
  *  - App-Dateien (index.html, Manifest, Icons, Generatoren): erst Netz, bei Ausfall aus dem Cache
  *    → Updates auf dem Server kommen sofort an, offline startet die zuletzt geladene Version.
- *  - Bibliotheken von CDNs (three.js, three-bvh-csg, Tailwind): aus dem Cache, im Hintergrund aktualisieren.
+ *  - Bibliotheken liegen lokal in vendor/ und css/ und werden wie die App-Dateien behandelt.
+ *  - (Falls später doch Dateien von CDNs kommen: aus dem Cache, im Hintergrund aktualisieren.)
  *  - api.php, projects/ und Favoriten/: nie cachen (immer aktuelle Daten vom Server).
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v2';
+const VERSION = 'stackcad-v3';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
@@ -20,7 +21,23 @@ const PRECACHE = [
   './appicons/icon-192.png',
   './appicons/icon-512.png',
   './appicons/icon-maskable-512.png',
-  './appicons/apple-touch-icon.png'
+  './appicons/apple-touch-icon.png',
+  './css/stackcad.css',
+  './vendor/three/build/three.module.js',
+  './vendor/three-mesh-bvh/build/index.module.js',
+  './vendor/three-bvh-csg/build/index.module.js',
+  './vendor/three/examples/jsm/controls/OrbitControls.js',
+  './vendor/three/examples/jsm/controls/TransformControls.js',
+  './vendor/three/examples/jsm/environments/RoomEnvironment.js',
+  './vendor/three/examples/jsm/exporters/STLExporter.js',
+  './vendor/three/examples/jsm/loaders/STLLoader.js',
+  './vendor/three/examples/jsm/loaders/OBJLoader.js',
+  './vendor/three/examples/jsm/loaders/SVGLoader.js',
+  './vendor/three/examples/jsm/loaders/FontLoader.js',
+  './vendor/three/examples/jsm/geometries/ConvexGeometry.js',
+  './vendor/three/examples/jsm/geometries/TextGeometry.js',
+  './vendor/three/examples/jsm/math/ConvexHull.js',
+  './vendor/three/examples/jsm/utils/BufferGeometryUtils.js'
 ];
 const CDN_HOSTS = ['unpkg.com', 'cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
 

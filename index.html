@@ -14,22 +14,17 @@
     <link rel="apple-touch-icon" href="appicons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
-    <!-- Tailwind CSS für die Benutzeroberfläche -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class'
-        }
-    </script>
+    <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
+    <link rel="stylesheet" href="css/stackcad.css">
     
-    <!-- Import Map: Definiert, woher der Browser die modernen ES-Module lädt -->
+    <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.164.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.164.0/examples/jsm/",
-                "three-mesh-bvh": "https://unpkg.com/three-mesh-bvh@0.7.3/build/index.module.js",
-                "three-bvh-csg": "https://unpkg.com/three-bvh-csg@0.0.18/build/index.module.js"
+                "three": "./vendor/three/build/three.module.js",
+                "three/addons/": "./vendor/three/examples/jsm/",
+                "three-mesh-bvh": "./vendor/three-mesh-bvh/build/index.module.js",
+                "three-bvh-csg": "./vendor/three-bvh-csg/build/index.module.js"
             }
         }
     </script>
@@ -1149,6 +1144,7 @@
             <span>• [ ] Pinselgröße · Strg+Z letzter Strich · Enter fertig</span>
             <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Ausblenden:</span>
             <span>• H blendet die Auswahl aus · 👁️ in der Liste blendet ein</span>
+            <button id="btnLicenses" class="mt-2 self-start text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button>
         </div>
     </aside>
 
@@ -1178,6 +1174,30 @@
             </ol>
             <p class="text-xs text-slate-500 dark:text-slate-400">Danach startet StackCAD wie eine App im Vollbild – ohne Browser-Leisten.</p>
             <button id="btnCloseIosInstall" class="self-end px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg cursor-pointer">Verstanden</button>
+        </div>
+    </div>
+
+    <!-- ÜBER STACKCAD & LIZENZEN -->
+    <div id="licenseModal" class="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-lg max-h-[85vh] overflow-y-auto flex flex-col gap-3 text-xs text-slate-700 dark:text-slate-300">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">ℹ️ Über StackCAD &amp; Lizenzen</h3>
+                <button id="btnCloseLicenses" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+            </div>
+            <p>StackCAD verwendet die folgenden Open-Source-Komponenten. Alle liegen auf diesem Server – beim Benutzen werden keine Daten an fremde Server übertragen.</p>
+            <table class="w-full text-left border-collapse">
+                <thead><tr class="border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase tracking-wider text-slate-400"><th class="py-1.5 pr-2">Komponente</th><th class="py-1.5 pr-2">Lizenz</th><th class="py-1.5">Copyright</th></tr></thead>
+                <tbody class="align-top">
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://threejs.org" target="_blank" rel="noopener">three.js</a> 0.164.0</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© 2010–2024 three.js authors</td></tr>
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/gkjohnson/three-mesh-bvh" target="_blank" rel="noopener">three-mesh-bvh</a> 0.7.3</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three-mesh-bvh/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© 2018 Garrett Johnson</td></tr>
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/gkjohnson/three-bvh-csg" target="_blank" rel="noopener">three-bvh-csg</a> 0.0.18</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three-bvh-csg/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© 2022 Garrett Johnson</td></tr>
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://tailwindcss.com" target="_blank" rel="noopener">Tailwind CSS</a> 3.4.19</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/tailwindcss/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© Tailwind Labs, Inc.</td></tr>
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2">Schriften Helvetiker, Optimer, Gentilis (MgOpen)</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three/examples/fonts/LICENSE-MgOpen.txt" target="_blank">MgOpen-Lizenz</a></td><td class="py-1.5">© 2004 MAGENTA Ltd.</td></tr>
+                    <tr><td class="py-1.5 pr-2">Schriften Droid Sans, Droid Serif</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three/examples/fonts/droid/NOTICE.txt" target="_blank">Apache 2.0</a></td><td class="py-1.5">© 2005–2008 The Android Open Source Project</td></tr>
+                </tbody>
+            </table>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Die vollständigen Lizenztexte liegen im Ordner <code>vendor/</code> neben der jeweiligen Komponente.</p>
+            <button id="btnCloseLicenses2" class="self-end px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white rounded-lg cursor-pointer">Schließen</button>
         </div>
     </div>
 
@@ -1451,7 +1471,7 @@
         // (Aufbau siehe Generatoren/README.md)
         // =========================================================================
         const GENERATOR_DIR = 'Generatoren/';
-        const FONT_BASE = 'https://unpkg.com/three@0.164.0/examples/fonts/';
+        const FONT_BASE = 'vendor/three/examples/fonts/';
         const fontLoader = new FontLoader();
         const fontCache = {};
 
@@ -3654,6 +3674,11 @@
             return data;
         }
 
+        // Platzhalter für Projekte ohne Vorschaubild (eingebaut statt von einem fremden Server)
+        const NO_THUMB_IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#1e293b"/>' +
+            '<text x="150" y="108" font-family="system-ui,sans-serif" font-size="18" fill="#475569" text-anchor="middle">Kein Bild</text></svg>');
+
         function showGalleryError(title, err) {
             cloudProjectsGallery.innerHTML = '';
             const box = document.createElement('div');
@@ -3725,7 +3750,7 @@
                         card.dataset.search = normSearch((data.name || '') + ' ' + (data.filename || ''));
                         
                         card.innerHTML = `
-                            <img src="${data.thumbnail || 'https://placehold.co/300x200/1e293b/475569?text=Kein+Bild'}" class="w-full h-28 object-cover border-b border-slate-200 dark:border-slate-700">
+                            <img src="${data.thumbnail || NO_THUMB_IMG}" class="w-full h-28 object-cover border-b border-slate-200 dark:border-slate-700">
                             <div class="p-2.5 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 flex-1">
                                 <span class="font-bold text-slate-700 dark:text-slate-200 truncate flex-1 mr-2">${data.name}</span>
                             </div>
@@ -4603,6 +4628,13 @@
                 : `${objs.length} Objekte ausgeblendet – in der Objektliste mit 👁️ wieder einblenden.`);
         }
         document.getElementById('btnHideSelection').addEventListener('click', hideSelection);
+
+        // Über StackCAD & Lizenzen
+        const licenseModal = document.getElementById('licenseModal');
+        const toggleLicenses = (show) => { licenseModal.classList.toggle('hidden', !show); licenseModal.classList.toggle('flex', show); };
+        document.getElementById('btnLicenses').addEventListener('click', () => toggleLicenses(true));
+        ['btnCloseLicenses', 'btnCloseLicenses2'].forEach(id => document.getElementById(id).addEventListener('click', () => toggleLicenses(false)));
+        licenseModal.addEventListener('click', (e) => { if (e.target === licenseModal) toggleLicenses(false); });
 
         function updateHoleUI() {
             if (!selectedObjects.length) return;

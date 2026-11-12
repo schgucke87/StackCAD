@@ -72,40 +72,31 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 | `projects/`   | Gespeicherte Projekte (JSON)                                |
 | `Generatoren/` | Generator-Plugins (JavaScript), siehe `Generatoren/README.md` |
 | `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
+| `vendor/`, `css/`, `tools/` | Bibliotheken mit Lizenzen, fertiges CSS, Skript zum Neubauen des CSS |
 | `manifest.webmanifest`, `sw.js`, `appicons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
 | `.htaccess`, `.user.ini` | Server-Einstellungen für Apache bzw. PHP (große Projekte, Sicherheit, Cache) |
 
-## Abhängigkeiten (per CDN geladen)
+## Abhängigkeiten (lokal in `vendor/`)
 
-- [three.js](https://threejs.org) 0.164.0 – 3D-Darstellung
-- [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.7.3 und
-  [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) 0.0.18 – Boolesche Operationen
-- [Tailwind CSS](https://tailwindcss.com) (Play-CDN) – Oberfläche
+Alle Bibliotheken liegen auf dem eigenen Server – StackCAD lädt **nichts von fremden Servern**
+(keine Weitergabe von IP-Adressen an CDNs, kein Cookie-/Einwilligungs-Thema).
 
-## Große Projekte
+| Komponente | Version | Lizenz | Ordner |
+|---|---|---|---|
+| [three.js](https://threejs.org) (nur die genutzten Module) | 0.164.0 | MIT | `vendor/three/` |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.7.3 | MIT | `vendor/three-mesh-bvh/` |
+| [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.18 | MIT | `vendor/three-bvh-csg/` |
+| [Tailwind CSS](https://tailwindcss.com) (fertig gebaut) | 3.4.19 | MIT | `css/stackcad.css`, Lizenz in `vendor/tailwindcss/` |
+| Schriften Helvetiker, Optimer, Gentilis | – | MgOpen | `vendor/three/examples/fonts/` |
+| Schriften Droid Sans/Serif | – | Apache 2.0 | `vendor/three/examples/fonts/droid/` |
 
-Projekte werden kompakt gespeichert (Koordinaten auf 0,0001 mm gerundet). `api.php` nimmt Projekte bis
-**1 GB** an und schreibt sie stückweise auf die Platte – dafür reicht das übliche PHP-Speicherlimit.
-**Apache:** Die mitgelieferte `.htaccess` erlaubt Anfragen bis 1 GB, setzt bei PHP als Apache-Modul die
-nötigen PHP-Werte, sperrt Verzeichnis-Listings und interne Dateien, liefert die Web-App-Dateien mit den
-richtigen Typen aus und komprimiert die Übertragung. Bei PHP-FPM/FastCGI (die meisten Hoster) gelten
-stattdessen die Werte aus `.user.ini`. Beide Dateien beginnen mit einem Punkt – beim Hochladen per FTP
-darauf achten, dass versteckte Dateien mit übertragen werden.
+Die Lizenztexte liegen jeweils daneben (`LICENSE*.txt`, `NOTICE.txt`); in der App unter
+„Tipps zur Steuerung“ → **ℹ️ Über StackCAD & Lizenzen**.
 
-**NGINX mit Docker-Image `richarvey/nginx-php-fpm` (z. B. Unraid):** fertige Konfiguration und Anleitung
-in `server/nginx-php-fpm/` (Umgebungsvariablen für PHP, `conf/nginx/` für die Upload-Grenze).
-
-Kommt trotzdem „Daten zu groß“ bzw. „kamen nicht bei api.php an“, begrenzt meist der **Webserver**:
-
-- **Nginx:** im `server`- oder `location`-Block `client_max_body_size 1024m;` (Standard: nur 1 MB)
-- **Apache:** `LimitRequestBody 0` (unbegrenzt) in der Konfiguration bzw. `.htaccess`, falls gesetzt
-- **PHP-FPM / Hoster:** ggf. `max_execution_time` erhöhen (Upload dauert bei langsamer Leitung);
-  in vielen Hosting-Paketen gibt es dafür eine `.user.ini` oder eine Einstellung im Kundenmenü.
-
-Die genaue Fehlermeldung zeigt StackCAD nach einem fehlgeschlagenen Speichern unten am Bildschirm an.
+**CSS neu bauen:** `css/stackcad.css` enthält nur die Tailwind-Klassen, die StackCAD verwendet.
+Werden in `index.html` neue Klassen eingesetzt, einmal `sh tools/build-css.sh` ausführen (braucht Node.js).
 
 ## Hinweise
 
 - `api.php` hat keine Anmeldung. Öffentlich nur hinter einem Zugriffsschutz betreiben.
-- Das Tailwind-Play-CDN ist laut Tailwind nicht für den Produktivbetrieb gedacht.
-  Für eine Veröffentlichung sollte das CSS einmal gebaut und lokal eingebunden werden.
+- Das CSS ist fest gebaut (`css/stackcad.css`), es wird kein Tailwind-Skript im Browser ausgeführt.
