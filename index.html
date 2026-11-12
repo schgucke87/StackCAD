@@ -2,7 +2,7 @@
 <html lang="de" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>StackCAD Web</title>
     
     <!-- Tailwind CSS für die Benutzeroberfläche -->
@@ -32,7 +32,18 @@
             background-color: #0f172a;
             user-select: none;
             font-family: system-ui, -apple-system, sans-serif;
+            overscroll-behavior: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
         }
+        /* Touch: Formen/Favoriten seitwärts aus dem Panel ziehen, senkrecht scrollt das Panel */
+        .touch-drag-source { touch-action: pan-y; }
+        #touchRing {
+            position: fixed; z-index: 60; pointer-events: none; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+            border-radius: 9999px; border: 3px solid #3b82f6; opacity: 0; transform: scale(0.4);
+        }
+        #touchRing.fire { animation: touchRingPulse 0.45s ease-out; }
+        @keyframes touchRingPulse { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(1.25); } }
         #canvas-container {
             width: 100vw;
             height: 100vh;
@@ -766,6 +777,12 @@
             <span>• Strg + G / Strg + Shift + G: Gruppen</span>
             <span>• Rechte Maustaste: Ansicht drehen</span>
             <span>• Mausrad drücken: Ansicht verschieben</span>
+            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Touch (Tablet/Handy):</span>
+            <span>• 1 Finger: Ansicht drehen · Tippen: markieren</span>
+            <span>• Markiertes Objekt ziehen: verschieben</span>
+            <span>• 2 Finger: zoomen und verschieben</span>
+            <span>• Lange drücken: Mehrfachauswahl / Auswahlrahmen</span>
+            <span>• Doppeltipp auf leere Fläche: alles einpassen</span>
         </div>
     </aside>
 
@@ -3357,6 +3374,7 @@
 
                 card.addEventListener('click', () => { if (!suppressMenuClick) insertFavorite(fav.filename, card); });
                 card.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) startMenuDrag(e, { kind: 'favorite', filename: fav.filename }); });
+                card.classList.add('touch-drag-source');
                 card.title = 'Klicken zum Einfügen oder auf die Arbeitsfläche ziehen';
                 img.draggable = false;
                 card.append(img, label, del);
@@ -3497,6 +3515,9 @@
             menuDrag.ghost.visible = !!pos;
             if (pos) menuDrag.ghost.position.copy(pos);
         });
+
+        // Browser übernimmt die Geste (z. B. Scrollen des Panels): Ziehen abbrechen
+        document.addEventListener('pointercancel', () => { if (menuDrag) { endMenuDrag(); setTimeout(() => { suppressMenuClick = false; }, 0); } });
 
         document.addEventListener('pointerup', async (e) => {
             if (!menuDrag) return;
@@ -5885,6 +5906,7 @@
             const btn = document.getElementById(shape.button);
             btn.addEventListener('click', () => { if (!suppressMenuClick) addObject(shape.make(), shape.type); });
             btn.addEventListener('pointerdown', (e) => startMenuDrag(e, { kind: 'shape', shape }));
+            btn.classList.add('touch-drag-source');
             btn.title = 'Klicken zum Einfügen oder auf die Arbeitsfläche ziehen';
             // Emoji durch eine echte 3D-Miniatur der Form ersetzen (bei Fehler bleibt das Emoji)
             try {
@@ -6104,6 +6126,8 @@
         }
 
         renderer.domElement.addEventListener('pointerdown', (event) => {
+            const touch = event.pointerType === 'touch';
+            if (touch && touchState.multi) return;          // zweiter Finger: Zoomen/Verschieben macht OrbitControls
             if (transformControl.axis !== null) return;
             if (event.button !== 0) return;
 
@@ -6117,7 +6141,7 @@
             }
 
             if (selectedObjects.length === 1 && isEdgeSelectMode && edgeHandles.children.length > 0) {
-                const edgeIntersects = raycaster.intersectObjects(edgeHandles.children, false);
+                const edgeIntersects = pickWithTolerance(edgeHandles.children, event);
                 if (edgeIntersects.length > 0) {
                     toggleEdgeByHandle(selectedObjects[0], edgeIntersects[0].object);
                     return;
@@ -6125,8 +6149,9 @@
             }
 
             if (selectedObjects.length === 1) {
-                const cornerIntersects = raycaster.intersectObjects(cornerHandles.children, false);
+                const cornerIntersects = pickWithTolerance(cornerHandles.children, event);
                 if (cornerIntersects.length > 0) {
+                    touchPickOffset = touch ? lastPickOffset : null;
                     const sel = selectedObjects[0];
                     activeCorner = cornerIntersects[0].object;
                     if (activeCorner.type === 'LineSegments' && activeCorner.parent) activeCorner = activeCorner.parent;
@@ -6189,6 +6214,23 @@
             const intersects = raycaster.intersectObjects(interactableObjects, false);
             const visibleIntersects = intersects.filter(i => i.object.visible);
              
+            if (touch) {
+                // Touch: ein Finger dreht die Ansicht. Markiert wird beim Antippen (Loslassen ohne Bewegung),
+                // langes Drücken nimmt ein Objekt zur Mehrfachauswahl hinzu bzw. startet auf leerer Fläche die Auswahl-Box.
+                const hitObj = visibleIntersects.length > 0 ? visibleIntersects[0].object : null;
+                touchState.pendingObj = hitObj;
+                touchState.downOnEmpty = !hitObj;
+                if (hitObj && isFreeTransform && selectedObjects.includes(hitObj)) {
+                    isDraggingBody = true;
+                    dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), hitObj.position);
+                    raycaster.ray.intersectPlane(dragPlane, initialHitPoint);
+                    selectedObjects.forEach(o => { o.userData.dragInitialPos = o.position.clone(); });
+                    controls.enabled = false;
+                }
+                startLongPress(event);
+                return;
+            }
+
             if (visibleIntersects.length > 0) {
                 let clickedObj = visibleIntersects[0].object;
                 if (event.shiftKey) {
@@ -6226,8 +6268,10 @@
         });
 
         window.addEventListener('pointermove', (event) => {
-            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            if (event.pointerType === 'touch' && touchState.multi) return;
+            const off = (activeCorner && touchPickOffset) ? touchPickOffset : { x: 0, y: 0 };
+            mouse.x = ((event.clientX + off.x) / window.innerWidth) * 2 - 1;
+            mouse.y = -((event.clientY + off.y) / window.innerHeight) * 2 + 1;
 
             if (isSketchingMode) {
                 raycaster.setFromCamera(mouse, activeCamera);
@@ -6503,12 +6547,225 @@
                 const wasScaling = !activeCorner.userData.isElevation;
                 activeCorner.material.color.setHex(activeCorner.userData.baseColor);
                 activeCorner = null;
+                touchPickOffset = null;
                 snapGuideGroup.clear();
                 controls.enabled = true;
                 if (wasScaling) rebuildBevelAfterScale(selectedObjects[0]);
                 if (typeof saveState === 'function') saveState();
             }
         });
+
+        // ===== Touch-Bedienung (Tablet/Smartphone) =====
+        // 1 Finger: Ansicht drehen · Antippen: markieren · markiertes Objekt ziehen: verschieben
+        // 2 Finger: zoomen und verschieben · lange drücken: Mehrfachauswahl bzw. Auswahl-Box
+        // Doppeltipp auf leere Fläche: alles einpassen. Mausbedienung bleibt unverändert.
+        const touchState = { ids: new Set(), multi: false, primary: null, start: null, startTime: 0, moved: false,
+            timer: null, longFired: false, pendingObj: null, downOnEmpty: false, lastTap: { t: 0, x: 0, y: 0 } };
+        let touchPickOffset = null, lastPickOffset = null;
+        const LONG_PRESS_MS = 500, TAP_SLOP = 10;
+        const touchRing = document.createElement('div');
+        touchRing.id = 'touchRing';
+        document.body.appendChild(touchRing);
+
+        // Griffe sind am Finger schwer zu treffen: Strahl zusätzlich im Umkreis von 12 und 24 px testen
+        function pickWithTolerance(list, event) {
+            lastPickOffset = null;
+            let hits = raycaster.intersectObjects(list, false);
+            if (hits.length || event.pointerType !== 'touch') return hits;
+            // liegt der Finger auf einem Objekt, nur wenig Toleranz – sonst würde ein Griff das Verschieben verdrängen
+            const onBody = raycaster.intersectObjects(interactableObjects, false).some(h => h.object.visible);
+            const v = new THREE.Vector2();
+            for (const r of (onBody ? [8] : [12, 24])) {
+                for (let a = 0; a < 8; a++) {
+                    const dx = Math.cos(a * Math.PI / 4) * r, dy = Math.sin(a * Math.PI / 4) * r;
+                    v.set(((event.clientX + dx) / window.innerWidth) * 2 - 1, -((event.clientY + dy) / window.innerHeight) * 2 + 1);
+                    raycaster.setFromCamera(v, activeCamera);
+                    hits = raycaster.intersectObjects(list, false);
+                    if (hits.length) { lastPickOffset = { x: dx, y: dy }; return hits; }
+                }
+            }
+            raycaster.setFromCamera(mouse, activeCamera);
+            return [];
+        }
+
+        function touchFeedback(x, y) {
+            touchRing.style.left = x + 'px'; touchRing.style.top = y + 'px';
+            touchRing.classList.remove('fire'); void touchRing.offsetWidth; touchRing.classList.add('fire');
+            try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* nicht unterstützt */ }
+        }
+
+        function clearLongPress() { if (touchState.timer) { clearTimeout(touchState.timer); touchState.timer = null; } }
+
+        function startLongPress(event) {
+            clearLongPress();
+            const x = event.clientX, y = event.clientY;
+            touchState.timer = setTimeout(() => {
+                touchState.timer = null;
+                if (touchState.multi || touchState.moved) return;
+                touchState.longFired = true;
+                touchFeedback(x, y);
+                const obj = touchState.pendingObj;
+                if (obj) {
+                    // Objekt zur Auswahl hinzufügen / daraus entfernen (wie Shift-Klick)
+                    if (isDraggingBody) cancelBodyDrag();
+                    controls.enabled = true;
+                    selectObjects(selectedObjects.includes(obj) ? selectedObjects.filter(o => o !== obj) : [...selectedObjects, obj]);
+                } else if (touchState.downOnEmpty && selectionBoxEl) {
+                    // Auswahl-Box aufziehen
+                    isSelecting = true;
+                    selectionStart.set(x, y);
+                    Object.assign(selectionBoxEl.style, { left: `${x}px`, top: `${y}px`, width: '0px', height: '0px' });
+                    selectionBoxEl.classList.remove('hidden');
+                    controls.enabled = false;
+                }
+            }, LONG_PRESS_MS);
+        }
+
+        function cancelBodyDrag() {
+            selectedObjects.forEach(o => { if (o.userData.dragInitialPos) { o.position.copy(o.userData.dragInitialPos); o.updateMatrixWorld(); } });
+            isDraggingBody = false;
+            snapGuideGroup.clear();
+            updateDimensions(); updateCornerHandles(); updateEdgeSelectionHandles();
+        }
+
+        // Laufende Ein-Finger-Aktion abbrechen, sobald ein zweiter Finger dazukommt
+        function cancelTouchOps() {
+            clearLongPress();
+            touchState.pendingObj = null;
+            touchState.downOnEmpty = false;
+            sketchDown = null;
+            if (isSelecting && selectionBoxEl) { isSelecting = false; selectionBoxEl.classList.add('hidden'); }
+            if (isDraggingBody) cancelBodyDrag();
+            if (activeCorner && selectedObjects.length === 1) {
+                const sel = selectedObjects[0];
+                sel.scale.copy(initialScale); sel.position.copy(initialPosition); sel.updateMatrixWorld();
+                activeCorner.material.color.setHex(activeCorner.userData.baseColor);
+                activeCorner = null; touchPickOffset = null;
+                snapGuideGroup.clear();
+                updateDimensions(); updateCornerHandles(); updateEdgeSelectionHandles();
+            }
+            if (!transformControl.dragging) controls.enabled = true;
+        }
+
+        // Erfassungsphase am Fenster: läuft vor OrbitControls und den eigenen Canvas-Handlern
+        window.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'touch' || e.target !== renderer.domElement) return;
+            touchState.ids.add(e.pointerId);
+            if (touchState.ids.size === 1) {
+                touchState.primary = e.pointerId;
+                touchState.start = { x: e.clientX, y: e.clientY };
+                touchState.startTime = performance.now();
+                touchState.moved = false; touchState.longFired = false;
+                touchState.pendingObj = null; touchState.downOnEmpty = false;
+            } else if (!touchState.multi) {
+                touchState.multi = true;
+                cancelTouchOps();     // OrbitControls bekommt den zweiten Finger nur, wenn es aktiv ist
+            }
+        }, true);
+
+        window.addEventListener('pointermove', (e) => {
+            if (e.pointerType !== 'touch' || e.pointerId !== touchState.primary || touchState.moved || !touchState.start) return;
+            if (Math.hypot(e.clientX - touchState.start.x, e.clientY - touchState.start.y) > TAP_SLOP) {
+                touchState.moved = true;
+                if (!touchState.longFired) clearLongPress();
+            }
+        }, true);
+
+        function onTouchEnd(e) {
+            if (e.pointerType !== 'touch' || !touchState.ids.has(e.pointerId)) return;
+            const isTap = e.type === 'pointerup' && e.pointerId === touchState.primary && !touchState.multi && !touchState.moved &&
+                !touchState.longFired && performance.now() - touchState.startTime < LONG_PRESS_MS && !isSketchingMode;
+            if (e.pointerId === touchState.primary) clearLongPress();
+            if (isTap) {
+                const obj = touchState.pendingObj;
+                if (obj) {
+                    // Antippen wählt genau dieses Objekt (Mehrfachauswahl per langem Drücken)
+                    if (selectedObjects.length !== 1 || selectedObjects[0] !== obj) selectObjects([obj]);
+                } else if (touchState.downOnEmpty) {
+                    const lt = touchState.lastTap, now = performance.now();
+                    if (touchState.startTime - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40) {
+                        touchState.lastTap = { t: 0, x: 0, y: 0 };
+                        fitViewToObjects();
+                    } else {
+                        touchState.lastTap = { t: now, x: e.clientX, y: e.clientY };
+                        if (selectedObjects.length) selectObjects([]);
+                    }
+                }
+            }
+            if (e.type === 'pointercancel' && e.pointerId === touchState.primary) cancelTouchOps();
+            touchState.ids.delete(e.pointerId);
+            if (touchState.ids.size === 0) {
+                // erst nach den übrigen pointerup-Handlern zurücksetzen
+                setTimeout(() => { if (touchState.ids.size === 0) { touchState.multi = false; touchState.primary = null; touchState.start = null; } }, 0);
+                touchState.pendingObj = null; touchState.downOnEmpty = false;
+            }
+        }
+        window.addEventListener('pointerup', onTouchEnd, true);
+        window.addEventListener('pointercancel', onTouchEnd, true);
+        // iOS Safari: Seiten-Zoom per Geste unterbinden (Zoomen übernimmt die Arbeitsfläche)
+        ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+
+        // Ansicht so einpassen, dass alle sichtbaren Objekte (oder die Arbeitsfläche) ins Bild passen
+        let fitAnim = null;
+        // waagerechter Bereich der Arbeitsfläche, der nicht von Panels verdeckt ist
+        function freeCanvasSpan() {
+            const W = window.innerWidth, H = window.innerHeight;
+            let left = 0, right = W;
+            [0.35, 0.5, 0.65].forEach(f => {
+                const y = H * f, cx = W / 2;
+                for (let x = cx; x > 0; x -= 8) if (document.elementFromPoint(x, y) !== renderer.domElement) { left = Math.max(left, x); break; }
+                for (let x = cx; x < W; x += 8) if (document.elementFromPoint(x, y) !== renderer.domElement) { right = Math.min(right, x); break; }
+            });
+            // Form-Eigenschaften erscheinen beim Markieren links neben dem rechten Panel: Platz dafür freihalten
+            const pp = document.getElementById('propertiesPanel');
+            if (pp && pp.classList.contains('hidden') && right < W) right -= 300;
+            if (right - left < W * 0.25) return { left: 0, right: W };   // kleiner Bildschirm: ganze Breite
+            return { left, right };
+        }
+        function fitViewToObjects() {
+            const box = new THREE.Box3();
+            interactableObjects.forEach(o => { if (o.visible) box.expandByObject(o); });
+            if (box.isEmpty()) box.set(new THREE.Vector3(-gridWidth / 2, 0, -gridDepth / 2), new THREE.Vector3(gridWidth / 2, 0, gridDepth / 2));
+            const center = box.getCenter(new THREE.Vector3());
+            const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 10) * 1.15;
+            const cam = activeCamera;
+            const dir = cam.position.clone().sub(controls.target);
+            if (dir.lengthSq() < 1e-6) dir.set(1, 1, 1);
+            dir.normalize();
+            const W = window.innerWidth, H = Math.max(1, window.innerHeight);
+            const span = freeCanvasSpan(), freeW = span.right - span.left;
+            const aspect = freeW / H;
+            let dist, zoom = cam.zoom, worldPerPx;
+            if (cam.isPerspectiveCamera) {
+                const vFov = THREE.MathUtils.degToRad(cam.fov) / 2;
+                const hFov = Math.atan(Math.tan(vFov) * aspect);
+                dist = radius / Math.sin(Math.min(vFov, hFov));
+                worldPerPx = 2 * dist * Math.tan(vFov) / H;
+            } else {
+                dist = Math.max(cam.position.distanceTo(controls.target), radius * 2);
+                const worldW = (cam.right - cam.left) * freeW / W;
+                zoom = Math.min((cam.top - cam.bottom), worldW) / (2 * radius);
+                worldPerPx = (cam.top - cam.bottom) / zoom / H;
+            }
+            // Mitte der freien Fläche statt Bildschirmmitte: Ziel seitlich versetzen
+            const camRight = new THREE.Vector3().crossVectors(cam.up, dir).normalize();
+            const shift = camRight.multiplyScalar(-((span.left + span.right) / 2 - W / 2) * worldPerPx);
+            const toT = center.clone().add(shift);
+            fitAnim = { t0: performance.now(), cam,
+                fromT: controls.target.clone(), toT,
+                fromP: cam.position.clone(), toP: toT.clone().add(dir.multiplyScalar(dist)),
+                fromZ: cam.zoom, toZ: zoom };
+        }
+        function stepFitAnimation() {
+            if (!fitAnim) return;
+            if (fitAnim.cam !== activeCamera) { fitAnim = null; return; }
+            const k = Math.min(1, (performance.now() - fitAnim.t0) / 350), t = 1 - Math.pow(1 - k, 3);
+            controls.target.lerpVectors(fitAnim.fromT, fitAnim.toT, t);
+            fitAnim.cam.position.lerpVectors(fitAnim.fromP, fitAnim.toP, t);
+            fitAnim.cam.zoom = fitAnim.fromZ + (fitAnim.toZ - fitAnim.fromZ) * t;
+            fitAnim.cam.updateProjectionMatrix();
+            if (k >= 1) { fitAnim = null; updateCornerHandles(); }
+        }
 
         let historyStack = [];
         let redoStack = [];
@@ -7347,6 +7604,7 @@
             const shadowsOn = lightingMode === 'natural';
             interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
              
+            stepFitAnimation();
             if (isAnimatingCamera) {
                 const progress = Math.min(1, (performance.now() - animStartTime) / animDuration);
                 const t = 1 - Math.pow(1 - progress, 3);
