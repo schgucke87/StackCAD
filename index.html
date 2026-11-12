@@ -513,6 +513,13 @@
                 <button id="btnCloseCloudModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
             
+            <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+                <input id="cloudSearchInput" type="search" placeholder="Projekte durchsuchen…" autocomplete="off" spellcheck="false"
+                    class="w-full pl-8 pr-20 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <span id="cloudSearchCount" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none"></span>
+            </div>
+
             <div id="cloudProjectsGallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 overflow-y-auto p-2 text-xs">
                 <!-- Dynamische Thumbnails werden hier geladen -->
                 <div class="text-slate-500 italic col-span-full">Lade Projekte...</div>
@@ -3066,8 +3073,45 @@
             cloudProjectsGallery.appendChild(box);
         }
 
+        // Suchfeld: filtert die geladenen Projektkarten nach Name/Dateiname (alle Suchwörter müssen vorkommen)
+        const cloudSearchInput = document.getElementById('cloudSearchInput');
+        const cloudSearchCount = document.getElementById('cloudSearchCount');
+        const normSearch = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        function applyCloudFilter() {
+            const words = normSearch(cloudSearchInput.value).split(/\s+/).filter(Boolean);
+            const cards = [...cloudProjectsGallery.querySelectorAll('[data-search]')];
+            let shown = 0;
+            cards.forEach(c => {
+                const hit = words.every(w => c.dataset.search.includes(w));
+                c.classList.toggle('hidden', !hit);
+                if (hit) shown++;
+            });
+            let empty = cloudProjectsGallery.querySelector('#cloudSearchEmpty');
+            if (cards.length && shown === 0) {
+                if (!empty) {
+                    empty = document.createElement('div');
+                    empty.id = 'cloudSearchEmpty';
+                    empty.className = 'col-span-full text-center text-slate-500 py-8';
+                    cloudProjectsGallery.appendChild(empty);
+                }
+                empty.innerText = `Keine Projekte zu „${cloudSearchInput.value.trim()}“ gefunden.`;
+            } else if (empty) empty.remove();
+            cloudSearchCount.innerText = cards.length ? (words.length ? `${shown} / ${cards.length}` : `${cards.length}`) : '';
+        }
+        cloudSearchInput.addEventListener('input', applyCloudFilter);
+        cloudSearchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && cloudSearchInput.value) { e.preventDefault(); e.stopPropagation(); cloudSearchInput.value = ''; applyCloudFilter(); }
+            else if (e.key === 'Enter') {
+                // Enter öffnet das Projekt, wenn genau eines übrig ist
+                const vis = [...cloudProjectsGallery.querySelectorAll('[data-search]:not(.hidden)')];
+                if (vis.length === 1) { e.preventDefault(); vis[0].click(); }
+            }
+        });
+
         async function openServerGallery() {
                 cloudModal.classList.remove('hidden'); cloudModal.classList.add('flex');
+                cloudSearchInput.value = ''; cloudSearchCount.innerText = '';
+                setTimeout(() => cloudSearchInput.focus(), 0);
                 cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Lade Projekte vom Server...</div>';
                 
                 try {
@@ -3083,6 +3127,7 @@
                     projects.forEach(data => {
                         const card = document.createElement('div');
                         card.className = 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden cursor-pointer hover:border-blue-500 hover:shadow-md transition-all group flex flex-col';
+                        card.dataset.search = normSearch((data.name || '') + ' ' + (data.filename || ''));
                         
                         card.innerHTML = `
                             <img src="${data.thumbnail || 'https://placehold.co/300x200/1e293b/475569?text=Kein+Bild'}" class="w-full h-28 object-cover border-b border-slate-200 dark:border-slate-700">
@@ -3101,7 +3146,8 @@
                             } else {
                                 await fetch('api.php?action=delete&file=' + encodeURIComponent(data.filename));
                                 card.remove();
-                                if (cloudProjectsGallery.children.length === 0) {
+                                applyCloudFilter();
+                                if (!cloudProjectsGallery.querySelector('[data-search]')) {
                                     cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Noch keine Projekte im Ordner gespeichert.</div>';
                                 }
                             }
@@ -3126,6 +3172,7 @@
                         };
                         cloudProjectsGallery.appendChild(card);
                     });
+                    applyCloudFilter();
                 } catch (error) {
                     console.error("Fehler beim Laden:", error);
                     showGalleryError('Projektliste konnte nicht vom Server geladen werden.', error);
