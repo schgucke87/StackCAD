@@ -2714,13 +2714,28 @@
         modeFreeBtn.addEventListener('click', () => updateTransformModeUI('free'));
 
         document.getElementById('toggleCameraBtn').addEventListener('click', () => {
+            stopCameraInertia();
+            isAnimatingCamera = false;
+            const prev = activeCamera;
+            const offset = prev.position.clone().sub(controls.target);
+            const tanHalf = Math.tan(THREE.MathUtils.degToRad(perspectiveCamera.fov) / 2);
             if (activeCamera === orthographicCamera) {
                 activeCamera = perspectiveCamera;
                 document.getElementById('cameraLabel').innerText = 'Perspektivisch';
+                // gleicher Ausschnitt: sichtbare Höhe der Ortho-Kamera → Abstand der Perspektiv-Kamera
+                const visibleH = (orthographicCamera.top - orthographicCamera.bottom) / orthographicCamera.zoom;
+                offset.setLength(Math.min(4000, Math.max(5, visibleH / (2 * tanHalf))));
             } else {
                 activeCamera = orthographicCamera;
                 document.getElementById('cameraLabel').innerText = 'Ortogonal';
+                const visibleH = 2 * offset.length() * tanHalf;
+                orthographicCamera.zoom = Math.max(0.05, (orthographicCamera.top - orthographicCamera.bottom) / visibleH);
+                orthographicCamera.updateProjectionMatrix();
+                offset.setLength(Math.max(offset.length(), 300));   // Abstand nur gegen Abschneiden (near/far)
             }
+            activeCamera.position.copy(controls.target).add(offset);
+            activeCamera.up.copy(prev.up);
+            activeCamera.lookAt(controls.target);
             controls.object = activeCamera;
             controls.update();
             transformControl.camera = activeCamera;
@@ -4149,21 +4164,44 @@
         let animStartTime = 0;
         const animDuration = 400;
 
-        function snapCameraTo(targetDir) {
-            animStartSpherical.setFromVector3(activeCamera.position);
-            
+        // Restschwung der Maus-/Touch-Drehung (Dämpfung) verwerfen, damit er eine Ansicht nicht verzieht
+        function stopCameraInertia() {
+            const d = controls.enableDamping;
+            controls.enableDamping = false;
+            controls.update();
+            controls.enableDamping = d;
+        }
+
+        // Kamera um den aktuellen Drehpunkt (controls.target) in eine Richtung schwenken – der Abstand bleibt.
+        // Früher wurde um den Nullpunkt gedreht; nach Verschieben/Einpassen stand die Ansicht dann schief.
+        let animFromTarget = new THREE.Vector3(), animToTarget = new THREE.Vector3();
+        // Mitte der sichtbaren Objekte (ohne Objekte: Mitte der Arbeitsfläche)
+        function sceneViewCenter() {
+            const box = new THREE.Box3();
+            interactableObjects.forEach(o => { if (o.visible) box.expandByObject(o); });
+            return box.isEmpty() ? new THREE.Vector3(0, 0, 0) : box.getCenter(new THREE.Vector3());
+        }
+        // recenter: Drehpunkt dabei auf die Objekte setzen (Ansichts-Buttons, Würfel); beim Skizzieren nicht
+        function snapCameraTo(targetDir, recenter = true) {
+            stopCameraInertia();
+            fitAnim = null;
+            animFromTarget.copy(controls.target);
+            animToTarget.copy(recenter ? sceneViewCenter() : controls.target);
+            const offset = activeCamera.position.clone().sub(controls.target);
+            animStartSpherical.setFromVector3(offset);
+
             let dir = targetDir.clone().normalize();
             if (Math.abs(dir.y) > 0.99) {
-                dir.z += 0.001; 
+                dir.z += 0.001;
                 dir.normalize();
             }
 
-            const distance = activeCamera.position.length();
-            const safeDistance = distance > 0 ? distance : 300; 
-            
+            const distance = offset.length();
+            const safeDistance = distance > 1e-3 ? distance : 300;
+
             let targetPos = dir.multiplyScalar(safeDistance);
             animTargetSpherical.setFromVector3(targetPos);
-            
+
             let diff = animTargetSpherical.theta - animStartSpherical.theta;
             while (diff > Math.PI) { animTargetSpherical.theta -= 2 * Math.PI; diff = animTargetSpherical.theta - animStartSpherical.theta; }
             while (diff < -Math.PI) { animTargetSpherical.theta += 2 * Math.PI; diff = animTargetSpherical.theta - animStartSpherical.theta; }
@@ -4197,14 +4235,16 @@
                 vcDragStart.x = e.clientX;
                 vcDragStart.y = e.clientY;
 
-                let camSpherical = new THREE.Spherical().setFromVector3(activeCamera.position);
+                stopCameraInertia();
+                isAnimatingCamera = false;
+                let camSpherical = new THREE.Spherical().setFromVector3(activeCamera.position.clone().sub(controls.target));
                 camSpherical.theta -= deltaX * 0.01;
                 camSpherical.phi -= deltaY * 0.01;
-                
+
                 camSpherical.phi = Math.max(0.01, Math.min(Math.PI - 0.01, camSpherical.phi));
-                
-                activeCamera.position.setFromSpherical(camSpherical);
-                activeCamera.lookAt(0,0,0);
+
+                activeCamera.position.setFromSpherical(camSpherical).add(controls.target);
+                activeCamera.lookAt(controls.target);
                 controls.update();
                 return;
             }
@@ -8053,7 +8093,7 @@
                 sketchFrame = pick.frame;
                 showSketchGrid(sketchFrame, pick.point);
                 // frontal auf die gewählte Fläche schauen
-                if (!sketchFrame.onGround) snapCameraTo(sketchFrame.n);
+                if (!sketchFrame.onGround) snapCameraTo(sketchFrame.n, false);
             }
             const { st } = sketchSnap(sketchFrame, pick.point);
             const last = sketchPts2[sketchPts2.length - 1];
@@ -8212,9 +8252,10 @@
                     animStartSpherical.theta + (animTargetSpherical.theta - animStartSpherical.theta) * t
                 );
                  
-                activeCamera.position.setFromSpherical(currentSpherical);
-                activeCamera.lookAt(0,0,0);
-                controls.update();
+                controls.target.lerpVectors(animFromTarget, animToTarget, t);
+                activeCamera.position.setFromSpherical(currentSpherical).add(controls.target);
+                activeCamera.lookAt(controls.target);
+                stopCameraInertia();     // während der Animation keine Restdrehung zulassen
                 if (progress >= 1) isAnimatingCamera = false;
             } else {
                 controls.update();
