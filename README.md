@@ -31,6 +31,13 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 ausgewählte Objekt mit einstellbarer Wandstärke hohl, wahlweise geschlossen, oben oder unten offen.
 Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung kombinieren.
 
+**Modellieren (Reiter „Tools“):** formt das markierte Objekt mit dem Pinsel.
+- *Knete*: Auftragen, Eindrücken, Glätten, Abflachen – weich wie Ton; Größe und Stärke einstellbar.
+- *Stempel*: drückt eine exakte Kugelform ein (Rille/Mulde) bzw. wölbt sie auf (Wulst); Tiefe = halbe Pinselgröße.
+- Das Netz wird unter dem Pinsel automatisch fein unterteilt und bleibt immer geschlossen (druckbar).
+- Tasten: Shift kehrt Auftragen/Eindrücken um, `[` `]` Pinselgröße, Strg+Z letzter Strich, Enter fertig, Esc abbrechen.
+- Fasen, Rundungen und Hohlräume werden dabei fest in die Form übernommen.
+
 Neben dem Projektnamen zeigt ein Status, ob es ungespeicherte Änderungen gibt.
 Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O** öffnen.
 

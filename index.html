@@ -265,6 +265,32 @@
         #netBadge .txt { overflow: hidden; text-overflow: ellipsis; }
         @keyframes netSpin { to { transform: rotate(360deg); } }
         body.compact #netBadge { top: auto; bottom: calc(var(--tabbar-h, 60px) + 12px); }
+        /* ===== Modellieren (Knete & Stempel) ===== */
+        #sculptPanel {
+            position: fixed; left: 16px; top: calc(var(--header-h, 48px) + 20px); z-index: 40;
+            width: 300px; display: none; flex-direction: column; gap: 8px; max-height: calc(100vh - 100px); overflow-y: auto;
+        }
+        #sculptPanel.on { display: flex; }
+        #sculptPanel .seg.hidden { display: none; }
+        body.compact #sculptPanel { top: auto; bottom: 8px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 16px)); padding: 10px; gap: 6px; }
+        body.phone #sculptPanel .seg button { padding: 4px 2px; min-height: 40px; }
+        body.phone #sculptPanel .seg button .i { font-size: 14px; }
+        body.phone #sculptHint { display: none; }
+        body.sculpting #editPanel, body.sculpting #toolsAside, body.sculpting #objectListSidebar, body.sculpting #propertiesPanel,
+        body.sculpting #settingsBar, body.sculpting header, body.sculpting #mobileTabbar, body.sculpting #mobileSheet {
+            pointer-events: none !important; opacity: .45; filter: saturate(.6);
+        }
+        body.sculpting #mobileTabbar, body.sculpting #mobileSheet { display: none !important; }
+        #sculptPanel .seg { display: flex; gap: 4px; background: rgba(148,163,184,.15); padding: 3px; border-radius: 12px; }
+        #sculptPanel .seg button { flex: 1; border-radius: 9px; padding: 6px 4px; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; color: inherit; background: transparent; border: 0; }
+        #sculptPanel .seg button .i { font-size: 16px; line-height: 1.1; }
+        #sculptPanel .seg button.on { background: #2563eb; color: #fff; }
+        #sculptPanel .seg.tools button.on[data-tool="add"], #sculptPanel .seg.tools button.on[data-tool="stampAdd"] { background: #16a34a; }
+        #sculptPanel .seg.tools button.on[data-tool="sub"], #sculptPanel .seg.tools button.on[data-tool="stampSub"] { background: #dc2626; }
+        #sculptPanel .seg.tools button.on[data-tool="smooth"] { background: #0284c7; }
+        #sculptPanel .seg.tools button.on[data-tool="flatten"] { background: #ca8a04; }
+        @media (pointer: coarse) { #sculptPanel .seg button { min-height: 44px; } }
+
         /* Anzeige für lange Berechnungen (Fase, Rundung, Gruppieren …). Erscheint erst nach kurzer Zeit,
            damit schnelle Schritte nicht aufblitzen; Drehen und Einblenden laufen auch bei blockiertem Hauptthread. */
         #busyOverlay { position: fixed; inset: 0; z-index: 85; display: none; cursor: progress; }
@@ -1081,6 +1107,10 @@
                     <span class="text-2xl">📦</span>
                     <span>Hohl machen (Gehäuse)</span>
                 </button>
+                <button id="btnSculptTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 hover:border-amber-300 dark:hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Markiertes Objekt formen: Material auftragen, wegnehmen, glätten (Knete) oder exakt mit Kugeln anfügen/ausschneiden (Stempel)">
+                    <span class="text-2xl">🖌️</span>
+                    <span>Modellieren (Knete &amp; Stempel)</span>
+                </button>
             </div>
 
             <!-- FAVORITEN (Ordner Favoriten/ auf dem Server) -->
@@ -1109,6 +1139,9 @@
             <span>• 2 Finger: zoomen und verschieben</span>
             <span>• Lange drücken: Mehrfachauswahl / Auswahlrahmen</span>
             <span>• Doppeltipp auf leere Fläche: alles einpassen</span>
+            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Modellieren (Tools):</span>
+            <span>• Knete: über das Objekt streichen · Shift kehrt um</span>
+            <span>• [ ] Pinselgröße · Strg+Z letzter Strich · Enter fertig</span>
         </div>
     </aside>
 
@@ -1166,6 +1199,43 @@
         <div class="flex gap-2 mt-1">
             <button id="btnCancelSketch" class="px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 rounded shadow-sm cursor-pointer transition-colors">Abbrechen</button>
             <button id="btnFinishSketch" class="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded shadow-sm cursor-pointer transition-colors">Fertigstellen</button>
+        </div>
+    </div>
+
+    <!-- MODELLIEREN: Bedienfeld -->
+    <div id="sculptPanel" class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-amber-300 dark:border-amber-600/60 shadow-2xl text-slate-700 dark:text-slate-200">
+        <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 truncate">🖌️ Modellieren: <span id="sculptObjName" class="normal-case">Objekt</span></span>
+            <span id="sculptInfo" class="text-[10px] text-slate-400 whitespace-nowrap"></span>
+        </div>
+        <div class="seg" id="sculptModeSeg">
+            <button data-mode="clay" class="on" title="Weich formen wie Ton"><span class="i">🤏</span>Knete</button>
+            <button data-mode="stamp" title="Exakte Kugelform: Rille eindrücken oder Wulst aufwölben"><span class="i">⚪</span>Stempel</button>
+        </div>
+        <div class="seg tools" id="sculptClayTools">
+            <button data-tool="add" class="on" title="Material auftragen (Shift: eindrücken)"><span class="i">➕</span>Auftragen</button>
+            <button data-tool="sub" title="Material eindrücken (Shift: auftragen)"><span class="i">➖</span>Eindrücken</button>
+            <button data-tool="smooth" title="Unebenheiten glätten"><span class="i">〰️</span>Glätten</button>
+            <button data-tool="flatten" title="Fläche abflachen"><span class="i">▬</span>Abflachen</button>
+        </div>
+        <div class="seg tools hidden" id="sculptStampTools">
+            <button data-tool="stampAdd" class="on" title="Halbkugel bzw. Wulst entlang des Strichs aufwölben"><span class="i">➕</span>Material dazu</button>
+            <button data-tool="stampSub" title="Halbkugel-Mulde bzw. Rille entlang des Strichs eindrücken"><span class="i">➖</span>Material weg</button>
+        </div>
+        <div class="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 text-[11px]">
+            <span class="font-semibold">Größe</span>
+            <input id="sculptSize" type="range" min="1" max="40" step="0.5" value="8" class="accent-amber-500">
+            <span id="sculptSizeLabel" class="font-mono w-14 text-right">Ø 8 mm</span>
+            <span class="font-semibold" id="sculptStrengthLbl">Stärke</span>
+            <input id="sculptStrength" type="range" min="0.05" max="1" step="0.05" value="0.5" class="accent-amber-500">
+            <span id="sculptStrengthLabel" class="font-mono w-14 text-right">50 %</span>
+        </div>
+        <p id="sculptHint" class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug"></p>
+        <div class="flex gap-2">
+            <button id="btnSculptUndo" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer disabled:opacity-40" title="Letzten Strich zurücknehmen (Strg+Z)" disabled>↶ Strich</button>
+            <div class="flex-1"></div>
+            <button id="btnSculptCancel" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer" title="Alle Änderungen verwerfen (Esc)">Abbrechen</button>
+            <button id="btnSculptDone" class="px-4 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-400 rounded-lg cursor-pointer" title="Übernehmen (Enter)">Fertig</button>
         </div>
     </div>
 
@@ -6676,6 +6746,7 @@
         renderer.domElement.addEventListener('pointerdown', (event) => {
             const touch = event.pointerType === 'touch';
             if (touch && touchState.multi) return;          // zweiter Finger: Zoomen/Verschieben macht OrbitControls
+            if (isSculptMode) { if (event.button === 0) sculptPointerDown(event); return; }
             if (transformControl.axis !== null) return;
             if (event.button !== 0) return;
 
@@ -6817,6 +6888,7 @@
 
         window.addEventListener('pointermove', (event) => {
             if (event.pointerType === 'touch' && touchState.multi) return;
+            if (isSculptMode) { sculptPointerMove(event); return; }
             const off = (activeCorner && touchPickOffset) ? touchPickOffset : { x: 0, y: 0 };
             mouse.x = ((event.clientX + off.x) / window.innerWidth) * 2 - 1;
             mouse.y = -((event.clientY + off.y) / window.innerHeight) * 2 + 1;
@@ -7041,6 +7113,7 @@
         });
 
         window.addEventListener('pointerup', (event) => {
+            if (isSculptMode) { sculptPointerUp(event); return; }
             if (isDraggingBody) {
                 isDraggingBody = false;
                 snapGuideGroup.clear();
@@ -7184,6 +7257,7 @@
         // Laufende Ein-Finger-Aktion abbrechen, sobald ein zweiter Finger dazukommt
         function cancelTouchOps() {
             clearLongPress();
+            if (isSculptMode) sculptAbortStroke();
             touchState.pendingObj = null;
             touchState.downOnEmpty = false;
             sketchDown = null;
@@ -7306,7 +7380,10 @@
                 // kompakte Ansicht: zwischen Bearbeiten-Leiste und Reiterleiste bzw. offenem Blatt
                 const edit = document.getElementById('editPanel');
                 let top = edit ? edit.getBoundingClientRect().bottom : headerBottom;
-                let bottom = mobileTabbar.getBoundingClientRect().top, right = W;
+                const tb = mobileTabbar.getBoundingClientRect();
+                let bottom = tb.height > 0 ? tb.top : window.innerHeight, right = W;
+                const sp = document.getElementById('sculptPanel');
+                if (sp && sp.classList.contains('on')) bottom = Math.min(bottom, sp.getBoundingClientRect().top);
                 if (mobileSheet.classList.contains('open')) {
                     const r = mobileSheet.getBoundingClientRect();
                     if (r.width > W * 0.8) bottom = Math.min(bottom, r.top); else right = r.left;
@@ -7314,6 +7391,8 @@
                 return { left: 0, right, top: top + 8, bottom: bottom - 8 };
             }
             let left = 0, right = W;
+            const spd = document.getElementById('sculptPanel');
+            if (spd && spd.classList.contains('on')) left = spd.getBoundingClientRect().right;
             [0.35, 0.5, 0.65].forEach(f => {
                 const y = H * f, cx = W / 2;
                 for (let x = cx; x > 0; x -= 8) if (document.elementFromPoint(x, y) !== renderer.domElement) { left = Math.max(left, x); break; }
@@ -7325,9 +7404,9 @@
             if (right - left < W * 0.25) return { left: 0, right: W, top: headerBottom, bottom: H };   // kleiner Bildschirm: ganze Breite
             return { left, right, top: headerBottom, bottom: H };
         }
-        function fitViewToObjects() {
+        function fitViewToObjects(only = null) {
             const box = new THREE.Box3();
-            interactableObjects.forEach(o => { if (o.visible) box.expandByObject(o); });
+            (only || interactableObjects).forEach(o => { if (o.visible) box.expandByObject(o); });
             if (box.isEmpty()) box.set(new THREE.Vector3(-gridWidth / 2, 0, -gridDepth / 2), new THREE.Vector3(gridWidth / 2, 0, gridDepth / 2));
             const center = box.getCenter(new THREE.Vector3());
             const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.15, 35);   // kleine Teile nicht bildschirmfüllend
@@ -8236,12 +8315,555 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
+        // =========================================================================
+        // MODELLIEREN: Knete-Pinsel (Oberfläche verformen) und Kugel-Stempel (CSG)
+        // =========================================================================
+        // Knete: Das Objekt wird als Dreiecksnetz mit gemeinsamen Punkten geführt. Unter dem Pinsel werden
+        // zu lange Kanten halbiert (immer auf beiden Seiten, damit das Netz geschlossen bleibt), danach werden
+        // die Punkte im Pinselbereich mit weichem Abfall verschoben.
+        // Stempel: Entlang des Strichs entsteht eine Kette aus Kapseln, die per CSG angefügt bzw. abgezogen wird.
+        let isSculptMode = false;
+        const sculpt = {
+            obj: null, P: [], T: [], edges: new Map(), origGeo: null, origScale: null,
+            mode: 'clay', tool: 'add', size: 8, strength: 0.5,
+            stroke: null, undo: [], dirty: false, topo: false, maxVerts: 600000, capped: false,
+            ring: null
+        };
+        const sculptPanel = document.getElementById('sculptPanel');
+        const sculptSize = document.getElementById('sculptSize'), sculptStrength = document.getElementById('sculptStrength');
+        const MAXV = 2097152;
+        const ekey = (a, b) => a < b ? a * MAXV + b : b * MAXV + a;
+
+        function sculptAddEdgeTri(a, b, t) {
+            const k = ekey(a, b); let l = sculpt.edges.get(k);
+            if (!l) { l = []; sculpt.edges.set(k, l); }
+            l.push(t);
+        }
+        function sculptDelEdgeTri(a, b, t) {
+            const k = ekey(a, b), l = sculpt.edges.get(k);
+            if (!l) return;
+            const i = l.indexOf(t); if (i > -1) l.splice(i, 1);
+            if (!l.length) sculpt.edges.delete(k);
+        }
+        function sculptBuildEdges() {
+            sculpt.edges = new Map();
+            const T = sculpt.T;
+            for (let t = 0; t < T.length / 3; t++) {
+                const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2];
+                sculptAddEdgeTri(a, b, t); sculptAddEdgeTri(b, c, t); sculptAddEdgeTri(c, a, t);
+            }
+        }
+        // Beliebige Geometrie -> gemeinsame Punkte + Dreiecke (T-Stöße der CSG-Ergebnisse werden vorher aufgelöst)
+        function sculptLoadGeometry(geo, conform = false) {
+            const g = conform ? makeConforming(geo) : (geo.index ? geo.toNonIndexed() : geo);
+            const pos = g.attributes.position.array;
+            const ids = new Map(), P = [], T = [];
+            const vid = (i) => {
+                const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
+                const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+                let id = ids.get(k);
+                if (id === undefined) { id = P.length / 3; ids.set(k, id); P.push(x, y, z); }
+                return id;
+            };
+            for (let i = 0; i < pos.length / 3; i += 3) {
+                const a = vid(i), b = vid(i + 1), c = vid(i + 2);
+                if (a !== b && b !== c && a !== c) T.push(a, b, c);
+            }
+            sculpt.P = P; sculpt.T = T;
+            sculptBuildEdges();
+            if (!conform) {
+                let open = 0;
+                sculpt.edges.forEach(l => { if (l.length !== 2) open++; });
+                if (open) return sculptLoadGeometry(geo, true);   // z. B. CSG-Ergebnis mit T-Stößen
+            }
+            sculpt.topo = true; sculpt.dirty = true;
+        }
+        function sculptToGeometry(withNormals = true) {
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sculpt.P), 3));
+            geo.setIndex(new THREE.BufferAttribute(new Uint32Array(sculpt.T), 1));
+            if (withNormals) geo.computeVertexNormals();
+            geo.computeBoundingBox(); geo.computeBoundingSphere();
+            return geo;
+        }
+        // Anzeige aktualisieren (einmal pro Bild, aus animate)
+        function sculptFlush() {
+            if (!isSculptMode || !sculpt.dirty) return;
+            sculpt.dirty = false;
+            const obj = sculpt.obj;
+            const pa = obj.geometry.attributes.position;
+            if (sculpt.topo || !pa || pa.count * 3 !== sculpt.P.length || !obj.geometry.index) {
+                const old = obj.geometry;
+                obj.geometry = sculptToGeometry();
+                if (old !== sculpt.origGeo) old.dispose();
+                sculpt.topo = false;
+            } else {
+                pa.array.set(sculpt.P);
+                pa.needsUpdate = true;
+                obj.geometry.computeVertexNormals();
+                obj.geometry.computeBoundingBox(); obj.geometry.computeBoundingSphere();
+            }
+            const nv = sculpt.P.length / 3, nt = sculpt.T.length / 3;
+            document.getElementById('sculptInfo').textContent = `${Math.round(nt / 1000)}k Dreiecke` + (sculpt.capped ? ' · max. Feinheit' : '');
+        }
+
+        // Nach einem Strich: Darstellung mit scharfen Kanten (wie später übernommen) und schneller Trefferprüfung
+        function sculptShowCreased() {
+            if (!isSculptMode || sculpt.stroke) return;
+            sculptFlush();
+            const obj = sculpt.obj, idx = obj.geometry;
+            const disp = BufferGeometryUtils.toCreasedNormals(idx, THREE.MathUtils.degToRad(35));
+            disp.computeBoundingBox(); disp.computeBoundingSphere();
+            disp.computeBoundsTree();
+            obj.geometry = disp;
+            if (idx !== sculpt.origGeo) idx.dispose();
+        }
+
+        // Kante (a,b) halbieren – in allen anliegenden Dreiecken
+        function sculptSplitEdge(a, b) {
+            const P = sculpt.P, T = sculpt.T;
+            const list = (sculpt.edges.get(ekey(a, b)) || []).slice();
+            if (!list.length) return -1;
+            const m = P.length / 3;
+            P.push((P[3 * a] + P[3 * b]) / 2, (P[3 * a + 1] + P[3 * b + 1]) / 2, (P[3 * a + 2] + P[3 * b + 2]) / 2);
+            const N0 = sculpt.origN;
+            if (N0) {
+                const x = N0[3 * a] + N0[3 * b], y = N0[3 * a + 1] + N0[3 * b + 1], z = N0[3 * a + 2] + N0[3 * b + 2], l = Math.hypot(x, y, z) || 1;
+                N0.push(x / l, y / l, z / l);
+            }
+            list.forEach(t => {
+                let v0 = T[3 * t], v1 = T[3 * t + 1], v2 = T[3 * t + 2];
+                // so drehen, dass die Kante (p,q) vorne liegt
+                let p_, q_, r_;
+                if ((v0 === a && v1 === b) || (v0 === b && v1 === a)) { p_ = v0; q_ = v1; r_ = v2; }
+                else if ((v1 === a && v2 === b) || (v1 === b && v2 === a)) { p_ = v1; q_ = v2; r_ = v0; }
+                else { p_ = v2; q_ = v0; r_ = v1; }
+                const t2 = T.length / 3;
+                sculptDelEdgeTri(p_, q_, t); sculptDelEdgeTri(q_, r_, t);
+                T[3 * t] = p_; T[3 * t + 1] = m; T[3 * t + 2] = r_;
+                T.push(m, q_, r_);
+                sculptAddEdgeTri(p_, m, t); sculptAddEdgeTri(m, r_, t);
+                sculptAddEdgeTri(m, q_, t2); sculptAddEdgeTri(q_, r_, t2); sculptAddEdgeTri(r_, m, t2);
+            });
+            sculpt.topo = true;
+            return m;
+        }
+        // Längste Kante eines Dreiecks
+        function sculptLongest(t) {
+            const P = sculpt.P, T = sculpt.T;
+            const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2];
+            const l = (x, y) => { const dx = P[3 * x] - P[3 * y], dy = P[3 * x + 1] - P[3 * y + 1], dz = P[3 * x + 2] - P[3 * y + 2]; return dx * dx + dy * dy + dz * dz; };
+            const lab = l(a, b), lbc = l(b, c), lca = l(c, a);
+            if (lab >= lbc && lab >= lca) return [a, b];
+            if (lbc >= lca) return [b, c];
+            return [c, a];
+        }
+        // Halbierung entlang der längsten Kante (LEPP): ist die gemeinsame Kante beim Nachbarn nicht die längste,
+        // wird zuerst der Nachbar geteilt. So bleiben die Dreiecke gutmütig und es entstehen keine Splitter.
+        function sculptLeppSplit(t, depth) {
+            for (let guard = 0; guard < 8; guard++) {
+                const [a, b] = sculptLongest(t);
+                const list = sculpt.edges.get(ekey(a, b)) || [];
+                const u = list.find(x => x !== t);
+                if (u === undefined || list.length !== 2 || depth > 12) return sculptSplitEdge(a, b) >= 0;
+                const [ua, ub] = sculptLongest(u);
+                if (ekey(ua, ub) === ekey(a, b)) return sculptSplitEdge(a, b) >= 0;
+                if (!sculptLeppSplit(u, depth + 1)) return sculptSplitEdge(a, b) >= 0;
+            }
+            const [a, b] = sculptLongest(t);
+            return sculptSplitEdge(a, b) >= 0;
+        }
+
+        // Netz im Bereich um c verfeinern, bis keine Kante länger als maxLen ist
+        function sculptRefine(c, radius, maxLen) {
+            const P = sculpt.P, T = sculpt.T, R2 = radius * radius, L2 = maxLen * maxLen;
+            const near = (v) => { const dx = P[3 * v] - c.x, dy = P[3 * v + 1] - c.y, dz = P[3 * v + 2] - c.z; return dx * dx + dy * dy + dz * dz <= R2; };
+            const len2 = (a, b) => { const dx = P[3 * a] - P[3 * b], dy = P[3 * a + 1] - P[3 * b + 1], dz = P[3 * a + 2] - P[3 * b + 2]; return dx * dx + dy * dy + dz * dz; };
+            // berührt das Dreieck die Pinselkugel? (schnelle Box-Prüfung, dann nächster Punkt im Dreieck)
+            const tri = new THREE.Triangle(), _q = new THREE.Vector3();
+            const triNear = (a, b, cc) => {
+                if (near(a) || near(b) || near(cc)) return true;
+                const r = radius;
+                for (let k = 0; k < 3; k++) {
+                    const ck = k === 0 ? c.x : k === 1 ? c.y : c.z;
+                    const va = P[3 * a + k], vb = P[3 * b + k], vc = P[3 * cc + k];
+                    if (Math.min(va, vb, vc) > ck + r || Math.max(va, vb, vc) < ck - r) return false;
+                }
+                tri.a.fromArray(P, 3 * a); tri.b.fromArray(P, 3 * b); tri.c.fromArray(P, 3 * cc);
+                return tri.closestPointToPoint(c, _q).distanceToSquared(c) <= R2;
+            };
+            // Kandidaten einmal bestimmen; neu entstehende Dreiecke kommen dazu
+            let cand = [];
+            for (let t = 0; t < T.length / 3; t++) if (triNear(T[3 * t], T[3 * t + 1], T[3 * t + 2])) cand.push(t);
+            const vLimit = P.length / 3 + Math.max(4000, Math.PI * R2 / (0.4 * L2) * 3);   // Schutz gegen Ausufern
+            for (let pass = 0; pass < 40 && cand.length; pass++) {
+                if (P.length / 3 > sculpt.maxVerts) { sculpt.capped = true; return; }
+                const next = [];
+                for (const t of cand) {
+                    const a = T[3 * t], b = T[3 * t + 1], cc = T[3 * t + 2];
+                    const lab = len2(a, b), lbc = len2(b, cc), lca = len2(cc, a);
+                    let ea, eb, lmax;
+                    if (lab >= lbc && lab >= lca) { ea = a; eb = b; lmax = lab; }
+                    else if (lbc >= lca) { ea = b; eb = cc; lmax = lbc; }
+                    else { ea = cc; eb = a; lmax = lca; }
+                    if (lmax <= L2 || !triNear(a, b, cc)) continue;
+                    const before = T.length / 3;
+                    if (!sculptLeppSplit(t, 0)) continue;
+                    next.push(t);
+                    for (let n = before; n < T.length / 3; n++) next.push(n);
+                    if (P.length / 3 > sculpt.maxVerts) { sculpt.capped = true; break; }
+                    if (P.length / 3 > vLimit) return;
+                }
+                cand = next;
+            }
+        }
+
+        // Ein Pinseltupfer im Objekt-Koordinatensystem
+        function sculptDab(c, hitN, tool) {
+            const P = sculpt.P, T = sculpt.T;
+            const r = sculpt.size / 2, k = sculpt.strength;
+            const stamp = tool === 'stampAdd' || tool === 'stampSub';
+            if (tool !== 'smooth') sculptRefine(c, r * 1.15, Math.max(0.2, r * (stamp ? 0.16 : 0.28)));
+            const nV = P.length / 3, R2 = r * r;
+            // wiederverwendete Puffer (Gewichte und Punktnormalen), nur der Pinselbereich wird belegt
+            if (!sculpt.wBuf || sculpt.wBuf.length < nV) { sculpt.wBuf = new Float32Array(Math.ceil(nV * 1.5)); sculpt.nBuf = new Float32Array(Math.ceil(nV * 1.5) * 3); }
+            const w = sculpt.wBuf, vn = sculpt.nBuf;
+            const inR = [];
+            for (let v = 0; v < nV; v++) {
+                const dx = P[3 * v] - c.x, dy = P[3 * v + 1] - c.y, dz = P[3 * v + 2] - c.z;
+                const d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 < R2) { const q = 1 - d2 / R2; w[v] = q * q; inR.push(v); }
+            }
+            if (!inR.length) return;
+            // Flächennormale und Mittelpunkt des Bereichs
+            const n = new THREE.Vector3(), ctr = new THREE.Vector3();
+            let wsum = 0;
+            const nb = (tool === 'smooth') ? new Map() : null;
+            const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();
+            for (let t = 0; t < T.length / 3; t++) {
+                const a = T[3 * t], b = T[3 * t + 1], cc = T[3 * t + 2];
+                if (!(w[a] || w[b] || w[cc])) continue;
+                _a.fromArray(P, 3 * a); _b.fromArray(P, 3 * b); _c.fromArray(P, 3 * cc);
+                const tw = (w[a] + w[b] + w[cc]) / 3;
+                _e1.subVectors(_b, _a).cross(_e2.subVectors(_c, _a));
+                n.addScaledVector(_e1, tw);
+                for (const v of [a, b, cc]) if (w[v]) { vn[3 * v] += _e1.x; vn[3 * v + 1] += _e1.y; vn[3 * v + 2] += _e1.z; }
+                if (nb) [[a, b], [b, cc], [cc, a]].forEach(([x, y]) => {
+                    if (!nb.has(x)) nb.set(x, new Set()); nb.get(x).add(y);
+                    if (!nb.has(y)) nb.set(y, new Set()); nb.get(y).add(x);
+                });
+            }
+            if (n.lengthSq() < 1e-12) n.copy(hitN); n.normalize();
+            if (n.dot(hitN) < 0) n.negate();
+            if (stamp && sculpt.stroke) { if (!sculpt.stroke.n) sculpt.stroke.n = n.clone(); else n.copy(sculpt.stroke.n); }
+            // Nur Flächen bearbeiten, die zum Pinsel zeigen – sonst würden z. B. Seitenwände an einer Kante mitgezogen
+            const N0 = stamp ? sculpt.origN : null;
+            inR.forEach(v => {
+                const src = N0 && N0.length >= 3 * v + 3 ? N0 : vn;
+                const x = src[3 * v], y = src[3 * v + 1], z = src[3 * v + 2], l = Math.hypot(x, y, z) || 1;
+                const facing = (x * n.x + y * n.y + z * n.z) / l;
+                w[v] *= stamp ? (facing > 0.35 ? 1 : 0) : Math.max(0, Math.min(1, (facing + 0.1) / 0.6));
+                vn[3 * v] = vn[3 * v + 1] = vn[3 * v + 2] = 0;
+            });
+            inR.forEach(v => { ctr.x += P[3 * v] * w[v]; ctr.y += P[3 * v + 1] * w[v]; ctr.z += P[3 * v + 2] * w[v]; wsum += w[v]; });
+            ctr.divideScalar(wsum || 1);
+
+            if (tool === 'stampAdd' || tool === 'stampSub') {
+                // Oberfläche entlang der Normalen exakt auf die Kugel um c schieben (Rille bzw. Wulst)
+                const sg = tool === 'stampAdd' ? 1 : -1;
+                inR.forEach(v => {
+                    if (!w[v]) return;
+                    const wx = P[3 * v] - c.x, wy = P[3 * v + 1] - c.y, wz = P[3 * v + 2] - c.z;
+                    const wn = wx * n.x + wy * n.y + wz * n.z, ww = wx * wx + wy * wy + wz * wz;
+                    const disc = wn * wn - ww + R2;
+                    if (disc < 0) return;
+                    const t = -sg * wn + Math.sqrt(disc);
+                    if (t <= 0) return;
+                    P[3 * v] += n.x * sg * t; P[3 * v + 1] += n.y * sg * t; P[3 * v + 2] += n.z * sg * t;
+                });
+            } else if (tool === 'add' || tool === 'sub') {
+                const amt = (tool === 'add' ? 1 : -1) * k * r * 0.09;
+                inR.forEach(v => { P[3 * v] += n.x * amt * w[v]; P[3 * v + 1] += n.y * amt * w[v]; P[3 * v + 2] += n.z * amt * w[v]; });
+            } else if (tool === 'smooth') {
+                const upd = [];
+                inR.forEach(v => {
+                    const s = nb.get(v); if (!s || !s.size) return;
+                    let x = 0, y = 0, z = 0; s.forEach(u => { x += P[3 * u]; y += P[3 * u + 1]; z += P[3 * u + 2]; });
+                    const f = Math.min(1, k * 0.8) * w[v];
+                    upd.push(v, P[3 * v] + (x / s.size - P[3 * v]) * f, P[3 * v + 1] + (y / s.size - P[3 * v + 1]) * f, P[3 * v + 2] + (z / s.size - P[3 * v + 2]) * f);
+                });
+                for (let i = 0; i < upd.length; i += 4) { const v = upd[i]; P[3 * v] = upd[i + 1]; P[3 * v + 1] = upd[i + 2]; P[3 * v + 2] = upd[i + 3]; }
+            } else if (tool === 'flatten') {
+                inR.forEach(v => {
+                    const d = (P[3 * v] - ctr.x) * n.x + (P[3 * v + 1] - ctr.y) * n.y + (P[3 * v + 2] - ctr.z) * n.z;
+                    const f = Math.min(1, k * 0.6) * w[v];
+                    P[3 * v] -= n.x * d * f; P[3 * v + 1] -= n.y * d * f; P[3 * v + 2] -= n.z * d * f;
+                });
+            }
+            inR.forEach(v => { w[v] = 0; });
+            sculpt.dirty = true;
+        }
+
+        // Pinsel-Ring über der Oberfläche
+        function sculptRingColor() {
+            return { add: 0x22c55e, sub: 0xef4444, smooth: 0x0ea5e9, flatten: 0xeab308, stampAdd: 0x22c55e, stampSub: 0xef4444 }[sculpt.tool] || 0xffffff;
+        }
+        function sculptUpdateRing(hit) {
+            if (!sculpt.ring) {
+                sculpt.ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+                sculpt.ring.renderOrder = 999;
+                scene.add(sculpt.ring);
+            }
+            const ring = sculpt.ring;
+            if (!hit) { ring.visible = false; return; }
+            ring.visible = true;
+            ring.material.color.setHex(sculptRingColor());
+            ring.position.copy(hit.point);
+            const nW = hit.face.normal.clone().transformDirection(sculpt.obj.matrixWorld);
+            ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nW);
+            ring.position.addScaledVector(nW, 0.05);
+            ring.scale.setScalar(sculpt.size / 2);
+        }
+
+        // Beim Stempeln zielt der Pinsel auf die Oberfläche vor dem Strich – sonst säße jede weitere Kugel
+        // in der gerade gegrabenen Rille und würde immer tiefer graben (bzw. beim Wulst immer höher).
+        function sculptPick(event, forStroke = false) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, activeCamera);
+            const target = (forStroke && sculpt.pickMesh) ? sculpt.pickMesh : sculpt.obj;
+            if (target === sculpt.pickMesh) { target.matrixWorld.copy(sculpt.obj.matrixWorld); }
+            const hits = raycaster.intersectObject(target, false);
+            return hits.length ? hits[0] : null;
+        }
+        function sculptDisposePickMesh() {
+            if (!sculpt.pickMesh) return;
+            sculpt.pickMesh.geometry.disposeBoundsTree();
+            sculpt.pickMesh.geometry.dispose();
+            sculpt.pickMesh = null;
+        }
+        const effectiveTool = (event) => {
+            if (event && event.shiftKey && (sculpt.tool === 'add' || sculpt.tool === 'sub')) return sculpt.tool === 'add' ? 'sub' : 'add';
+            return sculpt.tool;
+        };
+
+        function sculptPushUndo() {
+            sculpt.undo.push({ P: sculpt.P.slice(), T: sculpt.T.slice() });
+            if (sculpt.undo.length > 20) sculpt.undo.shift();
+            document.getElementById('btnSculptUndo').disabled = false;
+        }
+        function sculptRestore(snap) {
+            sculpt.P = snap.P; sculpt.T = snap.T;
+            sculptBuildEdges();
+            sculpt.topo = true; sculpt.dirty = true;
+        }
+
+        function sculptPointerDown(event) {
+            if (event.pointerType === 'touch' && touchState.multi) return;
+            const hit = sculptPick(event);
+            if (!hit) return;                       // daneben: Ansicht drehen
+            controls.enabled = false;
+            sculptDisposePickMesh();
+            sculpt.origN = null;
+            if (sculpt.mode === 'stamp') {
+                const g = sculptToGeometry(true);
+                sculpt.origN = Array.from(g.attributes.normal.array);   // Flächenrichtung vor dem Strich
+                g.computeBoundsTree();
+                sculpt.pickMesh = new THREE.Mesh(g);
+                sculpt.pickMesh.matrixAutoUpdate = false;
+            }
+            if (sculpt.obj.geometry.boundsTree) sculpt.obj.geometry.disposeBoundsTree();
+            sculptPushUndo();
+            const local = sculpt.obj.worldToLocal(hit.point.clone());
+            sculpt.stroke = { pointerId: event.pointerId, last: local, tool: effectiveTool(event), pts: [local.clone()], lastN: hit.face.normal.clone() };
+            sculptDab(local, hit.face.normal, sculpt.stroke.tool);
+            sculptUpdateRing(hit);
+        }
+        function sculptPointerMove(event) {
+            const st = sculpt.stroke;
+            if (st && event.pointerId !== st.pointerId) return;
+            const hit = sculptPick(event, !!st);
+            sculptUpdateRing(hit);
+            if (!st || !hit) return;
+            const local = sculpt.obj.worldToLocal(hit.point.clone());
+            const r = sculpt.size / 2;
+            const spacing = Math.max(0.1, r * (sculpt.mode === 'clay' ? 0.25 : 0.2));
+            const dist = local.distanceTo(st.last);
+            if (dist < spacing) return;
+            const steps = Math.min(40, Math.floor(dist / spacing));
+            for (let i = 1; i <= steps; i++) {
+                const q = st.last.clone().lerp(local, i / steps);
+                sculptDab(q, hit.face.normal, st.tool);
+            }
+            st.last = local;
+        }
+        function sculptPointerUp(event) {
+            const st = sculpt.stroke;
+            if (!st || event.pointerId !== st.pointerId) return;
+            sculpt.stroke = null;
+            sculpt.origN = null;
+            controls.enabled = true;
+            sculptDisposePickMesh();
+            setTimeout(sculptShowCreased, 0);
+        }
+        function sculptAbortStroke() {
+            if (!sculpt.stroke) return;
+            sculpt.stroke = null;
+            sculpt.origN = null;
+            sculptDisposePickMesh();
+            const snap = sculpt.undo.pop();
+            if (snap) sculptRestore(snap);
+            document.getElementById('btnSculptUndo').disabled = !sculpt.undo.length;
+            controls.enabled = true;
+            setTimeout(sculptShowCreased, 0);
+        }
+
+        // ---- Oberfläche ----
+        function sculptSetMode(mode) {
+            sculpt.mode = mode;
+            document.querySelectorAll('#sculptModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+            document.getElementById('sculptClayTools').classList.toggle('hidden', mode !== 'clay');
+            document.getElementById('sculptStampTools').classList.toggle('hidden', mode !== 'stamp');
+            const toolBtn = document.querySelector(`#${mode === 'clay' ? 'sculptClayTools' : 'sculptStampTools'} button.on`);
+            sculpt.tool = toolBtn ? toolBtn.dataset.tool : (mode === 'clay' ? 'add' : 'stampAdd');
+            sculptStrength.disabled = mode !== 'clay';
+            document.getElementById('sculptStrengthLbl').style.opacity = mode === 'clay' ? '1' : '.4';
+            sculptUpdateHint();
+        }
+        function sculptUpdateHint() {
+            const touch = COARSE_POINTER;
+            const drag = touch ? 'Mit dem Finger über das Objekt streichen' : 'Mit gedrückter linker Maustaste über das Objekt streichen';
+            const view = touch ? '1 Finger neben dem Objekt dreht, 2 Finger zoomen.' : 'Neben dem Objekt ziehen oder rechte Maustaste: drehen.';
+            const extra = sculpt.mode === 'clay'
+                ? (touch ? '' : ' Shift kehrt Auftragen/Eindrücken um, [ ] ändert die Größe.')
+                : ' Der Stempel drückt eine exakte Kugelform ein (Rille) bzw. wölbt sie auf (Wulst) – Tiefe = halbe Größe.';
+            document.getElementById('sculptHint').textContent = `${drag}. ${view}${extra}`;
+        }
+        function sculptSetSize(v) {
+            sculpt.size = Math.max(1, Math.min(40, v));
+            sculptSize.value = sculpt.size;
+            document.getElementById('sculptSizeLabel').textContent = `Ø ${(+sculpt.size).toFixed(sculpt.size % 1 ? 1 : 0)} mm`;
+            if (sculpt.ring) sculpt.ring.scale.setScalar(sculpt.size / 2);
+        }
+        document.querySelectorAll('#sculptModeSeg button').forEach(b => b.addEventListener('click', () => sculptSetMode(b.dataset.mode)));
+        document.querySelectorAll('#sculptClayTools button, #sculptStampTools button').forEach(b => b.addEventListener('click', () => {
+            b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+            sculpt.tool = b.dataset.tool;
+            if (sculpt.ring) sculpt.ring.material.color.setHex(sculptRingColor());
+        }));
+        sculptSize.addEventListener('input', () => sculptSetSize(parseFloat(sculptSize.value)));
+        sculptStrength.addEventListener('input', () => {
+            sculpt.strength = parseFloat(sculptStrength.value);
+            document.getElementById('sculptStrengthLabel').textContent = Math.round(sculpt.strength * 100) + ' %';
+        });
+
+        function startSculpt() {
+            if (isSculptMode) return;
+            if (isSketchingMode) endSketch();
+            if (selectedObjects.length !== 1) { showToast('Bitte zuerst genau ein Objekt markieren, das du modellieren möchtest.'); return; }
+            const obj = selectedObjects[0];
+            runBusy('Modellieren wird vorbereitet …', () => {
+                sculpt.obj = obj;
+                sculpt.origGeo = obj.geometry;
+                sculpt.origScale = obj.scale.clone();
+                // Skalierung in die Form übernehmen: Pinselgrößen gelten dann in echten mm
+                const g = obj.geometry.clone();
+                g.scale(obj.scale.x, obj.scale.y, obj.scale.z);
+                ['color', 'uv'].forEach(a => g.deleteAttribute && g.deleteAttribute(a));
+                sculptLoadGeometry(g);
+                g.dispose();
+                obj.scale.set(1, 1, 1);
+                obj.updateMatrixWorld();
+                // Kantenlinien während des Formens ausblenden (würden bei jedem Strich neu berechnet)
+                obj.children.filter(c => c.userData && c.userData.isFeatureEdge).forEach(c => obj.remove(c));
+                sculpt.undo = []; sculpt.capped = false;
+                document.getElementById('btnSculptUndo').disabled = true;
+                selectObjects([]);
+                transformControl.detach();
+                isSculptMode = true;
+                document.body.classList.add('sculpting');
+                controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;   // neben dem Objekt: drehen
+                // Startgröße passend zum Objekt
+                const size = new THREE.Vector3(); sculptToGeometry(false).boundingBox.getSize(size);
+                sculptSetSize(Math.round(Math.min(12, Math.max(2, Math.min(size.x, size.y, size.z) / 3)) * 2) / 2);
+                document.getElementById('sculptObjName').textContent = obj.userData.name || 'Objekt';
+                sculptSetMode(sculpt.mode);
+                sculptPanel.classList.add('on');
+                sculptShowCreased();
+                if (typeof setSheetTab === 'function') setSheetTab(null);
+                requestAnimationFrame(() => fitViewToObjects([obj]));   // Objekt groß ins Bild holen
+            });
+        }
+        function endSculpt(commit) {
+            if (!isSculptMode) return;
+            sculpt.stroke = null;
+            if (sculpt.ring) sculpt.ring.visible = false;
+            const obj = sculpt.obj;
+            const finish = () => {
+                isSculptMode = false;
+                document.body.classList.remove('sculpting');
+                sculptPanel.classList.remove('on');
+                controls.mouseButtons.LEFT = null;
+                controls.enabled = true;
+                if (commit) {
+                    sculptFlush();
+                    const idx = sculptToGeometry(false);
+                    let finalGeo = BufferGeometryUtils.toCreasedNormals(idx, THREE.MathUtils.degToRad(35));
+                    idx.dispose();
+                    if (obj.geometry !== sculpt.origGeo) obj.geometry.dispose();
+                    obj.geometry = finalGeo;
+                    obj.geometry.computeBoundingBox(); obj.geometry.computeBoundingSphere();
+                    // Fase/Rundung/Hohlraum sind jetzt Teil der Form; Kanten-Daten neu beginnen
+                    edgeStore.delete(obj);
+                    const ud = obj.userData;
+                    ud.edgeKeys = []; ud.bevelMode = 'none'; ud.shell = undefined; ud.multiColor = false; ud.activeEdges = undefined;
+                    ud.shapeType = 'sculpted';
+                    if (obj.material && obj.material.vertexColors) { obj.material.vertexColors = false; obj.material.needsUpdate = true; }
+                } else {
+                    if (obj.geometry !== sculpt.origGeo) obj.geometry.dispose();
+                    obj.geometry = sculpt.origGeo;
+                    obj.scale.copy(sculpt.origScale);
+                    obj.updateMatrixWorld();
+                }
+                sculpt.P = []; sculpt.T = []; sculpt.edges = new Map(); sculpt.undo = [];
+                refreshEdges(obj);
+                selectObjects([obj]);
+                updateObjectList();
+                if (commit && typeof saveState === 'function') saveState();
+                sculpt.obj = null; sculpt.origGeo = null;
+            };
+            if (commit) runBusy('Form wird übernommen …', finish); else finish();
+        }
+        document.getElementById('btnSculptTool').addEventListener('click', startSculpt);
+        document.getElementById('btnSculptDone').addEventListener('click', () => endSculpt(true));
+        document.getElementById('btnSculptCancel').addEventListener('click', () => endSculpt(false));
+        document.getElementById('btnSculptUndo').addEventListener('click', () => {
+            const snap = sculpt.undo.pop();
+            if (snap) { sculptRestore(snap); sculptShowCreased(); }
+            document.getElementById('btnSculptUndo').disabled = !sculpt.undo.length;
+        });
+        // Tastatur im Modellier-Modus (vor den allgemeinen Kürzeln)
+        window.addEventListener('keydown', (e) => {
+            if (!isSculptMode) return;
+            if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range') return;
+            const k = e.key;
+            if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); document.getElementById('btnSculptUndo').click(); }
+            else if (k === 'Escape') endSculpt(false);
+            else if (k === 'Enter') endSculpt(true);
+            else if (k === '[') sculptSetSize(sculpt.size - (sculpt.size > 10 ? 2 : 1));
+            else if (k === ']') sculptSetSize(sculpt.size + (sculpt.size >= 10 ? 2 : 1));
+            else if (k === 'Shift') { /* nur Umkehr */ return; }
+            else if (!(e.ctrlKey || e.metaKey)) return;
+            e.stopImmediatePropagation();
+        }, true);
+
         function animate() {
             requestAnimationFrame(animate);
             const shadowsOn = lightingMode === 'natural';
             interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
              
             stepFitAnimation();
+            sculptFlush();
             if (isAnimatingCamera) {
                 const progress = Math.min(1, (performance.now() - animStartTime) / animDuration);
                 const t = 1 - Math.pow(1 - progress, 3);
