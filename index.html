@@ -928,11 +928,16 @@
             <div class="flex flex-col gap-1.5 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Spiegeln</span>
                 <div class="flex gap-1.5">
-                    <button id="btnMirrorX" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Links ↔ rechts spiegeln (an der Objektmitte)">↔ Links/Rechts</button>
-                    <button id="btnMirrorZ" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Vorne ↔ hinten spiegeln (an der Objektmitte)">⇅ Vorne/Hinten</button>
-                    <button id="btnMirrorY" class="flex-1 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-1 rounded-lg cursor-pointer text-[11px] transition-colors" title="Oben ↔ unten spiegeln (an der Objektmitte)">↕ Oben/Unten</button>
+                    <button id="btnMirrorX" class="flex-1 min-w-0 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-0.5 rounded-lg cursor-pointer text-[10.5px] transition-colors" title="Links ↔ rechts spiegeln (an der Objektmitte)">↔ Links/Rechts</button>
+                    <button id="btnMirrorZ" class="flex-1 min-w-0 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-0.5 rounded-lg cursor-pointer text-[10.5px] transition-colors" title="Vorne ↔ hinten spiegeln (an der Objektmitte)">⇅ Vorne/Hinten</button>
+                    <button id="btnMirrorY" class="flex-1 min-w-0 bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-1.5 px-0.5 rounded-lg cursor-pointer text-[10.5px] transition-colors" title="Oben ↔ unten spiegeln (an der Objektmitte)">↕ Oben/Unten</button>
                 </div>
             </div>
+
+            <!-- AUSBLENDEN -->
+            <button id="btnHideSelection" class="w-full flex items-center justify-center gap-1.5 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold py-2 px-3 rounded-xl cursor-pointer text-xs transition-colors" title="Markierte Objekte ausblenden (H) – in der Objektliste mit 👁️ wieder einblenden">
+                <span>🚫</span><span id="btnHideSelectionLabel">Ausblenden</span>
+            </button>
 
             <!-- KANTEN-BEARBEITUNG -->
             <div id="bevelSection" data-single-only class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -1142,6 +1147,8 @@
             <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Modellieren (Tools):</span>
             <span>• Knete: über das Objekt streichen · Shift kehrt um</span>
             <span>• [ ] Pinselgröße · Strg+Z letzter Strich · Enter fertig</span>
+            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Ausblenden:</span>
+            <span>• H blendet die Auswahl aus · 👁️ in der Liste blendet ein</span>
         </div>
     </aside>
 
@@ -4583,6 +4590,20 @@
         document.getElementById('btnMirrorZ').addEventListener('click', () => mirrorSelection(2));
         document.getElementById('btnMirrorY').addEventListener('click', () => mirrorSelection(1));
 
+        // Markierte Objekte ausblenden (auch mehrere); Rückgängig mit Strg+Z, einblenden über 👁️ in der Liste
+        function hideSelection() {
+            const objs = selectedObjects.slice();
+            if (!objs.length) return;
+            objs.forEach(o => { o.visible = false; });
+            selectObjects([]);
+            updateObjectList();
+            if (typeof saveState === 'function') saveState();
+            showToast(objs.length === 1
+                ? `„${objs[0].userData.name || 'Objekt'}“ ausgeblendet – in der Objektliste mit 👁️ wieder einblenden.`
+                : `${objs.length} Objekte ausgeblendet – in der Objektliste mit 👁️ wieder einblenden.`);
+        }
+        document.getElementById('btnHideSelection').addEventListener('click', hideSelection);
+
         function updateHoleUI() {
             if (!selectedObjects.length) return;
             const sel = selectedObjects.find(o => !o.userData.isHole) || selectedObjects[0];
@@ -6591,6 +6612,7 @@
                 propertiesPanel.classList.remove('hidden', 'multi-select');
                 propertiesPanel.classList.add('flex');
                 propertiesTitle.textContent = 'Form-Eigenschaften';
+                document.getElementById('btnHideSelectionLabel').textContent = 'Ausblenden';
                 objectColorInput.value = '#' + sel.userData.baseColor.toString(16).padStart(6, '0');
                 updateHoleUI();
                 updateBevelUI();
@@ -6603,6 +6625,7 @@
                 propertiesPanel.classList.remove('hidden');
                 propertiesPanel.classList.add('flex', 'multi-select');
                 propertiesTitle.textContent = `Eigenschaften · ${selectedObjects.length} Objekte`;
+                document.getElementById('btnHideSelectionLabel').textContent = `${selectedObjects.length} Objekte ausblenden`;
                 const firstSolid = selectedObjects.find(o => !o.userData.isHole) || selectedObjects[0];
                 objectColorInput.value = '#' + (firstSolid.userData.baseColor ?? 0x0066f5).toString(16).padStart(6, '0');
                 updateHoleUI();
@@ -7914,6 +7937,12 @@
             if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault();
                 if (btnObjectSnap) btnObjectSnap.click();
+            }
+
+            if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey && selectedObjects.length) {
+                e.preventDefault();
+                hideSelection();
+                return;
             }
 
             if (e.key.toLowerCase() === 'k' && !e.ctrlKey && !e.metaKey) {
