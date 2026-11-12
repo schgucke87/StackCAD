@@ -7616,7 +7616,8 @@
             if (btnPasteTop) btnPasteTop.disabled = false;
         }
 
-        function pasteClipboard() {
+        // offset: eingefügte Kopie um einen Rasterschritt versetzen (Einfügen); beim Duplizieren nicht
+        function pasteClipboard(offset = true) {
             if (clipboard.length === 0) return;
              
             const newSelection = [];
@@ -7624,8 +7625,10 @@
              
             clipboard.forEach(obj => {
                 const pastedObj = deepCloneCADObject(obj);
-                pastedObj.position.x = snapToGrid(pastedObj.position.x + currentGridStep, currentGridStep);
-                pastedObj.position.z = snapToGrid(pastedObj.position.z + currentGridStep, currentGridStep);
+                if (offset === true) {
+                    pastedObj.position.x = snapToGrid(pastedObj.position.x + currentGridStep, currentGridStep);
+                    pastedObj.position.z = snapToGrid(pastedObj.position.z + currentGridStep, currentGridStep);
+                }
                 pastedObj.updateMatrixWorld();
                 refreshEdges(pastedObj);
                  
@@ -7640,13 +7643,18 @@
             if (typeof saveState === 'function') saveState();
         }
 
+        // Duplikat bleibt genau an Ort und Stelle (markiert, zum Weiterschieben); die Zwischenablage bleibt erhalten
         function duplicateSelected() {
+            if (!selectedObjects.length) return;
+            const savedClipboard = clipboard;
             copySelected();
-            pasteClipboard();
+            pasteClipboard(false);
+            clipboard = savedClipboard;
+            if (btnPasteTop) btnPasteTop.disabled = clipboard.length === 0;
         }
 
         if (btnCopyTop) btnCopyTop.addEventListener('click', copySelected);
-        if (btnPasteTop) btnPasteTop.addEventListener('click', pasteClipboard);
+        if (btnPasteTop) btnPasteTop.addEventListener('click', () => pasteClipboard());
         if (btnDuplicateTop) btnDuplicateTop.addEventListener('click', duplicateSelected);
 
         function groupSelectedObjects() {
