@@ -42,7 +42,8 @@ register_shutdown_function(function () {
 const PROJECT_DIR  = __DIR__ . '/projects';
 const FAVORITE_DIR  = __DIR__ . '/Favoriten';
 const GENERATOR_DIR = __DIR__ . '/Generatoren';
-const MAX_BYTES   = 20 * 1024 * 1024; // 20 MB pro Projekt
+const MAX_BYTES   = 1024 * 1024 * 1024; // 1 GB pro Projekt (große Projekte werden gestreamt, siehe saveStreamed)
+const DECODE_LIMIT = 32 * 1024 * 1024;  // bis zu dieser Größe wird das JSON vollständig geprüft
 
 function respond(int $status, $data): void
 {
@@ -81,6 +82,89 @@ function ensureDir(string $dir): void
     }
 }
 
+/** Hinweis, wenn der Body leer ankommt, obwohl Daten gesendet wurden (Grenze von Webserver/PHP). */
+function bodyTooLargeForPhp(): void
+{
+    $len = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+    respond(413, ['error' => 'Die Daten (' . round($len / 1048576, 1) . ' MB) kamen nicht bei api.php an – '
+        . 'vermutlich verwirft der Webserver oder PHP so große Anfragen. Siehe README, Abschnitt „Große Projekte“.']);
+}
+
+/**
+ * Speichert den Request-Body stückweise in eine Datei, ohne ihn komplett in den Speicher zu laden.
+ * Liefert den Anfang der Daten (für Name/Prüfung). Kleine Projekte werden zusätzlich vollständig als JSON geprüft.
+ */
+function saveStreamed(string $target): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        respond(405, ['error' => 'POST erforderlich']);
+    }
+    @set_time_limit(300);
+    $in = fopen('php://input', 'rb');
+    $tmp = @tempnam(dirname($target), 'upload_');
+    $out = $tmp ? @fopen($tmp, 'wb') : false;
+    if (!$in || !$out) {
+        respond(500, ['error' => 'Temporäre Datei konnte nicht angelegt werden']);
+    }
+    $total = 0;
+    $head = '';
+    $tail = '';
+    while (!feof($in)) {
+        $chunk = fread($in, 1048576);
+        if ($chunk === false || $chunk === '') {
+            break;
+        }
+        $total += strlen($chunk);
+        if ($total > MAX_BYTES) {
+            fclose($out); @unlink($tmp);
+            respond(413, ['error' => 'Daten zu groß (über ' . (MAX_BYTES / 1048576) . ' MB)']);
+        }
+        if (strlen($head) < 65536) {
+            $head .= substr($chunk, 0, 65536 - strlen($head));
+        }
+        $tail = substr($tail . $chunk, -64);
+        if (fwrite($out, $chunk) === false) {
+            fclose($out); @unlink($tmp);
+            respond(500, ['error' => 'Speichern fehlgeschlagen (Speicherplatz?)']);
+        }
+    }
+    fclose($out);
+    if ($total === 0) {
+        @unlink($tmp);
+        if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            bodyTooLargeForPhp();
+        }
+        respond(400, ['error' => 'Keine Daten empfangen']);
+    }
+    // Grundprüfung: ein StackCAD-Projekt ist ein JSON-Objekt mit "objects"
+    $ok = ltrim($head)[0] === '{' && substr(rtrim($tail), -1) === '}';
+    if ($ok && $total <= DECODE_LIMIT) {
+        $data = json_decode((string)file_get_contents($tmp), true);
+        $ok = is_array($data) && isset($data['objects']) && is_array($data['objects']);
+    }
+    if (!$ok) {
+        @unlink($tmp);
+        respond(400, ['error' => 'Ungültige Daten']);
+    }
+    if (!@rename($tmp, $target)) {
+        @unlink($tmp);
+        respond(500, ['error' => 'Speichern fehlgeschlagen']);
+    }
+    return $head;
+}
+
+/** Projektname aus dem Anfang der Daten (StackCAD schreibt "name" ganz vorne). */
+function nameFromHead(string $head): string
+{
+    if (preg_match('/^\s*\{.{0,200}?"name"\s*:\s*("(?:[^"\\\\]|\\\\.){0,1000}")/s', $head, $m)) {
+        $name = json_decode($m[1]);
+        if (is_string($name) && trim($name) !== '') {
+            return $name;
+        }
+    }
+    return 'Unbenannt';
+}
+
 /** Liest den JSON-Body eines POST-Requests und prüft die Grundstruktur. */
 function readJsonBody(): array
 {
@@ -90,6 +174,9 @@ function readJsonBody(): array
     $raw = file_get_contents('php://input', false, null, 0, MAX_BYTES + 1);
     if ($raw === false || strlen($raw) > MAX_BYTES) {
         respond(413, ['error' => 'Daten zu groß']);
+    }
+    if ($raw === '' && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        bodyTooLargeForPhp();
     }
     $data = json_decode($raw, true);
     if (!is_array($data) || !isset($data['objects']) || !is_array($data['objects'])) {
@@ -200,10 +287,12 @@ switch ($action) {
     // ---------------- Projekte ----------------
     case 'save':
         ensureDir(PROJECT_DIR);
-        $body     = readJsonBody();
-        $name     = is_string($body['data']['name'] ?? null) ? $body['data']['name'] : 'Unbenannt';
-        $filename = safeFilename($name);
-        if (file_put_contents(PROJECT_DIR . '/' . $filename, $body['raw'], LOCK_EX) === false) {
+        // erst in eine temporäre Datei streamen, dann unter dem Projektnamen ablegen
+        $tmpTarget = PROJECT_DIR . '/.upload_' . bin2hex(random_bytes(6)) . '.part';
+        $head      = saveStreamed($tmpTarget);
+        $filename  = safeFilename(nameFromHead($head));
+        if (!@rename($tmpTarget, PROJECT_DIR . '/' . $filename)) {
+            @unlink($tmpTarget);
             respond(500, ['error' => 'Speichern fehlgeschlagen']);
         }
         respond(200, ['success' => true, 'filename' => $filename]);

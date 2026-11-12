@@ -2831,6 +2831,20 @@
             return pure;
         }
 
+        // Geometrie-Zahlen beim Speichern runden: Punkte/Normalen auf 0,0001 (mm), Farben auf 0,001.
+        // Statt z. B. 12.345678901234567 steht dann 12.3457 in der Datei – das spart grob die Hälfte
+        // bis zwei Drittel der Dateigröße und liegt weit unter jeder Druckgenauigkeit.
+        function compactGeometryJSON(node, key) {
+            if (Array.isArray(node)) { node.forEach(n => compactGeometryJSON(n, key)); return; }
+            if (!node || typeof node !== 'object') return;
+            if (typeof node.itemSize === 'number' && Array.isArray(node.array) && /Float/.test(node.type || '')) {
+                const f = key === 'color' ? 1e3 : 1e4, a = node.array;
+                for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * f) / f || 0;
+                return;
+            }
+            for (const k in node) compactGeometryJSON(node[k], k);
+        }
+
         function serializeCleanObject(obj) {
             const featureEdges = obj.children.filter(c => c.userData && c.userData.isFeatureEdge);
             featureEdges.forEach(e => obj.remove(e));
@@ -2871,6 +2885,7 @@
             obj.userData = cleanUserData;
 
             const json = obj.toJSON();
+            compactGeometryJSON(json, null);
 
             obj.geometry = origGeo;
             obj.userData = origUserData;
@@ -3157,6 +3172,7 @@
                 return true;
             } catch (err) {
                 console.error('Speichern auf dem Server fehlgeschlagen:', err);
+                showToast('Speichern auf dem Server fehlgeschlagen: ' + err.message);
                 updateSaveStatus('Speichern fehlgeschlagen');
                 saveStatusEl.title = err.message;
                 setTimeout(() => { saveStatusEl.title = ''; updateSaveStatus(); }, 8000);

@@ -81,6 +81,19 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
   [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) 0.0.18 – Boolesche Operationen
 - [Tailwind CSS](https://tailwindcss.com) (Play-CDN) – Oberfläche
 
+## Große Projekte
+
+Projekte werden kompakt gespeichert (Koordinaten auf 0,0001 mm gerundet). `api.php` nimmt Projekte bis
+**1 GB** an und schreibt sie stückweise auf die Platte – dafür reicht das übliche PHP-Speicherlimit.
+Kommt trotzdem „Daten zu groß“ bzw. „kamen nicht bei api.php an“, begrenzt meist der **Webserver**:
+
+- **Nginx:** im `server`- oder `location`-Block `client_max_body_size 1024m;` (Standard: nur 1 MB)
+- **Apache:** `LimitRequestBody 0` (unbegrenzt) in der Konfiguration bzw. `.htaccess`, falls gesetzt
+- **PHP-FPM / Hoster:** ggf. `max_execution_time` erhöhen (Upload dauert bei langsamer Leitung);
+  in vielen Hosting-Paketen gibt es dafür eine `.user.ini` oder eine Einstellung im Kundenmenü.
+
+Die genaue Fehlermeldung zeigt StackCAD nach einem fehlgeschlagenen Speichern unten am Bildschirm an.
+
 ## Hinweise
 
 - `api.php` hat keine Anmeldung. Öffentlich nur hinter einem Zugriffsschutz betreiben.
