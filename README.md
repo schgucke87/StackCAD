@@ -27,6 +27,10 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL/OBJ, SVG (extrudiert), PNG/JPG (Relief) |
 | **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |
 
+**Achsen beim Import/Export:** STL- und OBJ-Dateien werden wie in CAD-Programmen und Slicern üblich mit
+**Z nach oben** gelesen und geschrieben (StackCAD selbst arbeitet intern mit Y nach oben und rechnet um).
+Ein Teil liegt im Slicer also so, wie es auf der Arbeitsfläche steht; die Vorderseite zeigt nach −Y.
+
 **Werkzeuge (Reiter „Tools“):** „Fläche skizzieren“ und „Hohl machen (Gehäuse)“ – macht das
 ausgewählte Objekt mit einstellbarer Wandstärke hohl, wahlweise geschlossen, oben oder unten offen.
 Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung kombinieren.

@@ -3215,6 +3215,12 @@
                 featureEdges.forEach(e => obj.add(e));
             });
 
+            // StackCAD rechnet mit Y nach oben, Slicer/CAD erwarten Z nach oben (vorne = -Y)
+            const zUp = new THREE.Group();
+            zUp.rotation.x = Math.PI / 2;
+            [...exportScene.children].forEach(c => zUp.add(c));
+            exportScene.add(zUp);
+            exportScene.updateMatrixWorld(true);
             const result = exporter.parse(exportScene);
             const blob = new Blob([result], { type: 'text/plain' });
             const url = URL.createObjectURL(blob);
@@ -3267,6 +3273,7 @@
                         const loader = new STLLoader();
                         try {
                             const geometry = loader.parse(contents);
+                            geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben (StackCAD)
                             geometry.computeVertexNormals();
                             geometry.center();
                             addObject(geometry, 'imported_stl');
@@ -3287,6 +3294,7 @@
                                 if (child.isMesh) {
                                     child.updateMatrixWorld();
                                     child.geometry.applyMatrix4(child.matrixWorld);
+                                    child.geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben
                                     if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
                                     
                                     const attrs = Object.keys(child.geometry.attributes);
