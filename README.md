@@ -92,6 +92,9 @@ richtigen Typen aus und komprimiert die Übertragung. Bei PHP-FPM/FastCGI (die m
 stattdessen die Werte aus `.user.ini`. Beide Dateien beginnen mit einem Punkt – beim Hochladen per FTP
 darauf achten, dass versteckte Dateien mit übertragen werden.
 
+**NGINX mit Docker-Image `richarvey/nginx-php-fpm` (z. B. Unraid):** fertige Konfiguration und Anleitung
+in `server/nginx-php-fpm/` (Umgebungsvariablen für PHP, `conf/nginx/` für die Upload-Grenze).
+
 Kommt trotzdem „Daten zu groß“ bzw. „kamen nicht bei api.php an“, begrenzt meist der **Webserver**:
 
 - **Nginx:** im `server`- oder `location`-Block `client_max_body_size 1024m;` (Standard: nur 1 MB)
