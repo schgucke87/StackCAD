@@ -9,18 +9,18 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v1';
+const VERSION = 'stackcad-v2';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './appicons/icon.svg',
+  './appicons/icon-192.png',
+  './appicons/icon-512.png',
+  './appicons/icon-maskable-512.png',
+  './appicons/apple-touch-icon.png'
 ];
 const CDN_HOSTS = ['unpkg.com', 'cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
 

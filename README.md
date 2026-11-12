@@ -72,7 +72,8 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 | `projects/`   | Gespeicherte Projekte (JSON)                                |
 | `Generatoren/` | Generator-Plugins (JavaScript), siehe `Generatoren/README.md` |
 | `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
-| `manifest.webmanifest`, `sw.js`, `icons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
+| `manifest.webmanifest`, `sw.js`, `appicons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
+| `.htaccess`, `.user.ini` | Server-Einstellungen für Apache bzw. PHP (große Projekte, Sicherheit, Cache) |
 
 ## Abhängigkeiten (per CDN geladen)
 
@@ -85,6 +86,12 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 
 Projekte werden kompakt gespeichert (Koordinaten auf 0,0001 mm gerundet). `api.php` nimmt Projekte bis
 **1 GB** an und schreibt sie stückweise auf die Platte – dafür reicht das übliche PHP-Speicherlimit.
+**Apache:** Die mitgelieferte `.htaccess` erlaubt Anfragen bis 1 GB, setzt bei PHP als Apache-Modul die
+nötigen PHP-Werte, sperrt Verzeichnis-Listings und interne Dateien, liefert die Web-App-Dateien mit den
+richtigen Typen aus und komprimiert die Übertragung. Bei PHP-FPM/FastCGI (die meisten Hoster) gelten
+stattdessen die Werte aus `.user.ini`. Beide Dateien beginnen mit einem Punkt – beim Hochladen per FTP
+darauf achten, dass versteckte Dateien mit übertragen werden.
+
 Kommt trotzdem „Daten zu groß“ bzw. „kamen nicht bei api.php an“, begrenzt meist der **Webserver**:
 
 - **Nginx:** im `server`- oder `location`-Block `client_max_body_size 1024m;` (Standard: nur 1 MB)

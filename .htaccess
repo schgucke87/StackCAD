@@ -1,0 +1,76 @@
+# =============================================================================
+# StackCAD – Apache-Einstellungen
+# Alles ist in <IfModule> verpackt: Fehlt ein Modul, wird der Block einfach
+# ignoriert (kein "500 Internal Server Error").
+# =============================================================================
+
+# Keine Verzeichnis-Listings (z. B. von projects/ oder Favoriten/)
+Options -Indexes
+
+# -----------------------------------------------------------------------------
+# Große Projekte: Größe einer Anfrage (Speichern auf dem Server) bis 1 GB erlauben.
+# Muss zur Grenze in api.php passen (MAX_BYTES). 0 = unbegrenzt.
+# -----------------------------------------------------------------------------
+LimitRequestBody 1073741824
+
+# PHP als Apache-Modul (mod_php): Einstellungen direkt hier setzen.
+# Bei PHP-FPM/FastCGI greifen diese Zeilen nicht – dafür gibt es die Datei .user.ini.
+<IfModule mod_php.c>
+    php_value max_execution_time 300
+    php_value max_input_time 300
+    php_value memory_limit 256M
+    php_value post_max_size 1100M
+    php_value upload_max_filesize 1100M
+</IfModule>
+<IfModule mod_php7.c>
+    php_value max_execution_time 300
+    php_value max_input_time 300
+    php_value memory_limit 256M
+    php_value post_max_size 1100M
+    php_value upload_max_filesize 1100M
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Nicht öffentlich: halbfertige Uploads, versteckte Dateien, Hinweise
+# -----------------------------------------------------------------------------
+<FilesMatch "(\.part|^upload_.*|^\..*|\.md)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+# -----------------------------------------------------------------------------
+# Installierbare Web-App: richtige Dateitypen
+# -----------------------------------------------------------------------------
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType text/javascript .js .mjs
+    AddType image/svg+xml .svg
+    AddCharset utf-8 .html .js .json .webmanifest
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Zwischenspeichern im Browser
+# App-Dateien und Daten immer frisch prüfen (Updates kommen sofort an),
+# Icons dürfen länger im Cache bleiben.
+# -----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    <FilesMatch "(index\.html|sw\.js|manifest\.webmanifest|api\.php|\.json)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.(png|svg)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    # Der Service Worker darf die ganze App steuern
+    <Files "sw.js">
+        Header set Service-Worker-Allowed "./"
+    </Files>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# Komprimiert übertragen (spart bei großen Projekten viel Ladezeit)
+# -----------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
