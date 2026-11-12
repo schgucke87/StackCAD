@@ -226,9 +226,194 @@
         body.phone #toggleDarkModeBtn { display: none !important; }
         body.compact header .font-black > span:last-child { display: none !important; }
         body.compact #touchHint { display: none; }
+
+        /* ===== Startbildschirm & Ladeanzeige (reines CSS, wirkt auch bevor Tailwind geladen ist) ===== */
+        #bootSplash {
+            position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; background: #0f172a; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; text-align: center; padding: 24px;
+            transition: opacity .35s ease;
+        }
+        #bootSplash.done { opacity: 0; pointer-events: none; }
+        #bootSplash svg { width: 92px; height: 70px; animation: bootBob 1.6s ease-in-out infinite; }
+        @keyframes bootBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        #bootSplash .title { font-weight: 900; letter-spacing: .12em; font-size: 18px; }
+        #bootSplash .msg { font-size: 13px; color: #94a3b8; min-height: 18px; }
+        #bootSplash .track { width: 180px; height: 4px; border-radius: 4px; background: #1e293b; overflow: hidden; position: relative; }
+        #bootSplash .track::after, #netBar::after {
+            content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
+            background: linear-gradient(90deg, transparent, #3b82f6, #60a5fa, transparent);
+            animation: netSlide 1.1s ease-in-out infinite;
+        }
+        @keyframes netSlide { 0% { left: -40%; } 100% { left: 100%; } }
+        #bootSplash button { display: none; margin-top: 4px; padding: 8px 16px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+        #bootSplash.slow button { display: inline-block; }
+
+        #netBar { position: fixed; left: 0; right: 0; top: 0; height: 3px; z-index: 90; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s; }
+        #netBar.on { opacity: 1; }
+        #netBadge {
+            position: fixed; left: 50%; top: calc(var(--header-h, 48px) + 10px); transform: translateX(-50%); z-index: 60;
+            display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 9999px;
+            background: rgba(15,23,42,.92); color: #e2e8f0; font: 600 12px system-ui, -apple-system, sans-serif;
+            box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap;
+            max-width: calc(100vw - 24px);
+        }
+        #netBadge.on { opacity: 1; }
+        #netBadge .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #60a5fa; animation: netSpin .8s linear infinite; flex: none; }
+        #netBadge.offline .spin { animation: none; border: 0; width: auto; height: auto; }
+        #netBadge.offline { background: rgba(185,28,28,.94); }
+        #netBadge .slow { color: #fbbf24; font-weight: 500; }
+        #netBadge .txt { overflow: hidden; text-overflow: ellipsis; }
+        @keyframes netSpin { to { transform: rotate(360deg); } }
+        body.compact #netBadge { top: auto; bottom: calc(var(--tabbar-h, 60px) + 12px); }
+        body.compact #mobileSheet.open ~ #netBadge, body.compact.sheet-open #netBadge { bottom: calc(var(--tabbar-h, 60px) + 12px); }
     </style>
 </head>
 <body class="antialiased text-slate-100 transition-colors duration-200">
+
+    <!-- STARTBILDSCHIRM: sichtbar, bis die Bibliotheken (three.js usw.) geladen sind -->
+    <div id="bootSplash" role="status" aria-live="polite">
+        <svg viewBox="66 116 380 286" aria-hidden="true">
+            <path d="M256 392 L436 300 L256 208 L76 300 Z" fill="#fff" opacity="0.15"/>
+            <g transform="translate(176 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
+            <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
+            <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
+        </svg>
+        <div class="title">STACKCAD</div>
+        <div class="track"></div>
+        <div class="msg" id="bootMsg">Wird geladen …</div>
+        <button type="button" onclick="location.reload()">Neu laden</button>
+    </div>
+    <div id="netBar"></div>
+    <div id="netBadge" role="status" aria-live="polite"><span class="spin"></span><span class="txt"></span></div>
+
+    <script>
+    // ===== Ladeanzeige für Hintergrund-Ladevorgänge =====
+    // Zählt laufende fetch()-Anfragen (Server, Generatoren, Schriften …) und zeigt nach kurzer Verzögerung
+    // einen Balken oben plus einen Hinweis, was gerade geladen wird. So sieht man bei langsamem Netz,
+    // dass nichts hängt. Läuft als normales Skript, damit es vor dem eigentlichen Programm aktiv ist.
+    (function () {
+        const SHOW_AFTER = 300, SLOW_AFTER = 6000;
+        const jobs = new Map();
+        let nextId = 1, showTimer = null, slowTimer = null, offline = !navigator.onLine;
+        const bar = () => document.getElementById('netBar');
+        const badge = () => document.getElementById('netBadge');
+
+        function labelFor(url, method) {
+            let u;
+            try { u = new URL(url, location.href); } catch (e) { return 'Lädt …'; }
+            const a = u.searchParams.get('action') || '';
+            if (/api\.php$/.test(u.pathname)) {
+                if (method === 'POST' && a.startsWith('fav')) return 'Favorit wird gespeichert …';
+                if (method === 'POST') return 'Projekt wird gespeichert …';
+                if (a === 'list') return 'Projektliste wird geladen …';
+                if (a === 'fav_list') return 'Favoriten werden geladen …';
+                if (a === 'fav_get') return 'Favorit wird geladen …';
+                if (a.includes('delete')) return 'Wird gelöscht …';
+                if (a === 'gen_list') return 'Verbindung zum Server …';
+                return 'Server …';
+            }
+            if (/\/projects\//.test(u.pathname)) return 'Projekt wird geladen …';
+            if (/\/Generatoren\//.test(u.pathname)) return 'Generatoren werden geladen …';
+            if (/fonts\//.test(u.pathname)) return 'Schrift wird geladen …';
+            if (u.origin !== location.origin) return 'Bibliothek wird geladen …';
+            return 'Lädt …';
+        }
+
+        function render() {
+            const b = badge(), nb = bar();
+            if (!b || !nb) return;
+            const visible = jobs.size > 0 && !showTimer;
+            nb.classList.toggle('on', visible);
+            if (offline && jobs.size === 0) {
+                b.className = 'on offline';
+                b.querySelector('.spin').textContent = '📡';
+                b.querySelector('.txt').innerHTML = 'Offline – Server-Funktionen nicht verfügbar';
+                return;
+            }
+            b.querySelector('.spin').textContent = '';
+            b.className = visible ? 'on' : '';
+            if (!visible) return;
+            const list = [...jobs.values()];
+            const newest = list[list.length - 1];
+            const slow = list.some(j => performance.now() - j.t0 > SLOW_AFTER);
+            let txt = newest.label;
+            if (list.length > 1) txt += ` (${list.length})`;
+            b.querySelector('.txt').innerHTML = '';
+            b.querySelector('.txt').append(document.createTextNode(txt));
+            if (slow) {
+                const sl = document.createElement('span');
+                sl.className = 'slow';
+                sl.textContent = offline ? ' · offline' : ' · langsame Verbindung';
+                b.querySelector('.txt').append(sl);
+            }
+        }
+
+        function start(label) {
+            const id = nextId++;
+            jobs.set(id, { label, t0: performance.now() });
+            if (jobs.size === 1) {
+                clearTimeout(showTimer);
+                showTimer = setTimeout(() => { showTimer = null; render(); }, SHOW_AFTER);
+                clearInterval(slowTimer);
+                slowTimer = setInterval(render, 1000);
+            }
+            render();
+            return id;
+        }
+        function end(id) {
+            jobs.delete(id);
+            if (jobs.size === 0) { clearTimeout(showTimer); showTimer = null; clearInterval(slowTimer); slowTimer = null; }
+            render();
+        }
+
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+            const id = start(labelFor(url, method));
+            let p;
+            try { p = origFetch(input, init); } catch (e) { end(id); throw e; }
+            // Ende erst, wenn auch der Inhalt gelesen ist – so zählt die ganze Übertragung
+            return p.then(res => {
+                if (!res.body || !res.clone) { end(id); return res; }
+                const c = res.clone();
+                c.arrayBuffer().then(() => end(id), () => end(id));
+                return res;
+            }, err => { end(id); throw err; });
+        };
+
+        // Für Ladevorgänge ohne fetch (z. B. import() von Generatoren)
+        window.netActivity = {
+            track(promise, label) {
+                const id = start(label || 'Lädt …');
+                return Promise.resolve(promise).finally(() => end(id));
+            }
+        };
+
+        window.addEventListener('online', () => { offline = false; render(); });
+        window.addEventListener('offline', () => { offline = true; render(); });
+        document.addEventListener('DOMContentLoaded', render);
+
+        // Startbildschirm: Hinweise bei langsamem Laden, ausblenden sobald das Programm läuft
+        const t0 = Date.now();
+        const bootTimer = setInterval(() => {
+            const el = document.getElementById('bootSplash');
+            if (!el || window.__stackcadReady) { clearInterval(bootTimer); return; }
+            const s = (Date.now() - t0) / 1000, msg = document.getElementById('bootMsg');
+            if (!navigator.onLine) { msg.textContent = 'Keine Internetverbindung – die Bibliotheken können nicht geladen werden.'; el.classList.add('slow'); }
+            else if (s > 25) { msg.textContent = 'Das dauert ungewöhnlich lange. Verbindung prüfen und neu laden.'; el.classList.add('slow'); }
+            else if (s > 6) msg.textContent = `Langsame Verbindung – lädt noch (${Math.round(s)} s) …`;
+            else if (s > 2) msg.textContent = '3D-Bibliotheken werden geladen …';
+        }, 500);
+        window.__hideBootSplash = function () {
+            window.__stackcadReady = true;
+            const el = document.getElementById('bootSplash');
+            if (!el) return;
+            el.classList.add('done');
+            setTimeout(() => el.remove(), 400);
+        };
+    })();
+    </script>
 
     <!-- OBERE TOOLBAR (KOMPAKT & ZUSAMMENGERÜCKT) -->
     <header class="absolute top-0 left-0 right-0 bg-[#0066f5] dark:bg-slate-900 dark:border-b dark:border-slate-800 text-white z-20 shadow-md transition-colors duration-200">
@@ -1251,7 +1436,7 @@
                 if (!/^[A-Za-z0-9_-]+\.js$/.test(filename)) return { filename, error: 'ungültiger Dateiname' };
                 try {
                     const url = new URL(GENERATOR_DIR + filename + '?v=' + (f.mtime || Date.now()), location.href);
-                    const mod = await import(url.href);
+                    const mod = await window.netActivity.track(import(url.href), 'Generatoren werden geladen …');
                     return { filename, plugin: validatePlugin(mod.default, filename) };
                 } catch (err) {
                     console.error(`Generator ${filename} fehlerhaft:`, err);
@@ -7974,6 +8159,7 @@
         }
 
         animate();
+        if (window.__hideBootSplash) window.__hideBootSplash();
         updateTransformModeUI('free');
         saveState();
         markClean(null);
