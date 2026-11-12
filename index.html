@@ -7479,19 +7479,29 @@
         let redoStack = [];
         const MAX_HISTORY = 30;
 
+        // Rückgängig-Schritte teilen sich unveränderte Geometrien, statt sie jedes Mal zu kopieren.
+        // Das ist sicher, weil Geometrien in StackCAD nie direkt verändert, sondern immer ersetzt werden
+        // (Fase, Spiegeln, Gruppieren … erzeugen neue Geometrien). Früher lag die ganze Szene bis zu 30× im
+        // Speicher, bei großen Projekten lief der Browser dadurch voll.
+        function cloneUserDataForHistory(ud) {
+            const out = {};
+            for (const k in ud) {
+                const v = ud[k];
+                if (k === 'groupChildren' && Array.isArray(v)) out[k] = v.map(c => cloneObjectDeepForHistory(c));
+                else if (v && (v.isMatrix4 || v.isVector3 || v.isQuaternion || v.isColor)) out[k] = v.clone();
+                else if (v && (v.isBufferGeometry || v.isObject3D)) out[k] = v;                       // geteilt
+                else if (Array.isArray(v) && v.length && v[0] && (v[0].isBufferGeometry || v[0].isObject3D)) out[k] = v;   // z. B. splitParts
+                else if (v && typeof v === 'object') { try { out[k] = JSON.parse(JSON.stringify(v)); } catch (e) { out[k] = v; } }
+                else if (v !== undefined && typeof v !== 'function') out[k] = v;
+            }
+            return out;
+        }
+
         function cloneObjectDeepForHistory(obj) {
-            const clone = obj.clone();
-            if (obj.geometry) clone.geometry = obj.geometry.clone();
+            const clone = obj.clone();                       // teilt die Geometrie (wird nie direkt verändert)
+            if (obj.geometry) clone.geometry = obj.geometry;
             if (obj.material) clone.material = obj.material.clone();
-            clone.userData = JSON.parse(JSON.stringify(obj.userData || {}));
-             
-            if (obj.userData.initialGroupMatrixInverse) {
-                clone.userData.initialGroupMatrixInverse = obj.userData.initialGroupMatrixInverse.clone();
-            }
-            if (obj.userData.groupChildren) {
-                clone.userData.groupChildren = obj.userData.groupChildren.map(c => cloneObjectDeepForHistory(c));
-            }
-            if (obj.userData.splitParts) clone.userData.splitParts = obj.userData.splitParts; // Geometrien, nicht JSON
+            clone.userData = cloneUserDataForHistory(obj.userData || {});
             shareEdgeData(obj, clone);
             return clone;
         }
