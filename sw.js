@@ -1,0 +1,89 @@
+/*
+ * StackCAD – Service Worker (installierbare Web-App, Offline-Start)
+ *
+ * Strategie:
+ *  - App-Dateien (index.html, Manifest, Icons, Generatoren): erst Netz, bei Ausfall aus dem Cache
+ *    → Updates auf dem Server kommen sofort an, offline startet die zuletzt geladene Version.
+ *  - Bibliotheken von CDNs (three.js, three-bvh-csg, Tailwind): aus dem Cache, im Hintergrund aktualisieren.
+ *  - api.php, projects/ und Favoriten/: nie cachen (immer aktuelle Daten vom Server).
+ *
+ * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
+ */
+const VERSION = 'stackcad-v1';
+const APP_CACHE = VERSION + '-app';
+const CDN_CACHE = VERSION + '-cdn';
+const PRECACHE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png'
+];
+const CDN_HOSTS = ['unpkg.com', 'cdn.tailwindcss.com', 'cdn.jsdelivr.net'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(APP_CACHE)
+      .then((cache) => Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+function isLiveData(url) {
+  return /\/api\.php$/.test(url.pathname) || /\/(projects|Favoriten)\//.test(url.pathname);
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(APP_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    if (cached) return cached;
+    if (request.mode === 'navigate') {
+      const shell = await cache.match('./index.html');
+      if (shell) return shell;
+    }
+    throw err;
+  }
+}
+
+async function cacheFirstRefresh(event) {
+  const cache = await caches.open(CDN_CACHE);
+  const cached = await cache.match(event.request);
+  const refresh = fetch(event.request)
+    .then((response) => {
+      // auch undurchsichtige Antworten (Skripte ohne CORS) dürfen in den Cache
+      if (response && (response.ok || response.type === 'opaque')) cache.put(event.request, response.clone());
+      return response;
+    })
+    .catch(() => null);
+  if (cached) { event.waitUntil(refresh); return cached; }
+  const response = await refresh;
+  return response || Response.error();
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin === self.location.origin) {
+    if (isLiveData(url)) return;                 // Server-Daten nie aus dem Cache
+    event.respondWith(networkFirst(request));
+  } else if (CDN_HOSTS.includes(url.hostname)) {
+    event.respondWith(cacheFirstRefresh(event));
+  }
+});

@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>StackCAD Web</title>
+    <!-- Installierbare Web-App -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0066f5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="StackCAD">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -124,6 +133,99 @@
         #propertiesPanel.multi-select [data-single-only] { display: none !important; }
         #propertiesPanel:not(.multi-select) [data-multi-only] { display: none !important; }
         .collapsible.collapsed .collapse-chevron { transform: rotate(-90deg); }
+
+        /* ===== Touch-Geräte: größere Bedienelemente, Hover-Elemente immer sichtbar ===== */
+        .touch-only { display: none !important; }
+        @media (pointer: coarse) {
+            .touch-only { display: flex !important; }
+            .tb-btn { min-height: 38px; padding-left: 10px; padding-right: 10px; }
+            .menu-item { padding-top: 10px !important; padding-bottom: 10px !important; }
+            #editPanel .grid > button { height: 40px; font-size: 16px; }
+            #propertiesPanel button, #shapePickerPanel > .flex > button { min-height: 38px; }
+            #propertiesPanel select, #settingsBar select { min-height: 36px; }
+            #settingsBar button { min-height: 36px; }
+            #objectListContent > div { min-height: 44px; }
+            [class*="group-hover:opacity-100"] { opacity: 1 !important; }
+            #standardColorsGrid > *, #projectColorsGrid > * { min-width: 28px; min-height: 28px; }
+        }
+        header { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+        /* ===== Kompakte Ansicht (Tablet hochkant / Smartphone): Reiterleiste unten + Blatt ===== */
+        #mobileTabbar, #mobileSheet { display: none; }
+        body.compact #mobileTabbar {
+            display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 36;
+            padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+            background: rgba(255,255,255,.97); border-top: 1px solid #e2e8f0; backdrop-filter: blur(8px);
+            justify-content: space-around; gap: 2px;
+        }
+        .dark body.compact #mobileTabbar, body.compact.dark-ui #mobileTabbar { background: rgba(15,23,42,.97); border-top-color: #1e293b; }
+        #mobileTabbar button {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+            min-height: 48px; border-radius: 12px; font-size: 10px; font-weight: 600; color: #64748b; position: relative;
+            background: transparent; border: 0; cursor: pointer;
+        }
+        #mobileTabbar button .ti { font-size: 19px; line-height: 1.1; }
+        #mobileTabbar button.active { background: #2563eb; color: #fff; }
+        #mobileTabbar button:disabled { opacity: .35; }
+        #mobileTabbar button .dot { position: absolute; top: 6px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 9999px; background: #f59e0b; display: none; }
+        #mobileTabbar button.has-dot .dot { display: block; }
+        body.compact #mobileSheet.open {
+            display: flex; flex-direction: column; position: fixed; z-index: 35;
+            left: 0; right: 0; bottom: var(--tabbar-h, 60px); max-height: 56vh;
+            background: rgba(255,255,255,.98); border-top: 1px solid #e2e8f0; border-radius: 18px 18px 0 0;
+            box-shadow: 0 -10px 30px rgba(0,0,0,.25); backdrop-filter: blur(8px);
+        }
+        .dark body.compact #mobileSheet.open { background: rgba(15,23,42,.98); border-top-color: #1e293b; }
+        @media (min-width: 640px) {
+            body.compact #mobileSheet.open {
+                left: auto; right: 10px; width: 360px; border-radius: 18px; border: 1px solid #e2e8f0;
+                bottom: calc(var(--tabbar-h, 60px) + 10px);
+                max-height: calc(100vh - var(--tabbar-h, 60px) - var(--top-h, 110px) - 20px);
+            }
+            .dark body.compact #mobileSheet.open { border-color: #1e293b; }
+        }
+        #mobileSheetHead { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 2px; }
+        #mobileSheetHead .grip { width: 38px; height: 4px; border-radius: 4px; background: #cbd5e1; margin: 0 auto; }
+        #mobileSheetBody { overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+        #mobileSheetBody > :not(.sheet-active) { display: none !important; }
+        #mobileSheetBody > * {
+            position: static !important; inset: auto !important; transform: none !important; translate: none !important;
+            width: auto !important; max-width: none !important; max-height: none !important; overflow: visible !important;
+            margin: 0 !important; box-shadow: none !important; border: 0 !important; background: transparent !important;
+            backdrop-filter: none !important; padding: 0 !important; border-radius: 0 !important;
+        }
+        #mobileSheetBody .collapse-head { pointer-events: none; }
+        #mobileSheetBody .collapse-chevron { display: none; }
+        #mobileSheetBody #settingsBar { justify-content: flex-start !important; }
+        #mobileSheetBody #objectListSidebar > :first-child { position: static; }
+        /* Bearbeiten-Leiste als schmaler Streifen unter der Kopfzeile */
+        body.compact #editPanel {
+            top: calc(var(--header-h, 48px) + 6px) !important; left: 6px !important; right: 6px; width: auto !important;
+            padding: 5px !important; border-radius: 14px !important;
+        }
+        body.compact #editPanel > .collapse-head { display: none !important; }
+        body.compact #editPanel > .grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+        body.compact #editPanel .grid > button { height: 38px; }
+        body.compact #viewcube-wrapper:not(.sheet-active), body.compact #objectListSidebar:not(.sheet-active) { display: none !important; }
+        body.phone #projectLabelText, body.phone .tb-text, body.phone .tb-caret, body.phone header .w-\[1px\] { display: none !important; }
+        body.phone #projectNameInput { width: 5.75rem; }
+        body.phone header > div { gap: 4px; padding-left: 6px; padding-right: 6px; }
+        body.phone header > div > div { gap: 4px; }
+        body.phone header .tb-btn, body.phone #toggleDarkModeBtn { padding-left: 7px !important; padding-right: 7px !important; }
+        body.phone #btnSaveMenu { padding-left: 3px !important; padding-right: 3px !important; }
+        body.phone #btnSaveMenu::after { content: '▾'; font-size: 9px; opacity: .7; }
+        body.phone header .font-black { display: none; }
+        body.compact #saveStatus { max-width: 11px; overflow: hidden; }
+        body.compact #projectLabelText { display: none !important; }
+        @media (max-width: 374px) {
+            body.phone #projectNameInput { width: 4.25rem; }
+            body.phone header .tb-btn { padding-left: 5px !important; padding-right: 5px !important; }
+        }
+        .phone-only { display: none !important; }
+        body.phone .phone-only { display: flex !important; }
+        body.phone #toggleDarkModeBtn { display: none !important; }
+        body.compact header .font-black > span:last-child { display: none !important; }
+        body.compact #touchHint { display: none; }
     </style>
 </head>
 <body class="antialiased text-slate-100 transition-colors duration-200">
@@ -141,7 +243,7 @@
                 
                 <!-- Projektname + Speicher-Status -->
                 <div class="flex items-center gap-1.5 bg-blue-800/40 dark:bg-slate-800/80 px-2 py-1 rounded border border-blue-400/30 dark:border-slate-700">
-                    <span class="text-[10px] text-blue-200/80 dark:text-slate-400 font-bold uppercase tracking-wider">Projekt:</span>
+                    <span id="projectLabelText" class="text-[10px] text-blue-200/80 dark:text-slate-400 font-bold uppercase tracking-wider">Projekt:</span>
                     <input type="text" id="projectNameInput" value="Neues_Projekt" class="bg-transparent text-white font-semibold text-xs focus:outline-none w-24 sm:w-28 py-0" title="Projektname (wird auch als Dateiname verwendet)">
                     <span id="saveStatus" class="text-[10px] font-semibold whitespace-nowrap"></span>
                 </div>
@@ -157,11 +259,11 @@
                     <span>📄</span><span class="hidden lg:inline">Neu</span>
                 </button>
                 <button id="btnOpenMenu" class="tb-btn" data-menu="menuOpen" title="Projekt öffnen (Strg+O)">
-                    <span>📂</span><span>Öffnen</span><span class="tb-caret">▾</span>
+                    <span>📂</span><span class="tb-text">Öffnen</span><span class="tb-caret">▾</span>
                 </button>
                 <div id="saveSplit" class="flex items-stretch">
                     <button id="btnSaveQuick" class="tb-btn !rounded-r-none" title="Speichern (Strg+S)">
-                        <span>💾</span><span>Speichern</span>
+                        <span>💾</span><span class="tb-text">Speichern</span>
                     </button>
                     <button id="btnSaveMenu" class="tb-btn !rounded-l-none !border-l-0 !px-1.5" data-menu="menuSave" data-menu-anchor="saveSplit" title="Weitere Speicher-Optionen">
                         <span class="tb-caret">▾</span>
@@ -181,6 +283,10 @@
 
             <!-- Rechter Bereich: Dark Mode -->
             <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Als App installieren (nur sichtbar, wenn der Browser es anbietet) -->
+                <button id="btnInstallApp" class="tb-btn hidden" title="StackCAD als App installieren">
+                    <span>📲</span><span class="tb-text hidden xl:inline">Installieren</span>
+                </button>
                 <!-- Dark Mode -->
                 <button id="toggleDarkModeBtn" class="bg-blue-700 hover:bg-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-blue-400/30 dark:border-slate-700 shadow transition-colors cursor-pointer" title="Dark Mode umschalten">
                     <span id="darkModeIcon">☀️</span>
@@ -398,7 +504,7 @@
     </aside>
 
     <!-- UNTERE TOOLBAR -->
-    <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-medium text-slate-700 dark:text-slate-300 max-w-[98vw]">
+    <div id="settingsBar" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs font-medium text-slate-700 dark:text-slate-300 max-w-[98vw]">
         <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">Raster:</span>
             <select id="gridSizeSelect" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
@@ -450,6 +556,8 @@
             <button id="btnObjectSnap" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700" title="Objekt-Snapping (M) ein-/ausschalten">
                 <span id="snapIcon">🧲 Aus</span>
             </button>
+            <!-- Smartphone: Dark-Mode-Schalter hier statt in der Kopfzeile -->
+            <button id="btnDarkModeSheet" class="phone-only bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold px-2 py-1 rounded-lg items-center gap-1 cursor-pointer border border-slate-200 dark:border-slate-700" title="Hell/Dunkel umschalten">🌓 Hell/Dunkel</button>
         </div>
     </div>
 
@@ -652,6 +760,19 @@
                 <span id="bevelStatus" class="hidden text-[11px] text-red-600 dark:text-red-400"></span>
             </div>
 
+            <div class="touch-only flex-col gap-1.5 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Schrittweise verschieben <span class="font-normal text-slate-400">(Rasterschritt)</span></span>
+                <div class="grid grid-cols-6 gap-1 text-slate-700 dark:text-slate-200">
+                    <button data-nudge="-1,0,0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Nach links">◀</button>
+                    <button data-nudge="1,0,0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Nach rechts">▶</button>
+                    <button data-nudge="0,0,-1" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Nach hinten">▲</button>
+                    <button data-nudge="0,0,1" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Nach vorne">▼</button>
+                    <button data-nudge="0,1,0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Höher">⤒</button>
+                    <button data-nudge="0,-1,0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg h-10 text-base cursor-pointer" title="Tiefer">⤓</button>
+                </div>
+                <div class="grid grid-cols-6 text-[9px] text-center text-slate-400 -mt-0.5"><span class="col-span-2">links / rechts</span><span class="col-span-2">hinten / vorne</span><span class="col-span-2">hoch / runter</span></div>
+            </div>
+
             <div data-single-only class="flex gap-1.5 mt-1">
                 <button id="modeTranslate" class="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold py-2 px-1 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-[11px] transition-all flex items-center justify-center gap-1" title="An Achsen ausrichten">
                     <span>↔️</span> Pos
@@ -674,7 +795,7 @@
         </div>
 
     <!-- RECHTE SEITENLEISTE (MIT KATEGORIEN / TABS) -->
-    <aside class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
+    <aside id="toolsAside" class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
         
         <div id="shapePickerPanel" data-collapse-key="picker" class="collapsible">
             <div class="collapse-head flex items-center justify-between mb-2" title="Ein-/Ausklappen">
@@ -785,6 +906,35 @@
             <span>• Doppeltipp auf leere Fläche: alles einpassen</span>
         </div>
     </aside>
+
+    <!-- KOMPAKTE ANSICHT: Blatt für die Panels und Reiterleiste unten -->
+    <div id="mobileSheet" role="dialog" aria-label="Panel">
+        <div id="mobileSheetHead"><div class="grip"></div></div>
+        <div id="mobileSheetBody">
+            <div id="sheetEmptyProps" class="text-center text-xs text-slate-500 dark:text-slate-400 py-6">Kein Objekt markiert.<br>Tippe ein Objekt an, um seine Eigenschaften zu bearbeiten.</div>
+        </div>
+    </div>
+    <nav id="mobileTabbar" aria-label="Panels">
+        <button data-tab="shapes"><span class="ti">🧩</span>Formen</button>
+        <button data-tab="props"><span class="ti">🎛️</span>Objekt<span class="dot"></span></button>
+        <button data-tab="objects"><span class="ti">📋</span>Liste</button>
+        <button data-tab="view"><span class="ti">🧭</span>Ansicht</button>
+        <button data-action="fit"><span class="ti">⛶</span>Einpassen</button>
+    </nav>
+
+    <!-- Hinweis zum Installieren auf iPhone/iPad (Safari bietet keinen Installieren-Dialog) -->
+    <div id="iosInstallModal" class="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-sm flex flex-col gap-3 text-sm text-slate-700 dark:text-slate-200">
+            <h3 class="font-bold text-slate-800 dark:text-slate-100">📲 StackCAD als App installieren</h3>
+            <ol class="list-decimal pl-5 flex flex-col gap-1.5">
+                <li>Unten (iPhone) bzw. oben (iPad) auf <b>Teilen</b> <span class="inline-block border border-slate-300 dark:border-slate-600 rounded px-1">⬆︎</span> tippen.</li>
+                <li><b>„Zum Home-Bildschirm“</b> wählen.</li>
+                <li>Mit <b>„Hinzufügen“</b> bestätigen.</li>
+            </ol>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Danach startet StackCAD wie eine App im Vollbild – ohne Browser-Leisten.</p>
+            <button id="btnCloseIosInstall" class="self-end px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg cursor-pointer">Verstanden</button>
+        </div>
+    </div>
 
     <!-- Große Vorschau beim Überfahren einer Miniatur in der Objektliste -->
     <div id="thumbPreview" class="fixed z-[65] hidden pointer-events-none bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-2 flex-col items-center gap-1">
@@ -1719,6 +1869,7 @@
         let thumbPreviewObj = null;
 
         function showThumbPreview(obj, anchor) {
+            if (window.matchMedia && matchMedia('(hover: none)').matches) return;   // Touch: kein Hover
             thumbPreviewObj = obj;
             const key = listThumbKey(obj);
             let entry = listPreviewCache.get(obj);
@@ -1931,11 +2082,13 @@
         // Je Richtung wird gemerkt, welches Ende stehen bleibt: 'min', 'center' (beidseitig) oder 'max'.
         // Voreinstellung wie bisher: Breite/Tiefe beidseitig, Höhe wächst nach oben (Unterkante fest).
         // --- Einklappbare Fenster (Zustand bleibt im Browser gespeichert) ---
+        const COARSE_POINTER = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
         const COLLAPSE_KEY = 'stackcad.collapsed';
         let collapsedState = {};
         try { collapsedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {}; } catch (e) { collapsedState = {}; }
         // Die Objektliste sitzt direkt unter „Ansicht & Würfel“ und rückt beim Einklappen nach oben
         function layoutLeftPanels() {
+            if (document.body.classList.contains('compact')) return;
             const edit = document.getElementById('editPanel');
             const wrap = document.getElementById('viewcube-wrapper'), list = document.getElementById('objectListSidebar');
             if (!wrap || !list) return;
@@ -1960,6 +2113,107 @@
         window.addEventListener('resize', layoutLeftPanels);
         layoutLeftPanels();
         requestAnimationFrame(layoutLeftPanels);
+
+        // ===== Kompakte Ansicht für Tablet (hochkant) und Smartphone =====
+        // Die Panels wandern in ein Blatt über einer Reiterleiste; die Bearbeiten-Leiste bleibt als Streifen oben.
+        const mobileSheet = document.getElementById('mobileSheet');
+        const mobileSheetBody = document.getElementById('mobileSheetBody');
+        const mobileTabbar = document.getElementById('mobileTabbar');
+        const sheetEmptyProps = document.getElementById('sheetEmptyProps');
+        const SHEET_PARTS = [
+            { el: document.getElementById('toolsAside'), tab: 'shapes' },
+            { el: document.getElementById('propertiesPanel'), tab: 'props' },
+            { el: document.getElementById('objectListSidebar'), tab: 'objects' },
+            { el: document.getElementById('viewcube-wrapper'), tab: 'view' },
+            { el: document.getElementById('settingsBar'), tab: 'view' },
+        ].filter(p => p.el);
+        sheetEmptyProps.dataset.tab = 'props';
+        const compactMQ = window.matchMedia('(max-width: 1023px), (max-height: 560px) and (max-width: 1279px)');
+        const phoneMQ = window.matchMedia('(max-width: 639px)');
+        let activeSheetTab = null;
+
+        function isCompact() { return document.body.classList.contains('compact'); }
+        function updateLayoutVars() {
+            const header = document.querySelector('header');
+            const root = document.documentElement.style;
+            root.setProperty('--header-h', (header ? header.offsetHeight : 48) + 'px');
+            root.setProperty('--tabbar-h', (isCompact() ? mobileTabbar.offsetHeight : 0) + 'px');
+            const edit = document.getElementById('editPanel');
+            root.setProperty('--top-h', (isCompact() && edit ? edit.getBoundingClientRect().bottom : 60) + 'px');
+        }
+
+        function enterCompact() {
+            document.body.classList.add('compact');
+            SHEET_PARTS.forEach(p => {
+                if (p.placeholder) return;
+                p.placeholder = document.createComment('panel-platz');
+                p.el.before(p.placeholder);
+                p.el.dataset.tab = p.tab;
+                mobileSheetBody.appendChild(p.el);
+            });
+            document.querySelectorAll('.collapsible.collapsed').forEach(el => el.classList.remove('collapsed'));
+            setSheetTab(null);
+        }
+        function leaveCompact() {
+            document.body.classList.remove('compact', 'phone');
+            setSheetTab(null);
+            SHEET_PARTS.forEach(p => {
+                if (!p.placeholder) return;
+                p.placeholder.replaceWith(p.el);
+                p.placeholder = null;
+                p.el.classList.remove('sheet-active');
+            });
+            document.querySelectorAll('.collapsible[data-collapse-key]').forEach(panel => {
+                const key = panel.dataset.collapseKey;
+                panel.classList.toggle('collapsed', key !== 'picker' && !!collapsedState[key]);
+            });
+        }
+        function applyCompactMode() {
+            const want = compactMQ.matches;
+            if (want && !isCompact()) enterCompact();
+            else if (!want && isCompact()) leaveCompact();
+            document.body.classList.toggle('phone', want && phoneMQ.matches);
+            updateLayoutVars();
+            layoutLeftPanels();
+        }
+
+        function setSheetTab(tab) {
+            activeSheetTab = tab;
+            [...mobileSheetBody.children].forEach(el => el.classList.toggle('sheet-active', !!tab && el.dataset.tab === tab));
+            mobileSheet.classList.toggle('open', !!tab);
+            mobileTabbar.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+            updateSheetProps();
+            mobileSheetBody.scrollTop = 0;
+        }
+        // Eigenschaften-Reiter: Hinweis ohne Auswahl, Punkt als Zeichen „etwas markiert“
+        function updateSheetProps() {
+            const pp = document.getElementById('propertiesPanel');
+            const hasSel = pp && !pp.classList.contains('hidden');
+            sheetEmptyProps.style.display = (activeSheetTab === 'props' && !hasSel) ? '' : 'none';
+            const btn = mobileTabbar.querySelector('[data-tab="props"]');
+            if (btn) btn.classList.toggle('has-dot', !!hasSel && activeSheetTab !== 'props');
+        }
+        new MutationObserver(updateSheetProps).observe(document.getElementById('propertiesPanel'), { attributes: true, attributeFilter: ['class'] });
+
+        mobileTabbar.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b.dataset.action === 'fit') { fitViewToObjects(); return; }
+            setSheetTab(activeSheetTab === b.dataset.tab ? null : b.dataset.tab);
+        });
+        document.getElementById('mobileSheetHead').addEventListener('click', () => setSheetTab(null));
+        document.getElementById('btnDarkModeSheet').addEventListener('click', () => document.getElementById('toggleDarkModeBtn').click());
+        // Auf dem Smartphone nach dem Einfügen einer Form das Blatt schließen, damit das Objekt sichtbar ist
+        mobileSheetBody.addEventListener('click', (e) => {
+            if (!document.body.classList.contains('phone')) return;
+            if (e.target.closest('#sectionShapes button, #favoritesGallery > *, #btnSketchMode')) setTimeout(() => setSheetTab(null), 0);
+        });
+
+        // Wechsel Desktop ↔ kompakt bei Größenänderung / Drehen des Geräts
+        [compactMQ, phoneMQ].forEach(mq => (mq.addEventListener ? mq.addEventListener('change', applyCompactMode) : mq.addListener(applyCompactMode)));
+        window.addEventListener('resize', updateLayoutVars);
+        applyCompactMode();
+        requestAnimationFrame(updateLayoutVars);
 
         const DIM_GROW_KEY = 'stackcad.dimGrow';
         let dimGrowMode = { x: 'center', y: 'min', z: 'center' };
@@ -6025,7 +6279,7 @@
 
             let bottomFace = faces[0];
             let minWorldY = Infinity;
-             
+             
             faces.forEach(face => {
                 const worldNormal = face.normal.clone().applyQuaternion(obj.quaternion);
                 if (worldNormal.y < minWorldY) {
@@ -6097,11 +6351,11 @@
 
             cornerHandles.children.forEach(handle => {
                 const worldPos = handle.userData.localPosition.clone().applyMatrix4(sel.matrixWorld);
-                 
+                 
                 let scaleFactor = activeCamera.isPerspectiveCamera 
                     ? (activeCamera.position.distanceTo(worldPos) / scaleRefDistance) 
                     : orthoZoomFactor;
-                 
+                 
                 scaleFactor = Math.max(0.4, Math.min(scaleFactor, 1.2)); 
 
                 if (handle.userData.isElevation) {
@@ -6160,7 +6414,7 @@
                     activeCorner.material.color.setHex(0xef4444);
                     const cPos = activeCorner.userData.localPosition;
                     const bbox = sel.geometry.boundingBox;
-                     
+                     
                     const getAnchorAxis = (posVal, minVal, maxVal) => {
                         const midVal = (minVal + maxVal) / 2;
                         if (Math.abs(posVal - minVal) < 0.01) return maxVal;
@@ -6179,13 +6433,13 @@
                     if (bAxis && Math.abs(cPos[bAxis] - activeCorner.userData.bottomVal) < 0.01) {
                         localAnchor[bAxis] = activeCorner.userData.bottomVal;
                     }
-                     
+                     
                     sel.updateMatrixWorld();
                     anchorWorld = localAnchor.clone().applyMatrix4(sel.matrixWorld);
                     initialScale.copy(sel.scale);
                     initialPosition.copy(sel.position); 
                     initialMatrixWorldInverse.copy(sel.matrixWorld).invert();
-                     
+                     
                     let camDir = activeCamera.getWorldDirection(new THREE.Vector3()).normalize();
                     let verticalCamDir = camDir.clone();
                     verticalCamDir.y = 0;
@@ -6203,7 +6457,7 @@
                         normal.applyQuaternion(sel.quaternion).normalize();
                         dragPlane.setFromNormalAndCoplanarPoint(normal, activeCorner.position);
                     }
-                     
+                     
                     raycaster.ray.intersectPlane(dragPlane, initialHitPoint);
                     controls.enabled = false;
                     transformControl.detach();
@@ -6213,7 +6467,7 @@
 
             const intersects = raycaster.intersectObjects(interactableObjects, false);
             const visibleIntersects = intersects.filter(i => i.object.visible);
-             
+             
             if (touch) {
                 // Touch: ein Finger dreht die Ansicht. Markiert wird beim Antippen (Loslassen ohne Bewegung),
                 // langes Drücken nimmt ein Objekt zur Mehrfachauswahl hinzu bzw. startet auf leerer Fläche die Auswahl-Box.
@@ -6243,7 +6497,7 @@
                 } else {
                     if (!selectedObjects.includes(clickedObj)) selectObjects([clickedObj]);
                 }
-                 
+                 
                 if (isFreeTransform && selectedObjects.includes(clickedObj)) {
                     isDraggingBody = true;
                     dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), clickedObj.position);
@@ -6288,16 +6542,16 @@
                         let newX = obj.userData.dragInitialPos.x + delta.x;
                         let newZ = obj.userData.dragInitialPos.z + delta.z;
                         let newY = obj.position.y;
-                         
+                         
                         if (isSnapEnabled) {
                             let snappedX = false;
                             let snappedZ = false;
-                             
+                             
                             obj.geometry.computeBoundingBox();
                             const myBox = obj.geometry.boundingBox.clone();
                             myBox.applyMatrix4(obj.matrixWorld);
                             myBox.translate(new THREE.Vector3(newX - obj.position.x, 0, newZ - obj.position.z));
-                             
+                             
                             const threshold = 5.0;
                             const halfW = gridWidth / 2;
                             const halfD = gridDepth / 2;
@@ -6314,13 +6568,13 @@
                                 for (let other of interactableObjects) {
                                     if (selectedObjects.includes(other)) continue;
                                     const otherBox = new THREE.Box3().setFromObject(other);
-                                     
+                                     
                                     if (!snappedX) {
                                         if (Math.abs(myBox.min.x - otherBox.max.x) < threshold) { newX = otherBox.max.x + (myBox.max.x - myBox.min.x)/2; snappedX = true; }
                                         else if (Math.abs(myBox.max.x - otherBox.min.x) < threshold) { newX = otherBox.min.x - (myBox.max.x - myBox.min.x)/2; snappedX = true; }
                                         else if (Math.abs((myBox.min.x+myBox.max.x)/2 - (otherBox.min.x+otherBox.max.x)/2) < threshold) { newX = other.position.x; snappedX = true; }
                                     }
-                                     
+                                     
                                     if (!snappedZ) {
                                         if (Math.abs(myBox.min.z - otherBox.max.z) < threshold) { newZ = otherBox.max.z + (myBox.max.z - myBox.min.z)/2; snappedZ = true; }
                                         else if (Math.abs(myBox.max.z - otherBox.min.z) < threshold) { newZ = otherBox.min.z - (myBox.max.z - myBox.min.z)/2; snappedZ = true; }
@@ -6356,33 +6610,33 @@
                 const sel = selectedObjects[0];
                 raycaster.setFromCamera(mouse, activeCamera);
                 let planeIntersect = new THREE.Vector3();
-                 
+                 
                 if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
                     snapGuideGroup.clear();
-                     
+                     
                     if (activeCorner.userData.isElevation) {
                         let deltaY = planeIntersect.y - initialHitPoint.y;
                         let newY = initialPosition.y + deltaY;
-                         
+                         
                         if (isSnapEnabled) {
                             sel.geometry.computeBoundingBox();
                             const myBox = sel.geometry.boundingBox.clone();
                             myBox.applyMatrix4(sel.matrixWorld);
-                             
+                             
                             const threshold = 6.0;
                             const currentBottomY = newY + (myBox.min.y * sel.scale.y) - sel.position.y;
                             let closestDistY = threshold;
                             let bestY = newY;
                             let guideLineY = null;
                             let snappedY = false;
-                             
+                             
                             const checkY = (myVal, targetVal, newObjY) => {
                                 const dist = Math.abs(myVal - targetVal);
                                 if (dist < closestDistY) { closestDistY = dist; bestY = newObjY; guideLineY = targetVal; snappedY = true; }
                             };
 
                             checkY(currentBottomY, 0, 0 - (myBox.min.y * sel.scale.y) + sel.position.y);
-                             
+                             
                             for (let other of interactableObjects) {
                                 if (other === sel) continue;
                                 const otherBox = new THREE.Box3().setFromObject(other);
@@ -6415,7 +6669,7 @@
 
                     let scaleX = initialScale.x, scaleY = initialScale.y, scaleZ = initialScale.z;
                     const lockedAxes = activeCorner.userData.lockAxes;
-                     
+                     
                     const lineMat = new THREE.LineBasicMaterial({ color: 0xeab308, depthTest: false, linewidth: 2 });
                     const addGuide = (axis, val) => {
                         const pts = [];
@@ -6430,17 +6684,17 @@
                     const getSnappedScale = (axis, localHitVal, localAnchorVal, baseSizeVal) => {
                         let dist = Math.abs(localHitVal - localAnchorVal);
                         let candidateScale = Math.max(currentGridStep, Math.round(dist * initialScale[axis] / currentGridStep) * currentGridStep) / baseSizeVal;
-                         
+                         
                         if (isSnapEnabled && sel.rotation.x === 0 && sel.rotation.y === 0 && sel.rotation.z === 0) {
                             let currentWorldMax = anchorWorld[axis] + (localHitVal > localAnchorVal ? dist : -dist);
                             let closestDist = 5.0; 
                             let bestScale = candidateScale;
                             let guideVal = null;
-                             
+                             
                             for (let other of interactableObjects) {
                                 if (other === sel) continue;
                                 const oBox = new THREE.Box3().setFromObject(other);
-                                 
+                                 
                                 const check = (targetVal) => {
                                     let d = Math.abs(currentWorldMax - targetVal);
                                     if (d < closestDist) {
@@ -6454,7 +6708,7 @@
                                 check(oBox.max[axis]);
                                 check((oBox.min[axis]+oBox.max[axis])/2);
                             }
-                             
+                             
                             if (guideVal !== null) {
                                 addGuide(axis, guideVal);
                                 return bestScale;
@@ -6482,7 +6736,7 @@
 
                     sel.scale.set(scaleX, scaleY, scaleZ);
                     sel.updateMatrixWorld();
-                     
+                     
                     const newAnchorWorld = localAnchor.clone().applyMatrix4(sel.matrixWorld);
                     sel.position.add(anchorWorld.clone().sub(newAnchorWorld));
                     sel.updateMatrixWorld();
@@ -6705,11 +6959,61 @@
         // iOS Safari: Seiten-Zoom per Geste unterbinden (Zoomen übernimmt die Arbeitsfläche)
         ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
+        // ===== Installierbare Web-App =====
+        // Service Worker nur in einem eigenen Fenster über HTTPS bzw. localhost (nicht in eingebetteten Vorschauen)
+        const pwaAllowed = 'serviceWorker' in navigator && window.top === window &&
+            (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname));
+        if (pwaAllowed) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service Worker nicht registriert:', err.message)); });
+        }
+        const btnInstallApp = document.getElementById('btnInstallApp');
+        const iosInstallModal = document.getElementById('iosInstallModal');
+        const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        let deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstall = e;
+            btnInstallApp.classList.remove('hidden');
+            updateLayoutVars();
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredInstall = null;
+            btnInstallApp.classList.add('hidden');
+            showToast('StackCAD wurde als App installiert.');
+        });
+        // Safari auf iPhone/iPad: kein Installations-Dialog – Anleitung anzeigen
+        if (isIOS && !isStandalone() && window.top === window) btnInstallApp.classList.remove('hidden');
+        btnInstallApp.addEventListener('click', async () => {
+            if (deferredInstall) {
+                deferredInstall.prompt();
+                try { await deferredInstall.userChoice; } catch (e) { /* abgebrochen */ }
+                deferredInstall = null;
+                btnInstallApp.classList.add('hidden');
+            } else {
+                iosInstallModal.classList.remove('hidden'); iosInstallModal.classList.add('flex');
+            }
+        });
+        document.getElementById('btnCloseIosInstall').addEventListener('click', () => { iosInstallModal.classList.add('hidden'); iosInstallModal.classList.remove('flex'); });
+
         // Ansicht so einpassen, dass alle sichtbaren Objekte (oder die Arbeitsfläche) ins Bild passen
         let fitAnim = null;
         // waagerechter Bereich der Arbeitsfläche, der nicht von Panels verdeckt ist
         function freeCanvasSpan() {
             const W = window.innerWidth, H = window.innerHeight;
+            const header = document.querySelector('header');
+            const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+            if (typeof isCompact === 'function' && isCompact()) {
+                // kompakte Ansicht: zwischen Bearbeiten-Leiste und Reiterleiste bzw. offenem Blatt
+                const edit = document.getElementById('editPanel');
+                let top = edit ? edit.getBoundingClientRect().bottom : headerBottom;
+                let bottom = mobileTabbar.getBoundingClientRect().top, right = W;
+                if (mobileSheet.classList.contains('open')) {
+                    const r = mobileSheet.getBoundingClientRect();
+                    if (r.width > W * 0.8) bottom = Math.min(bottom, r.top); else right = r.left;
+                }
+                return { left: 0, right, top: top + 8, bottom: bottom - 8 };
+            }
             let left = 0, right = W;
             [0.35, 0.5, 0.65].forEach(f => {
                 const y = H * f, cx = W / 2;
@@ -6719,37 +7023,39 @@
             // Form-Eigenschaften erscheinen beim Markieren links neben dem rechten Panel: Platz dafür freihalten
             const pp = document.getElementById('propertiesPanel');
             if (pp && pp.classList.contains('hidden') && right < W) right -= 300;
-            if (right - left < W * 0.25) return { left: 0, right: W };   // kleiner Bildschirm: ganze Breite
-            return { left, right };
+            if (right - left < W * 0.25) return { left: 0, right: W, top: headerBottom, bottom: H };   // kleiner Bildschirm: ganze Breite
+            return { left, right, top: headerBottom, bottom: H };
         }
         function fitViewToObjects() {
             const box = new THREE.Box3();
             interactableObjects.forEach(o => { if (o.visible) box.expandByObject(o); });
             if (box.isEmpty()) box.set(new THREE.Vector3(-gridWidth / 2, 0, -gridDepth / 2), new THREE.Vector3(gridWidth / 2, 0, gridDepth / 2));
             const center = box.getCenter(new THREE.Vector3());
-            const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 10) * 1.15;
+            const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.15, 35);   // kleine Teile nicht bildschirmfüllend
             const cam = activeCamera;
             const dir = cam.position.clone().sub(controls.target);
             if (dir.lengthSq() < 1e-6) dir.set(1, 1, 1);
             dir.normalize();
             const W = window.innerWidth, H = Math.max(1, window.innerHeight);
-            const span = freeCanvasSpan(), freeW = span.right - span.left;
-            const aspect = freeW / H;
+            const span = freeCanvasSpan();
+            const freeW = Math.max(50, span.right - span.left), freeH = Math.max(50, span.bottom - span.top);
             let dist, zoom = cam.zoom, worldPerPx;
             if (cam.isPerspectiveCamera) {
-                const vFov = THREE.MathUtils.degToRad(cam.fov) / 2;
-                const hFov = Math.atan(Math.tan(vFov) * aspect);
-                dist = radius / Math.sin(Math.min(vFov, hFov));
-                worldPerPx = 2 * dist * Math.tan(vFov) / H;
+                const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+                const vEff = Math.atan(tanV * freeH / H), hEff = Math.atan(tanV * freeW / H);
+                dist = radius / Math.sin(Math.min(vEff, hEff));
+                worldPerPx = 2 * dist * tanV / H;
             } else {
                 dist = Math.max(cam.position.distanceTo(controls.target), radius * 2);
-                const worldW = (cam.right - cam.left) * freeW / W;
-                zoom = Math.min((cam.top - cam.bottom), worldW) / (2 * radius);
+                const worldW = (cam.right - cam.left) * freeW / W, worldH = (cam.top - cam.bottom) * freeH / H;
+                zoom = Math.min(worldH, worldW) / (2 * radius);
                 worldPerPx = (cam.top - cam.bottom) / zoom / H;
             }
-            // Mitte der freien Fläche statt Bildschirmmitte: Ziel seitlich versetzen
+            // Mitte der freien Fläche statt Bildschirmmitte: Ziel seitlich bzw. senkrecht versetzen
             const camRight = new THREE.Vector3().crossVectors(cam.up, dir).normalize();
-            const shift = camRight.multiplyScalar(-((span.left + span.right) / 2 - W / 2) * worldPerPx);
+            const camUp = new THREE.Vector3().crossVectors(dir, camRight).normalize();
+            const shift = camRight.multiplyScalar(-((span.left + span.right) / 2 - W / 2) * worldPerPx)
+                .add(camUp.multiplyScalar(((span.top + span.bottom) / 2 - H / 2) * worldPerPx));
             const toT = center.clone().add(shift);
             fitAnim = { t0: performance.now(), cam,
                 fromT: controls.target.clone(), toT,
@@ -6776,7 +7082,7 @@
             if (obj.geometry) clone.geometry = obj.geometry.clone();
             if (obj.material) clone.material = obj.material.clone();
             clone.userData = JSON.parse(JSON.stringify(obj.userData || {}));
-             
+             
             if (obj.userData.initialGroupMatrixInverse) {
                 clone.userData.initialGroupMatrixInverse = obj.userData.initialGroupMatrixInverse.clone();
             }
@@ -6873,13 +7179,13 @@
                 obj.updateMatrixWorld();
                 const worldBox = new THREE.Box3().setFromObject(obj);
                 const currentWorldMinY = worldBox.min.y;
-                 
+                 
                 let targetMinY = 0; 
 
                 for (let other of interactableObjects) {
                     if (other === obj) continue;
                     const otherBox = new THREE.Box3().setFromObject(other);
-                     
+                     
                     if (worldBox.max.x > otherBox.min.x && worldBox.min.x < otherBox.max.x &&
                         worldBox.max.z > otherBox.min.z && worldBox.min.z < otherBox.max.z) {
                         if (otherBox.max.y > targetMinY) {
@@ -6906,9 +7212,9 @@
             const clone = source.clone();
             if (source.geometry) clone.geometry = source.geometry.clone();
             if (source.material) clone.material = source.material.clone();
-             
+             
             clone.userData = { ...source.userData };
-             
+             
             if (source.userData.initialGroupMatrixInverse) {
                 clone.userData.initialGroupMatrixInverse = source.userData.initialGroupMatrixInverse.clone();
             }
@@ -6934,23 +7240,23 @@
 
         function pasteClipboard() {
             if (clipboard.length === 0) return;
-             
+             
             const newSelection = [];
             const nextClipboard = [];
-             
+             
             clipboard.forEach(obj => {
                 const pastedObj = deepCloneCADObject(obj);
                 pastedObj.position.x = snapToGrid(pastedObj.position.x + currentGridStep, currentGridStep);
                 pastedObj.position.z = snapToGrid(pastedObj.position.z + currentGridStep, currentGridStep);
                 pastedObj.updateMatrixWorld();
                 refreshEdges(pastedObj);
-                 
+                 
                 scene.add(pastedObj);
                 interactableObjects.push(pastedObj);
                 newSelection.push(pastedObj);
                 nextClipboard.push(pastedObj); 
             });
-             
+             
             clipboard = nextClipboard;
             selectObjects(newSelection);
             if (typeof saveState === 'function') saveState();
@@ -7043,7 +7349,7 @@
                 if (!baseBrush.geometry.attributes.position || baseBrush.geometry.attributes.position.count === 0) {
                     throw new Error('Das Ergebnis ist leer (die Bohrungen entfernen alles).');
                 }
-                 
+                 
                 // Farben: jedes Dreieck bekommt die Farbe des Objekts, von dessen Oberfläche es stammt
                 // (Bohrungswände die Farbe des angebohrten Körpers). Nur nötig, wenn die Farben verschieden sind.
                 const colorKey = (o) => o.userData.multiColor ? 'multi' : o.userData.baseColor;
@@ -7067,12 +7373,12 @@
                 finalMaterial.color.setHex(solids[0].userData.baseColor);
 
                 const finalMesh = new THREE.Mesh(baseBrush.geometry, finalMaterial);
-                 
+                 
                 finalMesh.position.copy(center); 
                 finalMesh.quaternion.identity();
                 finalMesh.scale.set(1, 1, 1);
                 finalMesh.updateMatrixWorld();
-                 
+                 
                 finalMesh.userData.baseColor = solids[0].userData.baseColor;
                 finalMesh.userData.multiColor = multi;
                 if (multi) applyDisplayMode(finalMesh, 'normal');
@@ -7112,7 +7418,7 @@
 
             groupsToUngroup.forEach(groupMesh => {
                 groupMesh.updateMatrixWorld();
-                 
+                 
                 const deltaMatrix = new THREE.Matrix4().multiplyMatrices(
                     groupMesh.matrixWorld,
                     groupMesh.userData.initialGroupMatrixInverse
@@ -7150,11 +7456,11 @@
             if (['input', 'textarea', 'select'].includes(e.target.tagName.toLowerCase())) return;
 
             if (e.key === 'Delete' || e.key === 'Backspace') deleteSelectedObjects();
-             
+             
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && selectedObjects.length > 0) {
                 e.preventDefault();
                 let dx = 0, dy = 0, dz = 0;
-                 
+                 
                 if (e.shiftKey) {
                     if (e.key === 'ArrowUp') dy = currentGridStep;
                     if (e.key === 'ArrowDown') dy = -currentGridStep;
@@ -7165,19 +7471,7 @@
                     if (e.key === 'ArrowRight') dx = currentGridStep;
                 }
 
-                if (dx !== 0 || dy !== 0 || dz !== 0) {
-                    selectedObjects.forEach(obj => {
-                        obj.position.x = snapToGrid(obj.position.x + dx, currentGridStep);
-                        if (dy !== 0) obj.position.y = snapBottomY(obj, obj.position.y + dy, currentGridStep);
-                        obj.position.z = snapToGrid(obj.position.z + dz, currentGridStep);
-                        obj.updateMatrixWorld();
-                    });
-                     
-                    updateDimensions();
-                    updateCornerHandles();
-                    updateEdgeSelectionHandles();
-                    if (typeof saveState === 'function') saveState();
-                }
+                if (dx !== 0 || dy !== 0 || dz !== 0) nudgeSelection(dx, dy, dz, true);
                 return;
             }
 
@@ -7210,6 +7504,39 @@
             }
         });
 
+        // Markierte Objekte um einen Schritt verschieben (Pfeiltasten bzw. Pfeil-Buttons auf Touch-Geräten)
+        function nudgeSelection(dx, dy, dz, save) {
+            if (!selectedObjects.length) return;
+            selectedObjects.forEach(obj => {
+                obj.position.x = snapToGrid(obj.position.x + dx, currentGridStep);
+                if (dy !== 0) obj.position.y = snapBottomY(obj, obj.position.y + dy, currentGridStep);
+                obj.position.z = snapToGrid(obj.position.z + dz, currentGridStep);
+                obj.updateMatrixWorld();
+            });
+            updateDimensions();
+            updateCornerHandles();
+            updateEdgeSelectionHandles();
+            if (save && typeof saveState === 'function') saveState();
+        }
+        // gedrückt halten wiederholt den Schritt; gespeichert wird einmal beim Loslassen
+        document.querySelectorAll('[data-nudge]').forEach(btn => {
+            const [ux, uy, uz] = btn.dataset.nudge.split(',').map(Number);
+            let timer = null, moved = false;
+            const step = () => { nudgeSelection(ux * currentGridStep, uy * currentGridStep, uz * currentGridStep, false); moved = true; };
+            const stop = () => {
+                if (timer) { clearTimeout(timer); clearInterval(timer); timer = null; }
+                if (moved && typeof saveState === 'function') saveState();
+                moved = false;
+            };
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                step();
+                timer = setTimeout(() => { timer = setInterval(step, 90); }, 400);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stop));
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        });
+
         function updateDimensions() {
             dimensionGroup.clear();
 
@@ -7219,40 +7546,40 @@
                 return;
             }
             dimX.style.pointerEvents = 'auto'; dimY.style.pointerEvents = 'auto'; dimZ.style.pointerEvents = 'auto';
-             
+             
             const sel = selectedObjects[0];
             if (!sel.geometry.boundingBox) sel.geometry.computeBoundingBox();
             const bbox = sel.geometry.boundingBox;
             const size = new THREE.Vector3();
             bbox.getSize(size);
             const realSize = new THREE.Vector3(size.x * sel.scale.x, size.y * sel.scale.y, size.z * sel.scale.z);
-             
+             
             function createDimLine(p1Local, p2Local, extDirLocal, labelEl, text) {
                 const p1 = p1Local.clone().applyMatrix4(sel.matrixWorld);
                 const p2 = p2Local.clone().applyMatrix4(sel.matrixWorld);
                 const edgeDir = new THREE.Vector3().subVectors(p2, p1).normalize();
                 const extDir = extDirLocal.clone().transformDirection(sel.matrixWorld).normalize();
-                 
+                 
                 const gap = 3.0;
                 const lineDist = 11.0; 
                 const overshoot = 4.0;
-                 
+                 
                 const ext1Start = p1.clone().addScaledVector(extDir, gap);
                 const ext1End = p1.clone().addScaledVector(extDir, lineDist + overshoot);
                 const ext2Start = p2.clone().addScaledVector(extDir, gap);
                 const ext2End = p2.clone().addScaledVector(extDir, lineDist + overshoot);
-                 
+                 
                 const dim1 = p1.clone().addScaledVector(extDir, lineDist);
                 const dim2 = p2.clone().addScaledVector(extDir, lineDist);
-                 
+                 
                 const tickDir = new THREE.Vector3().copy(edgeDir).add(extDir).normalize();
                 const tickSize = 3.0;
-                 
+                 
                 const tick1Start = dim1.clone().addScaledVector(tickDir, tickSize);
                 const tick1End = dim1.clone().addScaledVector(tickDir, -tickSize);
                 const tick2Start = dim2.clone().addScaledVector(tickDir, tickSize);
                 const tick2End = dim2.clone().addScaledVector(tickDir, -tickSize);
-                 
+                 
                 const lineGeo = new THREE.BufferGeometry().setFromPoints([
                     ext1Start, ext1End,
                     ext2Start, ext2End,
@@ -7260,30 +7587,30 @@
                     tick1Start, tick1End,
                     tick2Start, tick2End
                 ]);
-                 
+                 
                 const lineColor = isDarkMode ? 0x94a3b8 : 0x475569;
                 const lineMat = new THREE.LineBasicMaterial({ color: lineColor, depthTest: false, transparent: true, opacity: 0.6 });
                 const lineMesh = new THREE.LineSegments(lineGeo, lineMat);
                 lineMesh.renderOrder = 998;
                 dimensionGroup.add(lineMesh);
-                 
+                 
                 if (document.activeElement !== labelEl) {
                     labelEl.value = text;
                 }
                 const midWorld = new THREE.Vector3().addVectors(dim1, dim2).multiplyScalar(0.5);
-                 
+                 
                 const sp1 = dim1.clone().project(activeCamera);
                 const sp2 = dim2.clone().project(activeCamera);
-                 
+                 
                 let dx = (sp2.x - sp1.x) * window.innerWidth;
                 let dy = -(sp2.y - sp1.y) * window.innerHeight;
-                 
+                 
                 if (Math.abs(dx) < 1.0) dx = 0;
                 if (Math.abs(dy) < 1.0) dy = 0;
-                 
+                 
                 let angle = Math.atan2(dy, dx);
                 let offsetY = -8;
-                 
+                 
                 if (angle > Math.PI / 2 + 0.05) { 
                     angle -= Math.PI;
                     offsetY = 8;
@@ -7291,25 +7618,32 @@
                     angle += Math.PI;
                     offsetY = 8;
                 }
-                 
+                 
                 const screenMid = midWorld.clone().project(activeCamera);
                 if (screenMid.z > 1) { labelEl.style.opacity = '0'; return; }
-                 
-                const screenX = (screenMid.x * 0.5 + 0.5) * window.innerWidth;
-                const screenY = -(screenMid.y * 0.5 - 0.5) * window.innerHeight;
-                 
+                 
+                let screenX = (screenMid.x * 0.5 + 0.5) * window.innerWidth;
+                let screenY = -(screenMid.y * 0.5 - 0.5) * window.innerHeight;
+                if (COARSE_POINTER) {
+                    // Finger: Schild weiter nach außen schieben, damit es die Griffe an der Kante nicht verdeckt
+                    const out = midWorld.clone().addScaledVector(extDir, 10).project(activeCamera);
+                    let ox = (out.x - screenMid.x) * window.innerWidth / 2, oy = -(out.y - screenMid.y) * window.innerHeight / 2;
+                    const len = Math.hypot(ox, oy);
+                    if (len > 0.5) { screenX += ox / len * 22; screenY += oy / len * 22; }
+                }
+                 
                 labelEl.style.left = `${screenX}px`;
                 labelEl.style.top = `${screenY}px`;
                 labelEl.style.transform = `translate(-50%, -50%) rotate(${angle}rad) translateY(${offsetY}px)`;
                 labelEl.style.display = 'block';
             }
-             
+             
             createDimLine(
                 new THREE.Vector3(bbox.min.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(0, 0, 1), dimX, `${realSize.x.toFixed(1)} mm`
             );
-             
+             
             // Höhe an der vorderen linken Kante (nach links versetzt), damit sie nicht über der
             // Tiefenbemaßung an der rechten Ecke liegt
             createDimLine(
@@ -7317,13 +7651,13 @@
                 new THREE.Vector3(bbox.min.x, bbox.max.y, bbox.max.z),
                 new THREE.Vector3(-1, 0, 0), dimY, `${realSize.y.toFixed(1)} mm`
             );
-             
+             
             createDimLine(
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.min.z),
                 new THREE.Vector3(1, 0, 0), dimZ, `${realSize.z.toFixed(1)} mm`
             );
-             
+             
             setTimeout(() => { dimX.style.opacity = '1'; dimY.style.opacity = '1'; dimZ.style.opacity = '1'; }, 10);
             positionDimDirBar();
         }
@@ -7603,18 +7937,18 @@
             requestAnimationFrame(animate);
             const shadowsOn = lightingMode === 'natural';
             interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
-             
+             
             stepFitAnimation();
             if (isAnimatingCamera) {
                 const progress = Math.min(1, (performance.now() - animStartTime) / animDuration);
                 const t = 1 - Math.pow(1 - progress, 3);
-                 
+                 
                 const currentSpherical = new THREE.Spherical(
                     animStartSpherical.radius + (animTargetSpherical.radius - animStartSpherical.radius) * t,
                     animStartSpherical.phi + (animTargetSpherical.phi - animStartSpherical.phi) * t,
                     animStartSpherical.theta + (animTargetSpherical.theta - animStartSpherical.theta) * t
                 );
-                 
+                 
                 activeCamera.position.setFromSpherical(currentSpherical);
                 activeCamera.lookAt(0,0,0);
                 controls.update();
@@ -7622,11 +7956,11 @@
             } else {
                 controls.update();
             }
-             
+             
             if (!isNaN(controls.object.quaternion.x)) {
                 vcGroup.quaternion.copy(controls.object.quaternion).invert();
             }
-             
+             
             updateCornerHandles();
             updateEdgeSelectionHandles();
             updateDimensions();

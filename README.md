@@ -34,6 +34,24 @@ Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung ko
 Neben dem Projektnamen zeigt ein Status, ob es ungespeicherte Änderungen gibt.
 Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O** öffnen.
 
+## Tablet, Smartphone und App
+
+**Touch-Gesten:** 1 Finger dreht die Ansicht, Antippen markiert, ein markiertes Objekt mit dem Finger
+ziehen verschiebt es. 2 Finger zoomen und verschieben. Lange drücken = Mehrfachauswahl bzw. Auswahlrahmen,
+Doppeltipp auf leere Fläche = alles einpassen.
+
+**Kompakte Ansicht:** Auf schmalen Bildschirmen (Tablet hochkant, Smartphone) liegen die Panels hinter
+einer Reiterleiste unten (Formen, Objekt, Liste, Ansicht, Einpassen). „Bearbeiten“ bleibt als Leiste oben.
+
+**Als App installieren:** StackCAD ist eine installierbare Web-App (Manifest + Service Worker).
+Voraussetzung ist der Aufruf über **HTTPS** (oder `localhost`).
+- Chrome/Edge/Android: Button **📲 Installieren** in der Kopfzeile bzw. „App installieren“ im Browsermenü.
+- iPhone/iPad (Safari): Teilen → „Zum Home-Bildschirm“ (der 📲-Button zeigt die Anleitung).
+
+Die App startet danach im eigenen Fenster und auch ohne Internet (zuletzt geladene Version,
+Bibliotheken aus dem Cache). Projekte auf dem Server (`api.php`) brauchen weiterhin eine Verbindung.
+Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entfernt werden.
+
 ## Aufbau
 
 | Datei         | Zweck                                                       |
@@ -43,6 +61,7 @@ Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O*
 | `projects/`   | Gespeicherte Projekte (JSON)                                |
 | `Generatoren/` | Generator-Plugins (JavaScript), siehe `Generatoren/README.md` |
 | `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
 
 ## Abhängigkeiten (per CDN geladen)
 
