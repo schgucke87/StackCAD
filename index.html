@@ -265,6 +265,20 @@
         #netBadge .txt { overflow: hidden; text-overflow: ellipsis; }
         @keyframes netSpin { to { transform: rotate(360deg); } }
         body.compact #netBadge { top: auto; bottom: calc(var(--tabbar-h, 60px) + 12px); }
+        /* Anzeige für lange Berechnungen (Fase, Rundung, Gruppieren …). Erscheint erst nach kurzer Zeit,
+           damit schnelle Schritte nicht aufblitzen; Drehen und Einblenden laufen auch bei blockiertem Hauptthread. */
+        #busyOverlay { position: fixed; inset: 0; z-index: 85; display: none; cursor: progress; }
+        #busyOverlay.on { display: block; }
+        #busyBadge {
+            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            display: flex; align-items: center; gap: 10px; padding: 12px 18px 12px 14px; border-radius: 16px;
+            background: rgba(15,23,42,.94); color: #f1f5f9; font: 600 13px system-ui, -apple-system, sans-serif;
+            box-shadow: 0 12px 40px rgba(0,0,0,.4); white-space: nowrap; max-width: calc(100vw - 32px);
+            opacity: 0; will-change: opacity;
+        }
+        #busyOverlay.on #busyBadge { opacity: 1; transition: opacity .15s ease .25s; }
+        #busyBadge .spin { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #facc15; animation: netSpin .8s linear infinite; will-change: transform; flex: none; }
+        #busyBadge small { display: block; font-weight: 500; font-size: 11px; color: #94a3b8; margin-top: 1px; }
         body.compact #mobileSheet.open ~ #netBadge, body.compact.sheet-open #netBadge { bottom: calc(var(--tabbar-h, 60px) + 12px); }
     </style>
 </head>
@@ -285,6 +299,7 @@
     </div>
     <div id="netBar"></div>
     <div id="netBadge" role="status" aria-live="polite"><span class="spin"></span><span class="txt"></span></div>
+    <div id="busyOverlay" role="status" aria-live="polite"><div id="busyBadge"><span class="spin"></span><span><span id="busyText">Berechne …</span><small>Bitte kurz warten – das kann etwas dauern.</small></span></div></div>
 
     <script>
     // ===== Ladeanzeige für Hintergrund-Ladevorgänge =====
@@ -1671,7 +1686,7 @@
                 // Ist die Vorschau aktuell, wird ihr Objekt übernommen statt neu erzeugt
                 const result = preview.last && preview.last.key === JSON.stringify(params)
                     ? { geometry: preview.last.geometry.clone(), name: preview.last.name }
-                    : await runGenerator(plugin, params);
+                    : await runBusy(`${plugin.name} wird erzeugt …`, () => runGenerator(plugin, params));
                 const geometry = result.geometry;
                 addObject(geometry, 'generator');
                 const created = interactableObjects[interactableObjects.length - 1];
@@ -2513,11 +2528,14 @@
                     sel.position.add(fixedBefore.sub(fixedAfter));
                     
                     sel.updateMatrixWorld();
-                    rebuildBevelAfterScale(sel);
-                    updateDimensions();
-                    updateCornerHandles();
-                    updateEdgeSelectionHandles();
-                    if (typeof saveState === 'function') saveState(); 
+                    const finish = () => {
+                        rebuildBevelAfterScale(sel);
+                        updateDimensions();
+                        updateCornerHandles();
+                        updateEdgeSelectionHandles();
+                        if (typeof saveState === 'function') saveState();
+                    };
+                    if (needsBevelRebuild(sel)) runBusy('Kanten werden an die neue Größe angepasst …', finish); else finish();
                 }
             });
         });
@@ -4414,6 +4432,11 @@
 
         function mirrorSelection(axisIdx) {
             if (!selectedObjects.length) return;
+            const heavy = selectedObjects.some(needsBevelRebuild);
+            if (heavy) return runBusy('Spiegeln …', () => mirrorSelectionNow(axisIdx));
+            return mirrorSelectionNow(axisIdx);
+        }
+        function mirrorSelectionNow(axisIdx) {
             const box = new THREE.Box3();
             selectedObjects.forEach(o => { o.updateMatrixWorld(); box.expandByObject(o); });
             const pivot = box.getCenter(new THREE.Vector3());
@@ -5714,6 +5737,38 @@
             return warning;
         }
 
+        // ===== Anzeige für lange Berechnungen =====
+        // Die Berechnungen (CSG) blockieren den Browser. Damit die Anzeige trotzdem erscheint, wird sie zuerst
+        // eingeblendet, ein Bild gezeichnet und erst dann gerechnet.
+        const busyOverlay = document.getElementById('busyOverlay');
+        const busyText = document.getElementById('busyText');
+        let busyDepth = 0;
+        const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        function showBusy(label) {
+            busyDepth++;
+            busyText.textContent = label || 'Berechne …';
+            busyOverlay.classList.add('on');
+        }
+        function hideBusy() {
+            busyDepth = Math.max(0, busyDepth - 1);
+            if (busyDepth === 0) busyOverlay.classList.remove('on');
+        }
+        async function runBusy(label, fn) {
+            showBusy(label);
+            try {
+                await nextPaint();
+                return await fn();
+            } finally {
+                hideBusy();
+            }
+        }
+        function needsBevelRebuild(obj) {
+            const ud = obj && obj.userData;
+            if (!ud || !getEdgeBase(obj)) return false;
+            const hasBevel = ud.bevelMode && ud.bevelMode !== 'none' && (ud.edgeKeys || []).length;
+            return !!(hasBevel || (ud.shell && ud.shell.thickness > 0));
+        }
+
         // Liefert true bei Erfolg; Fehler erscheinen im Kanten-Bereich
         function rebuildObjectBevelGeometry(obj) {
             try {
@@ -5740,7 +5795,7 @@
         let bevelRebuildTimer = 0;
         function scheduleBevelRebuild(obj) {
             clearTimeout(bevelRebuildTimer);
-            bevelRebuildTimer = setTimeout(() => rebuildObjectBevelGeometry(obj), 120);
+            bevelRebuildTimer = setTimeout(() => runBusy('Kanten werden berechnet …', () => rebuildObjectBevelGeometry(obj)), 120);
         }
 
         const _hp0 = new THREE.Vector3(), _hp1 = new THREE.Vector3(), _hDir = new THREE.Vector3(), _hUp = new THREE.Vector3(0, 1, 0);
@@ -5898,9 +5953,11 @@
             if ((sel.userData.edgeKeys || []).length && (!sel.userData.bevelMode || sel.userData.bevelMode === 'none')) {
                 sel.userData.bevelMode = 'chamfer';
             }
-            rebuildObjectBevelGeometry(sel);
-            updateBevelUI();
-            if (typeof saveState === 'function') saveState();
+            runBusy('Kanten werden berechnet …', () => {
+                rebuildObjectBevelGeometry(sel);
+                updateBevelUI();
+                if (typeof saveState === 'function') saveState();
+            });
         }
 
         function setBevelMode(newMode) {
@@ -5917,9 +5974,12 @@
                 }
             }
             sel.userData.bevelMode = newMode;
-            rebuildObjectBevelGeometry(sel);
-            updateBevelUI();
-            if (typeof saveState === 'function') saveState();
+            const label = newMode === 'fillet' ? 'Rundung wird berechnet …' : newMode === 'chamfer' ? 'Fase wird berechnet …' : 'Kanten werden zurückgesetzt …';
+            runBusy(label, () => {
+                rebuildObjectBevelGeometry(sel);
+                updateBevelUI();
+                if (typeof saveState === 'function') saveState();
+            });
         }
 
         bevelNone.addEventListener('click', () => setBevelMode('none'));
@@ -5938,8 +5998,10 @@
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
             sel.userData.roundCorners = bevelRoundCorners.checked;
-            rebuildObjectBevelGeometry(sel);
-            if (typeof saveState === 'function') saveState();
+            runBusy('Ecken werden berechnet …', () => {
+                rebuildObjectBevelGeometry(sel);
+                if (typeof saveState === 'function') saveState();
+            });
         });
 
         bevelSegmentsSlider.addEventListener('input', (e) => {
@@ -6069,7 +6131,7 @@
             const dirLocal = dirWorld.applyQuaternion(obj.quaternion.clone().invert()).normalize();
             setShellStatus('Berechne …');
             btnApplyShell.disabled = true;
-            setTimeout(() => {   // erst den Status anzeigen, dann rechnen
+            runBusy('Hohlkörper wird berechnet …', () => {   // erst die Anzeige, dann rechnen
                 const res = runShellChange(obj, { thickness: t, opening, dir: dirLocal.toArray() });
                 btnApplyShell.disabled = false;
                 if (!res.ok) { setShellStatus('⚠️ ' + res.error, 'error'); return; }
@@ -6077,15 +6139,17 @@
                 if (typeof saveState === 'function') saveState();
                 if (res.warning) { setShellStatus(res.warning, 'hint'); btnRemoveShell.classList.remove('hidden'); return; }
                 closeShellModal();
-            }, 30);
+            });
         });
 
         btnRemoveShell.addEventListener('click', () => {
             const obj = shellTarget;
             if (!obj) return;
-            runShellChange(obj, undefined);
-            if (typeof saveState === 'function') saveState();
-            closeShellModal();
+            runBusy('Hohlkörper wird entfernt …', () => {
+                runShellChange(obj, undefined);
+                if (typeof saveState === 'function') saveState();
+                closeShellModal();
+            });
         });
 
         function refreshEdges(mesh) {
@@ -6994,8 +7058,13 @@
                 touchPickOffset = null;
                 snapGuideGroup.clear();
                 controls.enabled = true;
-                if (wasScaling) rebuildBevelAfterScale(selectedObjects[0]);
-                if (typeof saveState === 'function') saveState();
+                const scaled = selectedObjects[0];
+                if (wasScaling && needsBevelRebuild(scaled)) {
+                    runBusy('Kanten werden an die neue Größe angepasst …', () => {
+                        rebuildBevelAfterScale(scaled);
+                        if (typeof saveState === 'function') saveState();
+                    });
+                } else if (typeof saveState === 'function') saveState();
             }
         });
 
@@ -7462,6 +7531,10 @@
         if (btnDuplicateTop) btnDuplicateTop.addEventListener('click', duplicateSelected);
 
         function groupSelectedObjects() {
+            if (selectedObjects.length < 2) return;
+            return runBusy('Objekte werden kombiniert …', groupSelectedObjectsNow);
+        }
+        function groupSelectedObjectsNow() {
             if (selectedObjects.length < 2) return;
 
             const solids = selectedObjects.filter(o => !o.userData.isHole);
