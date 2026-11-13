@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>StackCAD Web</title>
     <!-- Installierbare Web-App -->
-    <link rel="manifest" href="manifest.webmanifest">
+    <!-- use-credentials: Chrome lädt das Manifest sonst ohne Anmelde-Cookies – liegt StackCAD hinter einem Login
+         (Proxy-Zugangsliste, Authelia, Basic Auth …), bekäme Chrome die Login-Seite und könnte nicht installieren -->
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
     <meta name="theme-color" content="#0066f5">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4822,6 +4824,17 @@
             } else add(false, 'Browser ohne Service Worker');
             try {
                 const link = document.querySelector('link[rel="manifest"]');
+                // So wie Chrome ohne Anmelde-Cookies abrufen: liegt die Seite hinter einem Login, käme sonst die Login-Seite
+                try {
+                    const anon = await fetch(link.href, { cache: 'no-store', credentials: 'omit' });
+                    const anonText = anon.ok ? await anon.text() : '';
+                    let anonOk = false; try { anonOk = !!JSON.parse(anonText).name; } catch (err) { /* kein JSON */ }
+                    const withCreds = link.crossOrigin === 'use-credentials';
+                    if (anonOk) add(true, 'Manifest auch ohne Anmeldung abrufbar');
+                    else add(withCreds ? null : false, withCreds
+                        ? `Manifest ohne Anmeldung nicht abrufbar (HTTP ${anon.status}) – Seite liegt hinter einem Login; Chrome lädt es daher mit Anmeldung (use-credentials)`
+                        : `Manifest ohne Anmeldung nicht abrufbar (HTTP ${anon.status}) – Chrome bekommt die Login-Seite statt des Manifests`);
+                } catch (err) { add(null, 'Abruf ohne Anmeldung nicht prüfbar: ' + err.message); }
                 const res = await fetch(link.href, { cache: 'no-store' });
                 const type = res.headers.get('content-type') || '?';
                 if (!res.ok) add(false, `Manifest: HTTP ${res.status}`);

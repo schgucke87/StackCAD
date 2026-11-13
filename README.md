@@ -59,6 +59,10 @@ Voraussetzung ist der Aufruf über **HTTPS** (oder `localhost`).
 - Chrome/Edge/Android: Button **📲 Installieren** in der Kopfzeile bzw. „App installieren“ im Browsermenü.
 - iPhone/iPad (Safari): Teilen → „Zum Home-Bildschirm“ (der 📲-Button zeigt die Anleitung).
 
+Liegt StackCAD hinter einer Anmeldung (Zugangsliste im Proxy, Authelia, Basic Auth …), lädt der Browser
+das Manifest dank `crossorigin="use-credentials"` mit den Anmelde-Cookies – sonst bekäme er die Login-Seite
+und könnte nicht installieren. Der „Web-App-Status“ im Info-Dialog zeigt, ob das der Fall ist.
+
 Die App startet danach im eigenen Fenster und auch ohne Internet (zuletzt geladene Version,
 Bibliotheken aus dem Cache). Projekte auf dem Server (`api.php`) brauchen weiterhin eine Verbindung.
 Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entfernt werden.
