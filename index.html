@@ -2397,6 +2397,7 @@
                     const cached = listThumbCache.get(obj);
                     if (cached) thumb.src = cached.url;
                     else if (safeGfx) thumb.src = SAFE_THUMB[obj.userData.shapeType] ? `appicons/shapes/${SAFE_THUMB[obj.userData.shapeType]}.png` : 'appicons/shapes/cube.png';
+                    thumb.onerror = () => { thumb.onerror = null; thumb.removeAttribute('src'); };
                     listThumbImgs.set(obj, thumb);
                     thumb.addEventListener('mouseenter', () => showThumbPreview(obj, thumb));
                     thumb.addEventListener('mouseleave', hideThumbPreview);
@@ -6808,6 +6809,18 @@
             img.alt = '';
             img.className = 'w-10 h-10 pointer-events-none';
             img.onload = () => { const icon = btn.querySelector('span.text-2xl'); if (icon) icon.replaceWith(img); };
+            // Fehlt das Bild auf dem Server (z. B. Ordner appicons/shapes/ nicht hochgeladen), Symbol selbst zeichnen
+            img.onerror = () => {
+                img.onerror = null;
+                if (safeGfx) return;                        // sicherer Grafikmodus: Emoji bleibt
+                try {
+                    const geo = shape.make();
+                    const mesh = new THREE.Mesh(geo, getDefaultMaterial());
+                    mesh.userData = {};
+                    img.src = renderListThumb(mesh, 112);
+                    geo.dispose(); mesh.material.dispose();
+                } catch (err) { console.error('Miniatur für Form konnte nicht erzeugt werden:', err); }
+            };
             img.src = `appicons/shapes/${shape.button.replace(/^add/, '').toLowerCase()}.png`;
         });
 
