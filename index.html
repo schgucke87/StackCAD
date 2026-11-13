@@ -111,6 +111,7 @@
         .dark .menu-item { color: #e2e8f0; }
         .dark .menu-item:hover:not(:disabled) { background: #1e293b; color: #93c5fd; }
         .dark .menu-sep { background: #334155; }
+        .tb-btn.hidden { display: none; }   /* sonst gewinnt display:flex gegen Tailwinds „hidden“ */
         .tb-btn {
             display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 8px;
             font-size: 12px; font-weight: 600; color: #fff; cursor: pointer; transition: background-color .15s;
@@ -1167,12 +1168,21 @@
     <div id="iosInstallModal" class="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-sm flex flex-col gap-3 text-sm text-slate-700 dark:text-slate-200">
             <h3 class="font-bold text-slate-800 dark:text-slate-100">📲 StackCAD als App installieren</h3>
-            <ol class="list-decimal pl-5 flex flex-col gap-1.5">
+            <div id="installHintOther" class="hidden flex-col gap-2 text-xs leading-relaxed">
+                <p>Der Browser bietet die Installation im Moment nicht an. Häufigster Grund: <b>StackCAD ist auf diesem Gerät schon installiert.</b></p>
+                <ul class="list-disc pl-5 flex flex-col gap-1">
+                    <li><b>Windows/Mac (Chrome, Edge):</b> <code>chrome://apps</code> bzw. <code>edge://apps</code> in die Adresszeile eingeben – steht StackCAD dort, ist es installiert.</li>
+                    <li><b>Android:</b> in der App-Übersicht nach „StackCAD“ suchen.</li>
+                    <li>Sonst im Browser-Menü ⋮ → <b>„Streamen, speichern und teilen“</b> → <b>„Seite als App installieren“</b>.</li>
+                </ul>
+                <p class="text-slate-500 dark:text-slate-400">Details zeigt „ℹ️ Über StackCAD &amp; Lizenzen“ → Web-App-Status.</p>
+            </div>
+            <ol id="installHintIos" class="list-decimal pl-5 flex flex-col gap-1.5">
                 <li>Unten (iPhone) bzw. oben (iPad) auf <b>Teilen</b> <span class="inline-block border border-slate-300 dark:border-slate-600 rounded px-1">⬆︎</span> tippen.</li>
                 <li><b>„Zum Home-Bildschirm“</b> wählen.</li>
                 <li>Mit <b>„Hinzufügen“</b> bestätigen.</li>
             </ol>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Danach startet StackCAD wie eine App im Vollbild – ohne Browser-Leisten.</p>
+            <p id="installHintIosNote" class="text-xs text-slate-500 dark:text-slate-400">Danach startet StackCAD wie eine App im Vollbild – ohne Browser-Leisten.</p>
             <button id="btnCloseIosInstall" class="self-end px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg cursor-pointer">Verstanden</button>
         </div>
     </div>
@@ -7647,6 +7657,11 @@
                 deferredInstall = null;
                 btnInstallApp.classList.add('hidden');
             } else {
+                // iPhone/iPad: Anleitung „Zum Home-Bildschirm“; sonst Hinweise, warum der Browser nichts anbietet
+                document.getElementById('installHintIos').classList.toggle('hidden', !isIOS);
+                document.getElementById('installHintIosNote').classList.toggle('hidden', !isIOS);
+                document.getElementById('installHintOther').classList.toggle('hidden', isIOS);
+                document.getElementById('installHintOther').classList.toggle('flex', !isIOS);
                 iosInstallModal.classList.remove('hidden'); iosInstallModal.classList.add('flex');
             }
         });
