@@ -10,7 +10,7 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v12';
+const VERSION = 'stackcad-v13';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
@@ -79,7 +79,8 @@ async function networkFirst(request) {
     if (response && response.ok) cache.put(request, response.clone());
     return response;
   } catch (err) {
-    const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    // ohne Versionsangabe (?v=…) suchen: so passt auch die vorab gespeicherte css/stackcad.css
+    const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
     if (request.mode === 'navigate') {
       const shell = await cache.match('./index.html');
