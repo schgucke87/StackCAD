@@ -7025,7 +7025,7 @@
                     ? (activeCamera.position.distanceTo(worldPos) / scaleRefDistance) 
                     : orthoZoomFactor;
                  
-                scaleFactor = Math.max(0.4, Math.min(scaleFactor, 1.2)); 
+                scaleFactor = Math.max(0.4, Math.min(scaleFactor, 1.2)) * (touchUI ? 2 : 1);   // Finger: doppelt so groß
 
                 if (handle.userData.isElevation) {
                     worldPos.y += 8.0 * scaleFactor;
@@ -7047,6 +7047,18 @@
                 }
             });
         }
+
+        // Bedienung per Finger oder Maus? Richtet sich nach der letzten Eingabe (auch bei Geräten mit beidem).
+        // Bei Touch werden die Anfasser doppelt so groß, die Pfeile/Ringe von Pos/Rot 1,6-mal.
+        let touchUI = COARSE_POINTER;
+        function setTouchUI(on) {
+            if (touchUI === on) return;
+            touchUI = on;
+            transformControl.size = on ? 1.6 : 1;
+            updateCornerHandles();
+        }
+        transformControl.size = touchUI ? 1.6 : 1;
+        window.addEventListener('pointerdown', (e) => setTouchUI(e.pointerType === 'touch'), true);
 
         renderer.domElement.addEventListener('pointerdown', (event) => {
             const touch = event.pointerType === 'touch';
