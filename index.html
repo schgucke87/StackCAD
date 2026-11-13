@@ -1344,7 +1344,8 @@
         try { safeGfx = localStorage.getItem(SAFE_GFX_KEY) === '1'; } catch (e) {}
         // Die letzten Grafik-Schritte (für die Fehlermeldung, falls die 3D-Ansicht abstürzt)
         const gfxLog = [];
-        function gfxMark(what) { gfxLog.push({ t: performance.now(), what }); if (gfxLog.length > 12) gfxLog.shift(); }
+        let gfxFrames = 0;   // gezeichnete Bilder (wird in animate hochgezählt)
+        function gfxMark(what) { gfxLog.push({ t: performance.now(), what, frame: gfxFrames }); if (gfxLog.length > 14) gfxLog.shift(); }
 
         function createSafeRenderer(targetContainer) {
             const canvas = document.createElement('canvas');
@@ -1359,8 +1360,20 @@
         }
 
         const renderer = createSafeRenderer(container);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        // Grafikchip ermitteln (für Geräte-Anpassungen und die Absturz-Info)
+        const GPU_NAME = (() => {
+            try {
+                const gl = renderer.getContext();
+                const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+            } catch (e) { return '?'; }
+        })();
+        const IS_COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+        // PowerVR-Grafikchips (z. B. in manchen Handys mit MediaTek-Prozessor) stürzen mit WebGL-Schatten ab
+        const SHADOWS_OK = !safeGfx && !/PowerVR|Imagination/i.test(GPU_NAME);
+        renderer.shadowMap.enabled = SHADOWS_OK;
+        // Handy/Tablet: einfachere Schatten mit kleinerer Schattenkarte (weniger Grafikspeicher, robuster)
+        renderer.shadowMap.type = IS_COARSE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
         // Umgebungslicht für „Natürlich“: weiche Reflexionen und Raumlicht (einmalig erzeugt)
         let naturalEnvMap = null;
         function getNaturalEnvMap() {
@@ -1379,7 +1392,7 @@
 
         const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
         dirLight.position.set(120, 250, 150);
-        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.mapSize.set(IS_COARSE ? 1024 : 2048, IS_COARSE ? 1024 : 2048);
         dirLight.shadow.camera.near = 1;
         dirLight.shadow.camera.far = 1200;
         dirLight.shadow.bias = -0.0004;
@@ -1404,6 +1417,7 @@
         let lightingMode = 'studio';
         try { const m = localStorage.getItem(LIGHTING_KEY); if (LIGHTING_MODES.includes(m)) lightingMode = m; } catch (e) {}
         function applyLightingMode() {
+            gfxMark(`Licht: ${lightingMode}${lightingMode === 'natural' ? (SHADOWS_OK ? ', mit Schatten' : ', ohne Schatten') : ''}`);
             isNaturalLighting = lightingMode === 'natural';
             if (isNaturalLighting) {
                 toggleLightingBtn.className = 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700';
@@ -1419,7 +1433,7 @@
                 dirLight.color.setHex(0xffe9cf);
                 dirLight.intensity = 2.2;
                 dirLight.position.set(-110, 260, 150);
-                dirLight.castShadow = !safeGfx;
+                dirLight.castShadow = SHADOWS_OK;
                 backLight.visible = true;
                 backLight.color.setHex(0xd6e2ff);
                 backLight.intensity = 0.7;
@@ -4727,13 +4741,7 @@
             const glLostModal = document.getElementById('glLostModal');
             const showLost = (on) => { glLostModal.classList.toggle('hidden', !on); glLostModal.classList.toggle('flex', on); };
             let restoreTimer = null;
-            const gpuInfo = (() => {
-                try {
-                    const gl = renderer.getContext();
-                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-                    return { gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), webgl: gl instanceof WebGL2RenderingContext ? 2 : 1 };
-                } catch (err) { return { gpu: '?', webgl: '?' }; }
-            })();
+            const gpuInfo = { gpu: GPU_NAME, webgl: renderer.capabilities.isWebGL2 ? 2 : 1 };
             renderer.domElement.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault();                        // Wiederherstellung erlauben
                 console.warn('WebGL-Kontext verloren');
@@ -4742,7 +4750,8 @@
                     `GPU: ${gpuInfo.gpu} (WebGL ${gpuInfo.webgl})`,
                     `Pixeldichte: ${renderer.getPixelRatio()} · Bild ${renderer.domElement.width}×${renderer.domElement.height} · Objekte: ${interactableObjects.length}`,
                     `Sicherer Grafikmodus: ${safeGfx ? 'an' : 'aus'} · Licht: ${lightingMode}`,
-                    'Zuletzt:', ...gfxLog.slice(-6).map(g => `  vor ${Math.round(now - g.t)} ms: ${g.what}`)
+                    `Schatten: ${renderer.shadowMap.enabled ? (renderer.shadowMap.type === THREE.PCFSoftShadowMap ? 'weich' : 'einfach') : 'aus'} · Bilder gezeichnet: ${gfxFrames}`,
+                    'Zuletzt:', ...gfxLog.slice(-8).map(g => `  vor ${Math.round(now - g.t)} ms (${gfxFrames - g.frame} Bilder danach): ${g.what}`)
                 ].join('\n');
                 document.getElementById('btnGlLostSafe').classList.toggle('hidden', safeGfx);
                 document.getElementById('glLostText').textContent = 'Der Browser hat die 3D-Ansicht angehalten, meist weil der Grafikspeicher des Geräts voll war. StackCAD versucht, sie wiederherzustellen …';
@@ -4817,6 +4826,8 @@
             else if (installedHere) add(true, 'StackCAD ist auf diesem Gerät bereits als App installiert – deshalb bietet Chrome keine Installation an');
             else add(deferredInstall ? true : null, deferredInstall ? 'Browser bietet die Installation an (📲 oben rechts)'
                 : 'Browser hat (noch) keine Installation angeboten – ist die App vielleicht schon installiert?');
+            add(null, `Grafikchip: ${GPU_NAME}`);
+            add(null, `Schatten im Modus „Natürlich“: ${SHADOWS_OK ? (IS_COARSE ? 'einfach' : 'weich') : 'aus (für diesen Grafikchip abgeschaltet)'}`);
             add(null, `Sicherer Grafikmodus: ${safeGfx ? 'an' : 'aus'}`);
             list.innerHTML = rows.join('');
             document.getElementById('btnSafeGfx').textContent = safeGfx ? 'Sicheren Grafikmodus ausschalten' : 'Sicheren Grafikmodus einschalten';
@@ -7004,6 +7015,7 @@
         renderer.domElement.addEventListener('pointerdown', (event) => {
             const touch = event.pointerType === 'touch';
             if (touch && touchState.multi) return;          // zweiter Finger: Zoomen/Verschieben macht OrbitControls
+            gfxMark(`Antippen/Klick 3D-Ansicht (${event.pointerType})`);
             if (isSculptMode) { if (event.button === 0) sculptPointerDown(event); return; }
             if (transformControl.axis !== null) return;
             if (event.button !== 0) return;
@@ -9164,6 +9176,7 @@
         }, true);
 
         function animate() {
+            gfxFrames++;
             requestAnimationFrame(animate);
             const shadowsOn = lightingMode === 'natural';
             interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
