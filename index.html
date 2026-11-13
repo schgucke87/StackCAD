@@ -328,6 +328,13 @@
     // Zählt laufende fetch()-Anfragen (Server, Generatoren, Schriften …) und zeigt nach kurzer Verzögerung
     // einen Balken oben plus einen Hinweis, was gerade geladen wird. So sieht man bei langsamem Netz,
     // dass nichts hängt. Läuft als normales Skript, damit es vor dem eigentlichen Programm aktiv ist.
+    // Chrome meldet „installierbar“ nur einmal und oft sehr früh – schon hier abfangen,
+    // bevor die 3D-Bibliotheken geladen sind (sonst geht die Meldung verloren)
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window.__installPrompt = e;
+        window.dispatchEvent(new Event('stackcad-installable'));
+    });
     (function () {
         const SHOW_AFTER = 300, SLOW_AFTER = 6000;
         const jobs = new Map();
@@ -7637,12 +7644,14 @@
         const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let deferredInstall = null;
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstall = e;
+        const takeInstallPrompt = () => {
+            if (!window.__installPrompt) return;
+            deferredInstall = window.__installPrompt;
             btnInstallApp.classList.remove('hidden');
             updateLayoutVars();
-        });
+        };
+        takeInstallPrompt();                                        // kam schon vor dem Laden
+        window.addEventListener('stackcad-installable', takeInstallPrompt);
         window.addEventListener('appinstalled', () => {
             deferredInstall = null;
             btnInstallApp.classList.add('hidden');
@@ -7655,6 +7664,7 @@
                 deferredInstall.prompt();
                 try { await deferredInstall.userChoice; } catch (e) { /* abgebrochen */ }
                 deferredInstall = null;
+                window.__installPrompt = null;
                 btnInstallApp.classList.add('hidden');
             } else {
                 // iPhone/iPad: Anleitung „Zum Home-Bildschirm“; sonst Hinweise, warum der Browser nichts anbietet
