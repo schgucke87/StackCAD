@@ -10,11 +10,42 @@
   "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0066f5",
-  "categories": ["productivity", "design", "utilities"],
+  "categories": [
+    "productivity",
+    "design",
+    "utilities"
+  ],
   "icons": [
-    { "src": "appicons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "appicons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "appicons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "appicons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
-  ]
+    {
+      "src": "appicons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "appicons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "appicons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "appicons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "manifest.webmanifest"
+    }
+  ],
+  "prefer_related_applications": false
 }

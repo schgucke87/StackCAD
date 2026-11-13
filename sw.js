@@ -10,7 +10,7 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v4';
+const VERSION = 'stackcad-v5';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
@@ -22,6 +22,17 @@ const PRECACHE = [
   './appicons/icon-512.png',
   './appicons/icon-maskable-512.png',
   './appicons/apple-touch-icon.png',
+  './appicons/shapes/cube.png',
+  './appicons/shapes/sphere.png',
+  './appicons/shapes/cylinder.png',
+  './appicons/shapes/roof.png',
+  './appicons/shapes/cone.png',
+  './appicons/shapes/torus.png',
+  './appicons/shapes/pyramid.png',
+  './appicons/shapes/polygon.png',
+  './appicons/shapes/roundroof.png',
+  './appicons/shapes/hemisphere.png',
+  './appicons/shapes/wedge.png',
   './css/stackcad.css',
   './vendor/three/build/three.module.js',
   './vendor/three-mesh-bvh/build/index.module.js',
