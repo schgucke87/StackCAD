@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=f1bc8ea3a5">
+    <link rel="stylesheet" href="css/stackcad.css?v=fdac57861f">
     
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -195,7 +195,8 @@
         #mobileSheetBody .collapse-head { pointer-events: none; }
         #mobileSheetBody .collapse-chevron { display: none; }
         #mobileSheetBody #settingsBar { justify-content: flex-start !important; }
-        #mobileSheetBody #objectListSidebar > :first-child { position: static; }
+        /* Kopf der Objektliste bleibt beim Scrollen im Panel oben stehen */
+        #mobileSheetBody #objectListHead { position: sticky; top: -4px; margin: 0 -12px; padding: 4px 12px 8px; border-radius: 0; }
         /* Bearbeiten-Leiste als schmaler Streifen unter der Kopfzeile */
         body.compact #editPanel {
             top: calc(var(--header-h, 48px) + 6px) !important; left: 6px !important; right: 6px; width: auto !important;
@@ -761,7 +762,7 @@
 
     <!-- LINKE SEITENLEISTE (OBJEKTLISTE) -->
     <aside id="objectListSidebar" class="absolute top-[320px] left-4 z-10 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2 max-h-[calc(100vh-22rem)] overflow-y-auto transition-colors duration-200">
-        <div class="flex items-center justify-between mb-1">
+        <div id="objectListHead" class="sticky -top-3 z-10 -mx-3 -mt-3 px-3 pt-3 pb-2 bg-white dark:bg-slate-900 rounded-t-2xl flex items-center justify-between">
             <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Objekte</h2>
             <div class="flex items-center gap-1">
                 <button id="btnGroupList" class="text-[11px] bg-blue-600 hover:bg-blue-500 text-white px-2 py-1 rounded shadow-sm transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed" title="Mindestens zwei Objekte auswählen (Shift + Klick), dann gruppieren (Strg+G)" disabled>🔗 Gruppieren</button>
@@ -2375,6 +2376,7 @@
                 interactableObjects.forEach((obj) => {
                     const item = document.createElement('div');
                     const isSelected = selectedObjects.includes(obj);
+                    if (obj === selectedObjects[selectedObjects.length - 1]) item.dataset.focus = '1';
                     
                     item.className = `group flex items-center justify-between text-[11px] px-2 py-1.5 rounded cursor-pointer transition-colors ${
                         isSelected 
@@ -2476,6 +2478,26 @@
             }
             refreshListThumbnails();
             updateProjectColors();
+            scrollListToSelection();
+        }
+
+        // Bei neuer Auswahl die Objektliste zum (zuletzt) markierten Objekt scrollen – nur wenn sich die
+        // Auswahl geändert hat, damit z. B. Ein-/Ausblenden die Scrollposition nicht verstellt.
+        let listScrollKey = '';
+        function scrollListToSelection() {
+            const key = selectedObjects.map(o => o.uuid).join(',');
+            if (key === listScrollKey) return;
+            const item = document.querySelector('#objectListContent [data-focus]');
+            if (!item) { listScrollKey = key; return; }
+            if (!item.offsetParent) return;                   // Liste gerade nicht sichtbar – beim Einblenden nachholen
+            listScrollKey = key;
+            const list = document.getElementById('objectListSidebar');
+            const scroller = document.body.classList.contains('compact') ? document.getElementById('mobileSheetBody') : list;
+            const head = document.getElementById('objectListHead').getBoundingClientRect();
+            const r = item.getBoundingClientRect(), box = scroller.getBoundingClientRect();
+            const top = Math.max(box.top, head.bottom) + 4, bottom = box.bottom - 8;
+            if (r.top < top) scroller.scrollBy({ top: r.top - top, behavior: 'smooth' });
+            else if (r.bottom > bottom) scroller.scrollBy({ top: r.bottom - bottom, behavior: 'smooth' });
         }
 
         const btnToggleAllObjects = document.getElementById('btnToggleAllObjects');
@@ -2637,6 +2659,7 @@
             mobileTabbar.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
             updateSheetProps();
             mobileSheetBody.scrollTop = 0;
+            if (tab === 'objects') { listScrollKey = ''; requestAnimationFrame(() => scrollListToSelection()); }
         }
         // Eigenschaften-Reiter: Hinweis ohne Auswahl, Punkt als Zeichen „etwas markiert“
         function updateSheetProps() {
