@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=e817dc3d60">
+    <link rel="stylesheet" href="css/stackcad.css?v=4044828c9f">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -491,7 +491,7 @@
 
                 <!-- Unsichtbare File-Inputs für Öffnen/Import -->
                 <input type="file" id="importJSONInput" accept=".stackcad,.json,.gz,application/json,application/gzip,application/octet-stream" class="hidden">
-                <input type="file" id="importModelInput" accept=".stl,.obj" class="hidden">
+                <input type="file" id="importModelInput" accept=".stl,.obj,.mtl,.zip" multiple class="hidden">
                 <input type="file" id="importSvgInput" accept=".svg,image/svg+xml" class="hidden">
                 <input type="file" id="importImageInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
 
@@ -556,7 +556,7 @@
     </div>
     <div id="menuImport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <div class="menu-title">Zur Szene hinzufügen</div>
-            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj</span></span></button>
+            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / Tinkercad-.zip</span></span></button>
             <button class="menu-item" data-action="import-svg"><span class="menu-icon">✒️</span><span><span class="font-semibold">Vektorgrafik</span><span class="menu-sub">.svg – Flächen werden extrudiert</span></span></button>
             <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild als Relief</span><span class="menu-sub">.png / .jpg – dunkel = hoch</span></span></button>
     </div>
@@ -1226,6 +1226,27 @@
     </div>
 
     <!-- ÜBER STACKCAD & LIZENZEN -->
+    <!-- OBJ-IMPORT: Optionen -->
+    <div id="objImportModal" class="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-md flex flex-col gap-3 text-xs text-slate-700 dark:text-slate-300">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">📐 Modell importieren</h3>
+            <p id="objImportInfo"></p>
+            <label class="flex items-start gap-2 cursor-pointer">
+                <input id="objImportGroup" type="checkbox" class="mt-0.5 accent-blue-600">
+                <span><b>Als Gruppe zusammenfassen</b><br><span class="text-slate-500 dark:text-slate-400">Das Modell bleibt beisammen; die Teile lassen sich in der Liste aufklappen, ausblenden oder per „Auflösen“ einzeln bearbeiten.</span></span>
+            </label>
+            <label id="objImportSplinterRow" class="flex items-start gap-2 cursor-pointer">
+                <input id="objImportSplinters" type="checkbox" class="mt-0.5 accent-blue-600">
+                <span><b>Kleinstteile zusammenfassen</b> (<span id="objImportSplinterCount"></span>)<br><span class="text-slate-500 dark:text-slate-400">Winzige Splitter (unter 0,25 mm oder hauchdünn) werden dem nächsten Teil gleicher Farbe zugeschlagen.</span></span>
+            </label>
+            <p class="text-slate-500 dark:text-slate-400">Es werden <b id="objImportCount"></b> Teile angelegt. Die Lage der Teile zueinander bleibt erhalten, das Modell kommt mittig auf die Bauplatte.</p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button id="btnObjImportCancel" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnObjImportOk" class="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow cursor-pointer">Importieren</button>
+            </div>
+        </div>
+    </div>
+
     <!-- HILFE: Tipps zur Steuerung -->
     <div id="helpModal" class="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col gap-4 text-[11px] text-slate-600 dark:text-slate-300">
@@ -1355,7 +1376,6 @@
         import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
         import { STLExporter } from 'three/addons/exporters/STLExporter.js';
         import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
         import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
         import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
@@ -3308,7 +3328,8 @@
                 name: origUserData.name,
                 displayMode: origUserData.displayMode,
                 isGroup: origUserData.isGroup,
-                groupHidden: origUserData.groupHidden || undefined
+                groupHidden: origUserData.groupHidden || undefined,
+                groupMode: origUserData.groupMode || undefined
             };
 
             if (origUserData.initialGroupMatrixInverse) {
@@ -3755,101 +3776,331 @@
         }
 
         if (importModelInput) {
-            importModelInput.addEventListener('change', (event) => {
-                const file = event.target.files[0];
-                if (!file) return;
-
-                const filename = file.name.toLowerCase();
-                const reader = new FileReader();
-
-                if (filename.endsWith('.stl')) {
-                    reader.onload = (e) => {
-                        const contents = e.target.result;
-                        const loader = new STLLoader();
-                        try {
-                            const geometry = loader.parse(contents);
-                            geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben (StackCAD)
-                            geometry.computeVertexNormals();
-                            geometry.center();
-                            addObject(geometry, 'imported_stl');
-                        } catch (error) {
-                            console.error("Fehler beim Importieren der STL:", error);
-                        }
-                    };
-                    reader.readAsArrayBuffer(file);
-                } else if (filename.endsWith('.obj')) {
-                    reader.onload = (e) => {
-                        const contents = e.target.result;
-                        const loader = new OBJLoader();
-                        try {
-                            const object = loader.parse(contents);
-                            const meshes = [];
-
-                            object.traverse((child) => {
-                                if (child.isMesh) {
-                                    child.updateMatrixWorld();
-                                    child.geometry.applyMatrix4(child.matrixWorld);
-                                    child.geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben
-                                    if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
-
-                                    const attrs = Object.keys(child.geometry.attributes);
-                                    for (const key of attrs) {
-                                        if (key !== 'position' && key !== 'normal') child.geometry.deleteAttribute(key);
-                                    }
-                                    meshes.push(child);
-                                }
-                            });
-
-                            if (meshes.length === 0) return;
-
-                            if (meshes.length === 1) {
-                                meshes[0].geometry.center();
-                                addObject(meshes[0].geometry, 'imported_obj');
-                            } else {
-                                const splitGeometries = meshes.map(m => m.geometry.clone());
-                                const geos = meshes.map(m => m.geometry);
-
-                                const mergedGeo = BufferGeometryUtils.mergeGeometries(geos, false);
-
-                                mergedGeo.computeBoundingBox();
-                                const center = new THREE.Vector3();
-                                mergedGeo.boundingBox.getCenter(center);
-                                const offset = center.clone().negate();
-
-                                mergedGeo.translate(offset.x, offset.y, offset.z);
-                                splitGeometries.forEach(g => g.translate(offset.x, offset.y, offset.z));
-
-                                const material = getDefaultMaterial();
-                                const mesh = new THREE.Mesh(mergedGeo, material);
-                                mesh.userData.baseColor = material.color.getHex();
-                                mesh.userData.isHole = false;
-                                mesh.userData.shapeType = 'imported_obj_multi';
-                                mesh.userData.splitParts = splitGeometries; 
-                                mesh.userData.name = `OBJ (Gruppiert) ${objectCounter++}`;
-                                mesh.userData.bevelMode = 'none';
-
-                                mergedGeo.computeBoundingBox();
-                                const bbox = mergedGeo.boundingBox;
-                                mesh.position.y = -bbox.min.y;
-                                mesh.position.x = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
-                                mesh.position.z = snapToGrid((Math.random() - 0.5) * 20, currentGridStep);
-
-                                refreshEdges(mesh);
-
-                                scene.add(mesh);
-                                interactableObjects.push(mesh);
-                                updateObjectList();
-                                selectObjects([mesh]);
-                                if (typeof saveState === 'function') saveState();
-                            }
-                        } catch (error) {
-                            console.error("Fehler beim Importieren der OBJ:", error);
-                        }
-                    };
-                    reader.readAsText(file);
-                }
+            importModelInput.addEventListener('change', async (event) => {
+                const files = [...event.target.files];
                 event.target.value = '';
+                if (!files.length) return;
+                try {
+                    const entries = await collectModelFiles(files);
+                    const stls = entries.filter(e => /\.stl$/i.test(e.name));
+                    const objs = entries.filter(e => /\.obj$/i.test(e.name));
+                    const mtls = entries.filter(e => /\.mtl$/i.test(e.name));
+                    if (!stls.length && !objs.length) { showToast('Keine .stl- oder .obj-Datei gefunden.'); return; }
+                    stls.forEach(e => importStlBuffer(e.data));
+                    for (const o of objs) await importObjEntry(o, mtls);
+                } catch (err) {
+                    console.error('Import fehlgeschlagen:', err);
+                    showToast('Import fehlgeschlagen: ' + err.message);
+                }
             });
+        }
+
+        function importStlBuffer(buffer) {
+            try {
+                const geometry = new STLLoader().parse(buffer);
+                geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben (StackCAD)
+                geometry.computeVertexNormals();
+                geometry.center();
+                addObject(geometry, 'imported_stl');
+            } catch (error) {
+                console.error('Fehler beim Importieren der STL:', error);
+                showToast('STL konnte nicht gelesen werden: ' + error.message);
+            }
+        }
+
+        // ---- Dateien einsammeln: einzelne Dateien und ZIP-Archive (z. B. Tinkercad-Export: OBJ + MTL) ----
+        async function collectModelFiles(files) {
+            const out = [];
+            for (const f of files) {
+                const data = await f.arrayBuffer();
+                if (/\.zip$/i.test(f.name)) out.push(...(await unzipEntries(data)).filter(e => /\.(stl|obj|mtl)$/i.test(e.name)).map(e => ({ ...e, zip: f.name })));
+                else out.push({ name: f.name, data, zip: null });
+            }
+            return out;
+        }
+        // Minimaler ZIP-Leser (gespeichert oder Deflate) – entpackt im Browser, ohne zusätzliche Bibliothek
+        async function unzipEntries(buf) {
+            const dv = new DataView(buf);
+            let eocd = -1;
+            for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+                if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+            }
+            if (eocd < 0) throw new Error('Keine gültige ZIP-Datei');
+            const count = dv.getUint16(eocd + 10, true);
+            let p = dv.getUint32(eocd + 16, true);
+            const out = [];
+            for (let n = 0; n < count; n++) {
+                if (dv.getUint32(p, true) !== 0x02014b50) break;
+                const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+                const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), commLen = dv.getUint16(p + 32, true);
+                const local = dv.getUint32(p + 42, true);
+                const path = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen));
+                p += 46 + nameLen + extraLen + commLen;
+                const name = path.split('/').pop();
+                if (!name || path.startsWith('__MACOSX') || name.startsWith('._')) continue;
+                const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+                const raw = new Uint8Array(buf, start, csize);
+                let data;
+                if (method === 0) data = raw.slice().buffer;
+                else if (method === 8) {
+                    if (typeof DecompressionStream !== 'function') throw new Error('Dieser Browser kann keine ZIP-Dateien entpacken – bitte die .obj/.mtl einzeln auswählen.');
+                    data = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+                } else continue;
+                out.push({ name, data, zip: true });
+            }
+            return out;
+        }
+
+        // ---- MTL: Farben (Kd) und Deckkraft (d bzw. Tr) ----
+        function parseMtl(text) {
+            const mats = new Map();
+            let cur = null;
+            text.split(/\r?\n/).forEach(line => {
+                const t = line.trim().split(/\s+/);
+                if (t[0] === 'newmtl') { cur = { color: null, opacity: 1 }; mats.set(line.trim().slice(7).trim(), cur); }
+                else if (!cur) return;
+                else if (t[0] === 'Kd' && t.length >= 4) {
+                    const [r, g, b] = t.slice(1, 4).map(v => Math.max(0, Math.min(255, Math.round(parseFloat(v) * 255))));
+                    cur.color = (r << 16) | (g << 8) | b;
+                } else if (t[0] === 'd') cur.opacity = parseFloat(t[1]);
+                else if (t[0] === 'Tr') cur.opacity = 1 - parseFloat(t[1]);
+            });
+            return mats;
+        }
+
+        // ---- OBJ einlesen, nach Material (Farbe) und dann nach getrennten Körpern zerlegen ----
+        function parseObjParts(text) {
+            const V = [];
+            const byMat = new Map();    // Material -> [Dreiecke als Punkt-Indizes, flach]
+            let mat = '', mtllib = null;
+            let tris = null;
+            const useMat = (m) => { mat = m; tris = byMat.get(m); if (!tris) { tris = []; byMat.set(m, tris); } };
+            useMat('');
+            const lines = text.split(/\r?\n/);
+            for (let li = 0; li < lines.length; li++) {
+                const line = lines[li];
+                const c0 = line.charCodeAt(0);
+                if (c0 === 118 && line.charCodeAt(1) === 32) {          // "v "
+                    const t = line.trim().split(/\s+/);
+                    V.push(+t[1], +t[2], +t[3]);
+                } else if (c0 === 102 && line.charCodeAt(1) === 32) {   // "f "
+                    const t = line.trim().split(/\s+/);
+                    const nv = V.length / 3;
+                    const idx = [];
+                    for (let k = 1; k < t.length; k++) { const i = parseInt(t[k], 10); if (!isNaN(i)) idx.push(i < 0 ? nv + i : i - 1); }
+                    for (let k = 1; k + 1 < idx.length; k++) tris.push(idx[0], idx[k], idx[k + 1]);
+                } else if (line.startsWith('usemtl')) useMat(line.slice(6).trim());
+                else if (line.startsWith('mtllib')) mtllib = line.slice(6).trim();
+            }
+            // Punkte an gleicher Stelle zusammenführen (manche Programme schreiben Punkte doppelt)
+            const nv = V.length / 3, weld = new Int32Array(nv), keyMap = new Map();
+            for (let i = 0; i < nv; i++) {
+                const k = Math.round(V[i * 3] * 1e4) + ',' + Math.round(V[i * 3 + 1] * 1e4) + ',' + Math.round(V[i * 3 + 2] * 1e4);
+                let id = keyMap.get(k); if (id === undefined) { id = i; keyMap.set(k, i); }
+                weld[i] = id;
+            }
+            const parent = new Int32Array(nv);
+            const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+            const comps = [];
+            byMat.forEach((t, matName) => {
+                if (!t.length) return;
+                // je Farbe neu: berührende Teile anderer Farbe dürfen nichts verbinden
+                for (let i = 0; i < nv; i++) parent[i] = i;
+                for (let i = 0; i < t.length; i += 3) {
+                    const a = find(weld[t[i]]), b = find(weld[t[i + 1]]), c = find(weld[t[i + 2]]);
+                    parent[b] = a; parent[find(c)] = find(a);
+                }
+                const groups = new Map();
+                for (let i = 0; i < t.length; i += 3) {
+                    const r = find(weld[t[i]]);
+                    let g = groups.get(r); if (!g) { g = []; groups.set(r, g); }
+                    g.push(t[i], t[i + 1], t[i + 2]);
+                }
+                groups.forEach(g => {
+                    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+                    for (const i of g) for (let k = 0; k < 3; k++) { const v = V[i * 3 + k]; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; }
+                    const d = [max[0] - min[0], max[1] - min[1], max[2] - min[2]].sort((x, y) => x - y);
+                    const faces = g.length / 3;
+                    // Splitter: winzig, linien- oder hauchdünn flach (Reste aus der Tinkercad-Berechnung)
+                    const splinter = d[2] < 0.25 || d[1] < 0.02 || (d[0] < 0.02 && faces <= 12);
+                    comps.push({ mat: matName, tris: g, min, max, faces, splinter });
+                });
+            });
+            return { V, comps, mtllib, materials: [...byMat.keys()].filter(m => byMat.get(m).length) };
+        }
+
+        // Grobe deutsche Farbbezeichnung für die Namen der Teile
+        function colorNameDe(hex) {
+            const c = new THREE.Color(hex), hsl = c.getHSL({}, THREE.SRGBColorSpace);
+            if (hsl.s < 0.15) return hsl.l > 0.85 ? 'Weiß' : hsl.l < 0.15 ? 'Schwarz' : 'Grau';
+            const h = hsl.h * 360;
+            const name = h < 15 ? 'Rot' : h < 40 ? 'Orange' : h < 70 ? 'Gelb' : h < 160 ? 'Grün' : h < 195 ? 'Türkis' : h < 255 ? 'Blau' : h < 290 ? 'Lila' : h < 340 ? 'Pink' : 'Rot';
+            return hsl.s < 0.35 ? (hsl.l > 0.5 ? 'Hell' : 'Dunkel') + name.toLowerCase() : name;
+        }
+
+        async function importObjEntry(entry, mtls) {
+            const text = new TextDecoder().decode(entry.data);
+            const parsed = await runBusy('OBJ wird gelesen …', () => parseObjParts(text));
+            if (!parsed.comps.length) { showToast('Die OBJ-Datei enthält keine Flächen.'); return; }
+            // passende MTL: über "mtllib", sonst die einzige/alle vorhandenen
+            const materials = new Map();
+            const want = parsed.mtllib && mtls.find(m => m.name.toLowerCase() === parsed.mtllib.split(/[\\/]/).pop().toLowerCase());
+            (want ? [want] : mtls).forEach(m => parseMtl(new TextDecoder().decode(m.data)).forEach((v, k) => materials.set(k, v)));
+            // Name: bei Tinkercad-ZIPs der ZIP-Name (die OBJ heißt dort immer „tinker.obj“)
+            const baseName = (entry.zip ? entry.zip.replace(/\.zip$/i, '') : entry.name.replace(/\.obj$/i, '')).replace(/_/g, ' ');
+            const nSplinter = parsed.comps.filter(c => c.splinter).length;
+            const nColors = new Set(parsed.comps.map(c => (materials.get(c.mat) || {}).color ?? c.mat)).size;
+            if (parsed.comps.length === 1) return runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, { group: false, mergeSplinters: false }));
+            const opts = await askObjImportOptions({ parts: parsed.comps.length, splinters: nSplinter, colors: nColors, hasMtl: materials.size > 0, name: baseName });
+            if (!opts) return;
+            await runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, opts));
+        }
+
+        const OBJ_IMPORT_KEY = 'stackcad.objImport';
+        function askObjImportOptions(info) {
+            const modal = document.getElementById('objImportModal');
+            let saved = { group: true, mergeSplinters: true };
+            try { saved = { ...saved, ...JSON.parse(localStorage.getItem(OBJ_IMPORT_KEY) || '{}') }; } catch (e) {}
+            const parts = info.parts - (saved.mergeSplinters ? info.splinters : 0);
+            document.getElementById('objImportInfo').innerHTML =
+                `<b>${info.name}</b>: ${info.parts} getrennte Körper in ${info.colors} ${info.colors === 1 ? 'Farbe' : 'Farben'}` +
+                (info.hasMtl ? ' (Farben aus der MTL-Datei)' : ' – keine MTL-Datei gefunden, Teile werden blau') + '.';
+            const grp = document.getElementById('objImportGroup'), mrg = document.getElementById('objImportSplinters');
+            grp.checked = !!saved.group; mrg.checked = !!saved.mergeSplinters;
+            const splRow = document.getElementById('objImportSplinterRow');
+            splRow.style.display = info.splinters ? '' : 'none';
+            document.getElementById('objImportSplinterCount').textContent = info.splinters;
+            const updateCount = () => { document.getElementById('objImportCount').textContent = info.parts - (mrg.checked ? info.splinters : 0); };
+            mrg.onchange = updateCount; updateCount();
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            return new Promise(resolve => {
+                const done = (ok) => {
+                    modal.classList.add('hidden'); modal.classList.remove('flex');
+                    document.getElementById('btnObjImportOk').onclick = document.getElementById('btnObjImportCancel').onclick = null;
+                    if (!ok) return resolve(null);
+                    const o = { group: grp.checked, mergeSplinters: mrg.checked };
+                    try { localStorage.setItem(OBJ_IMPORT_KEY, JSON.stringify(o)); } catch (e) {}
+                    resolve(o);
+                };
+                document.getElementById('btnObjImportOk').onclick = () => done(true);
+                document.getElementById('btnObjImportCancel').onclick = () => done(false);
+            });
+        }
+
+        function buildObjImport(parsed, materials, baseName, opts) {
+            const V = parsed.V;
+            let comps = parsed.comps.map(c => ({ ...c, tris: c.tris }));
+            if (opts.mergeSplinters) {
+                // Splitter dem nächsten richtigen Teil gleicher Farbe zuschlagen
+                const real = comps.filter(c => !c.splinter);
+                comps.filter(c => c.splinter).forEach(sp => {
+                    let best = null, bd = Infinity;
+                    real.forEach(r => {
+                        if (r.mat !== sp.mat) return;
+                        let d = 0;
+                        for (let k = 0; k < 3; k++) d += Math.max(0, r.min[k] - sp.max[k], sp.min[k] - r.max[k]) ** 2;
+                        if (d < bd) { bd = d; best = r; }
+                    });
+                    if (best) { best.tris = best.tris.concat(sp.tris); sp.merged = true; }
+                });
+                comps = comps.filter(c => !c.merged);
+            }
+            // nach Farbe, darin größte zuerst
+            const matOrder = parsed.materials;
+            comps.sort((a, b) => matOrder.indexOf(a.mat) - matOrder.indexOf(b.mat) || b.tris.length - a.tris.length);
+            // Geometrien in Y-oben (Z-oben -> Y-oben: (x, y, z) -> (x, z, -y))
+            const all = new THREE.Box3();
+            const built = comps.map(c => {
+                const pos = new Float32Array(c.tris.length * 3);
+                for (let i = 0; i < c.tris.length; i++) {
+                    const v = c.tris[i] * 3;
+                    pos[i * 3] = V[v]; pos[i * 3 + 1] = V[v + 2]; pos[i * 3 + 2] = -V[v + 1];
+                }
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                g.computeBoundingBox();
+                all.union(g.boundingBox);
+                return { c, g };
+            });
+            // ganzes Modell mittig auf die Bauplatte, Teile behalten ihre Lage zueinander
+            const center = all.getCenter(new THREE.Vector3());
+            const shift = new THREE.Vector3(-center.x, -all.min.y, -center.z);
+            const counters = new Map();
+            const colorCount = new Map();
+            built.forEach(({ c }) => { const m = materials.get(c.mat); const key = m && m.color != null ? m.color : 'x'; colorCount.set(key, (colorCount.get(key) || 0) + 1); });
+            const meshes = built.map(({ c, g }) => {
+                const m = materials.get(c.mat) || {};
+                const pc = g.boundingBox.getCenter(new THREE.Vector3());
+                g.translate(-pc.x, -pc.y, -pc.z);
+                g.computeVertexNormals();
+                const material = getDefaultMaterial();
+                const mesh = new THREE.Mesh(g, material);
+                const color = m.color != null ? m.color : material.color.getHex();
+                Object.assign(mesh.userData, { baseColor: color, isHole: false, shapeType: 'imported_obj_part', bevelMode: 'none', bevelRadius: 2.5, bevelSegments: 6 });
+                const key = m.color != null ? m.color : 'x';
+                const label = m.color != null ? colorNameDe(m.color) : 'Teil';
+                const n = (counters.get(key) || 0) + 1; counters.set(key, n);
+                mesh.userData.name = colorCount.get(key) > 1 || label === 'Teil' ? `${label} ${n}` : label;
+                mesh.position.copy(pc).add(shift);
+                mesh.updateMatrixWorld();
+                applyDisplayMode(mesh, (m.opacity != null && m.opacity < 0.95) ? 'transparent' : 'normal');
+                refreshEdges(mesh);
+                return mesh;
+            });
+            let added;
+            if (opts.group && meshes.length > 1) {
+                const group = makeMergedGroup(meshes, baseName);
+                added = [group];
+            } else added = meshes;
+            added.forEach(o => { scene.add(o); interactableObjects.push(o); });
+            updateObjectList();
+            selectObjects(added);
+            saveState();
+            showToast(`${baseName}: ${meshes.length} Teile importiert` + (opts.group && meshes.length > 1 ? ' (als Gruppe)' : ''));
+        }
+
+        // Gruppe aus Teilen ohne Boolesche Verschmelzung: Geometrien werden nur zusammengesetzt.
+        // Robust auch für nicht geschlossene Netze (typisch bei importierten Modellen).
+        function makeMergedGroup(parts, name) {
+            const { geometry, multi } = concatToWorldGeometry(parts);
+            geometry.computeBoundingBox();
+            const center = geometry.boundingBox.getCenter(new THREE.Vector3());
+            geometry.translate(-center.x, -center.y, -center.z);
+            const material = getDefaultMaterial();
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.copy(center);
+            mesh.updateMatrixWorld();
+            Object.assign(mesh.userData, {
+                baseColor: parts[0].userData.baseColor, multiColor: multi, isHole: false, shapeType: 'group',
+                name: name || `Gruppe ${objectCounter++}`, bevelMode: 'none', isGroup: true, groupMode: 'merge',
+                initialGroupMatrixInverse: mesh.matrixWorld.clone().invert(), groupChildren: [...parts]
+            });
+            applyDisplayMode(mesh, 'normal');
+            refreshEdges(mesh);
+            return mesh;
+        }
+        function concatToWorldGeometry(parts) {
+            const tmp = new THREE.Color();
+            const geos = parts.map(o => {
+                o.updateMatrixWorld();
+                const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                const keepColor = o.userData.multiColor && src.attributes.color;
+                Object.keys(src.attributes).forEach(a => { if (a !== 'position' && a !== 'normal' && !(a === 'color' && keepColor)) src.deleteAttribute(a); });
+                src.clearGroups();
+                src.applyMatrix4(o.matrixWorld);
+                if (!src.attributes.normal) src.computeVertexNormals();
+                if (!keepColor) {
+                    tmp.setHex(o.userData.baseColor ?? 0x0066f5);
+                    const n = src.attributes.position.count, arr = new Float32Array(n * 3);
+                    for (let i = 0; i < n; i++) { arr[i * 3] = tmp.r; arr[i * 3 + 1] = tmp.g; arr[i * 3 + 2] = tmp.b; }
+                    src.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+                }
+                return src;
+            });
+            const multi = new Set(parts.map(o => o.userData.multiColor ? 'm' + o.uuid : o.userData.baseColor)).size > 1;
+            const geometry = BufferGeometryUtils.mergeGeometries(geos, false);
+            if (!multi) geometry.deleteAttribute('color');
+            return { geometry, multi };
         }
 
         // =========================================================================
@@ -8517,7 +8768,7 @@
             const solids = kids.filter(o => !o.userData.isHole), holes = kids.filter(o => o.userData.isHole);
             if (!solids.length) throw new Error('Mindestens ein Festkörper der Gruppe muss sichtbar bleiben.');
             kids.forEach(k => k.updateMatrixWorld());
-            const { geometry, multi } = combineToWorldGeometry(solids, holes);
+            const { geometry, multi } = group.userData.groupMode === 'merge' ? concatToWorldGeometry(solids) : combineToWorldGeometry(solids, holes);
             geometry.applyMatrix4(group.userData.initialGroupMatrixInverse);
             geometry.computeBoundingBox(); geometry.computeBoundingSphere();
             const wasMulti = group.userData.multiColor;

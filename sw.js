@@ -10,7 +10,7 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v24';
+const VERSION = 'stackcad-v25';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
@@ -42,7 +42,6 @@ const PRECACHE = [
   './vendor/three/examples/jsm/environments/RoomEnvironment.js',
   './vendor/three/examples/jsm/exporters/STLExporter.js',
   './vendor/three/examples/jsm/loaders/STLLoader.js',
-  './vendor/three/examples/jsm/loaders/OBJLoader.js',
   './vendor/three/examples/jsm/loaders/SVGLoader.js',
   './vendor/three/examples/jsm/loaders/FontLoader.js',
   './vendor/three/examples/jsm/geometries/ConvexGeometry.js',
