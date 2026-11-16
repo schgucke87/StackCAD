@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=fdac57861f">
+    <link rel="stylesheet" href="css/stackcad.css?v=acfb67feed">
     
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -762,12 +762,24 @@
 
     <!-- LINKE SEITENLEISTE (OBJEKTLISTE) -->
     <aside id="objectListSidebar" class="absolute top-[320px] left-4 z-10 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2 max-h-[calc(100vh-22rem)] overflow-y-auto transition-colors duration-200">
-        <div id="objectListHead" class="sticky -top-3 z-10 -mx-3 -mt-3 px-3 pt-3 pb-2 bg-white dark:bg-slate-900 rounded-t-2xl flex items-center justify-between">
+        <div id="objectListHead" class="sticky -top-3 z-10 -mx-3 -mt-3 px-3 pt-3 pb-2 bg-white dark:bg-slate-900 rounded-t-2xl flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
             <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Objekte</h2>
             <div class="flex items-center gap-1">
                 <button id="btnGroupList" class="text-[11px] bg-blue-600 hover:bg-blue-500 text-white px-2 py-1 rounded shadow-sm transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed" title="Mindestens zwei Objekte auswählen (Shift + Klick), dann gruppieren (Strg+G)" disabled>🔗 Gruppieren</button>
                 <button id="btnToggleAllObjects" class="text-[11px] bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-1 rounded shadow-sm transition-colors cursor-pointer" title="Alle ein-/ausblenden">👁️ Alle</button>
             </div>
+        </div>
+            <label class="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                <span class="font-semibold uppercase tracking-wider">Sortierung</span>
+                <select id="objectSortSelect" class="flex-1 min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer" title="Reihenfolge der Liste (ändert nichts am Modell)">
+                    <option value="manual">Eigene Reihenfolge (ziehen ⠿)</option>
+                    <option value="name">Name A–Z</option>
+                    <option value="type">Typ</option>
+                    <option value="color">Farbe</option>
+                    <option value="near">Räumliche Nähe</option>
+                </select>
+            </label>
         </div>
         <div id="objectListContent" class="flex flex-col gap-1">
             <!-- Dynamisch -->
@@ -2373,8 +2385,10 @@
                 emptyMsg.innerText = 'Keine Objekte in der Szene';
                 objectListContent.appendChild(emptyMsg);
             } else {
-                interactableObjects.forEach((obj) => {
+                const manual = listSortMode === 'manual';
+                listDisplayOrder().forEach((obj) => {
                     const item = document.createElement('div');
+                    item.objRef = obj;
                     const isSelected = selectedObjects.includes(obj);
                     if (obj === selectedObjects[selectedObjects.length - 1]) item.dataset.focus = '1';
                     
@@ -2438,6 +2452,16 @@
                     thumb.addEventListener('mouseenter', () => showThumbPreview(obj, thumb));
                     thumb.addEventListener('mouseleave', hideThumbPreview);
 
+                    if (manual && interactableObjects.length > 1) {
+                        const grip = document.createElement('span');
+                        grip.textContent = '⠿';
+                        grip.title = 'Ziehen zum Umsortieren';
+                        grip.className = 'list-grip flex-shrink-0 -ml-1 px-0.5 text-slate-400 dark:text-slate-500 hover:text-blue-500 cursor-grab select-none text-sm leading-none';
+                        grip.style.touchAction = 'none';
+                        grip.addEventListener('pointerdown', (e) => startListDrag(e, item, obj));
+                        grip.addEventListener('click', (e) => e.stopPropagation());
+                        nameContainer.appendChild(grip);
+                    }
                     nameContainer.appendChild(thumb);
                     nameContainer.appendChild(nameSpan);
 
@@ -2479,6 +2503,129 @@
             refreshListThumbnails();
             updateProjectColors();
             scrollListToSelection();
+        }
+
+        // ---- Sortierung der Objektliste (nur Anzeige; die eigene Reihenfolge wird im Projekt gespeichert) ----
+        const LIST_SORT_KEY = 'stackcad.listSort';
+        let listSortMode = 'manual';
+        try { const m = localStorage.getItem(LIST_SORT_KEY); if (['manual', 'name', 'type', 'color', 'near'].includes(m)) listSortMode = m; } catch (e) {}
+        const listCollator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
+        const listName = (o) => o.userData.name || 'Objekt';
+        function listBox(o) { o.updateMatrixWorld(); return new THREE.Box3().setFromObject(o); }
+        function listDisplayOrder() {
+            const objs = [...interactableObjects];
+            switch (listSortMode) {
+                case 'name':
+                    return objs.sort((a, b) => listCollator.compare(listName(a), listName(b)));
+                case 'type':   // Festkörper vor Bohrungen, dann nach Formtyp, dann Name
+                    return objs.sort((a, b) => (!!a.userData.isHole - !!b.userData.isHole) ||
+                        listCollator.compare(a.userData.shapeType || '', b.userData.shapeType || '') || listCollator.compare(listName(a), listName(b)));
+                case 'color': {   // nach Farbton; Grautöne danach (hell → dunkel), Bohrungen zuletzt
+                    const key = (o) => {
+                        if (o.userData.isHole) return [3, 0, 0];
+                        const hsl = new THREE.Color(o.userData.baseColor ?? 0x0066f5).getHSL({});
+                        return hsl.s < 0.12 ? [2, -hsl.l, 0] : [1, Math.round(hsl.h * 36), -hsl.l];
+                    };
+                    const k = new Map(objs.map(o => [o, key(o)]));
+                    return objs.sort((a, b) => { const x = k.get(a), y = k.get(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || listCollator.compare(listName(a), listName(b)); });
+                }
+                case 'near': {
+                    const boxes = new Map(objs.map(o => [o, listBox(o)]));
+                    if (selectedObjects.length) {
+                        // Abstand zur Auswahl: markierte Objekte oben, dann die nächsten Nachbarn
+                        const sel = new THREE.Box3(); selectedObjects.forEach(o => sel.union(boxes.get(o) || listBox(o)));
+                        const d = new Map(objs.map(o => [o, selectedObjects.includes(o) ? -1 : boxDistance(sel, boxes.get(o))]));
+                        return objs.sort((a, b) => d.get(a) - d.get(b));
+                    }
+                    // ohne Auswahl: Kette von Nachbar zu Nachbar, beginnend vorne links
+                    const c = new Map(objs.map(o => [o, boxes.get(o).getCenter(new THREE.Vector3())]));
+                    const rest = new Set(objs), out = [];
+                    let cur = objs.reduce((m, o) => (c.get(o).x - c.get(o).z < c.get(m).x - c.get(m).z ? o : m), objs[0]);
+                    while (cur) {
+                        rest.delete(cur); out.push(cur);
+                        let best = null, bd = Infinity; const p = c.get(cur);
+                        rest.forEach(o => { const q = c.get(o), dd = (q.x - p.x) ** 2 + (q.y - p.y) ** 2 + (q.z - p.z) ** 2; if (dd < bd) { bd = dd; best = o; } });
+                        cur = best;
+                    }
+                    return out;
+                }
+                default: return objs;
+            }
+        }
+        function boxDistance(a, b) {
+            const dx = Math.max(0, b.min.x - a.max.x, a.min.x - b.max.x), dy = Math.max(0, b.min.y - a.max.y, a.min.y - b.max.y), dz = Math.max(0, b.min.z - a.max.z, a.min.z - b.max.z);
+            return Math.hypot(dx, dy, dz);
+        }
+        const objectSortSelect = document.getElementById('objectSortSelect');
+        objectSortSelect.value = listSortMode;
+        objectSortSelect.addEventListener('change', () => {
+            listSortMode = objectSortSelect.value;
+            try { localStorage.setItem(LIST_SORT_KEY, listSortMode); } catch (e) {}
+            listScrollKey = '';
+            updateObjectList();
+        });
+
+        // ---- Umsortieren per Ziehen am Griff ⠿ (Maus und Touch) ----
+        let listDrag = null;
+        function startListDrag(e, item, obj) {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault(); e.stopPropagation();
+            const content = document.getElementById('objectListContent');
+            const scroller = document.body.classList.contains('compact') ? document.getElementById('mobileSheetBody') : document.getElementById('objectListSidebar');
+            const marker = document.createElement('div');
+            marker.className = 'h-0.5 -my-[1px] rounded bg-blue-500 pointer-events-none';
+            item.classList.add('opacity-50');
+            listDrag = { obj, item, content, scroller, marker, target: null, before: true, timer: null, lastY: e.clientY };
+            e.target.setPointerCapture?.(e.pointerId);
+            const move = (ev) => { listDrag.lastY = ev.clientY; placeListMarker(ev.clientY); };
+            const up = () => {
+                e.target.removeEventListener('pointermove', move);
+                e.target.removeEventListener('pointerup', up);
+                e.target.removeEventListener('pointercancel', up);
+                finishListDrag();
+            };
+            e.target.addEventListener('pointermove', move);
+            e.target.addEventListener('pointerup', up);
+            e.target.addEventListener('pointercancel', up);
+            // am Rand automatisch weiterscrollen
+            listDrag.timer = setInterval(() => {
+                const r = listDrag.scroller.getBoundingClientRect(), head = document.getElementById('objectListHead').getBoundingClientRect();
+                const top = Math.max(r.top, head.bottom), y = listDrag.lastY;
+                if (y < top + 24) listDrag.scroller.scrollTop -= 8; else if (y > r.bottom - 24) listDrag.scroller.scrollTop += 8; else return;
+                placeListMarker(y);
+            }, 30);
+        }
+        function placeListMarker(y) {
+            const items = [...listDrag.content.children].filter(el => el.objRef);
+            let target = items[items.length - 1], before = false;
+            for (const el of items) {
+                const r = el.getBoundingClientRect();
+                if (y < r.top + r.height / 2) { target = el; before = true; break; }
+            }
+            listDrag.target = target; listDrag.before = before;
+            if (before) target.before(listDrag.marker); else target.after(listDrag.marker);
+        }
+        function finishListDrag() {
+            const d = listDrag; listDrag = null;
+            clearInterval(d.timer);
+            d.marker.remove(); d.item.classList.remove('opacity-50');
+            if (!d.target || d.target === d.item) return;
+            const from = interactableObjects.indexOf(d.obj);
+            if (from < 0) return;
+            interactableObjects.splice(from, 1);
+            let to = interactableObjects.indexOf(d.target.objRef);
+            if (to < 0) { interactableObjects.splice(from, 0, d.obj); return; }
+            if (!d.before) to++;
+            interactableObjects.splice(to, 0, d.obj);
+            if (to === from) { updateObjectList(); return; }
+            updateObjectList();
+            saveState();
+        }
+
+        // Neue Objekte direkt hinter einem Bezugsobjekt einreihen (statt ans Listenende)
+        function insertObjectAt(obj, index) {
+            if (index < 0 || index > interactableObjects.length) interactableObjects.push(obj);
+            else interactableObjects.splice(index, 0, obj);
         }
 
         // Bei neuer Auswahl die Objektliste zum (zuletzt) markierten Objekt scrollen – nur wenn sich die
@@ -4442,6 +4589,7 @@
 
             const parts = sel.userData.splitParts;
             const newMeshes = [];
+            const splitAt = interactableObjects.indexOf(sel);
             
             sel.updateMatrixWorld();
 
@@ -4462,7 +4610,7 @@
                 mesh.updateMatrixWorld();
 
                 scene.add(mesh);
-                interactableObjects.push(mesh);
+                insertObjectAt(mesh, splitAt < 0 ? -1 : splitAt + 1 + index);   // hinter dem Original, das gleich entfernt wird
                 newMeshes.push(mesh);
             });
 
@@ -8120,9 +8268,10 @@
             return clone;
         }
 
+        const clipSource = new WeakMap();   // Kopie in der Zwischenablage -> Objekt, von dem sie stammt
         function copySelected() {
             if (selectedObjects.length === 0) return;
-            clipboard = selectedObjects.map(obj => deepCloneCADObject(obj));
+            clipboard = selectedObjects.map(obj => { const c = deepCloneCADObject(obj); clipSource.set(c, obj); return c; });
             if (btnPasteTop) btnPasteTop.disabled = false;
         }
 
@@ -8143,7 +8292,11 @@
                 refreshEdges(pastedObj);
                  
                 scene.add(pastedObj);
-                interactableObjects.push(pastedObj);
+                // direkt hinter dem Original (bzw. der zuletzt eingefügten Kopie) einreihen
+                const src = clipSource.get(obj);
+                const at = src ? interactableObjects.indexOf(src) : -1;
+                insertObjectAt(pastedObj, at < 0 ? -1 : at + 1);
+                clipSource.set(pastedObj, pastedObj);
                 newSelection.push(pastedObj);
                 nextClipboard.push(pastedObj); 
             });
@@ -8292,6 +8445,7 @@
 
                 refreshEdges(finalMesh);
 
+                const groupAt = Math.min(...selectedObjects.map(o => interactableObjects.indexOf(o)).filter(i => i > -1));
                 selectedObjects.forEach(obj => {
                     scene.remove(obj);
                     const idx = interactableObjects.indexOf(obj);
@@ -8299,7 +8453,7 @@
                 });
 
                 scene.add(finalMesh);
-                interactableObjects.push(finalMesh);
+                insertObjectAt(finalMesh, Number.isFinite(groupAt) ? groupAt : -1);   // an die Stelle des obersten Teils
                 updateObjectList();
                 selectObjects([finalMesh]);
                 if (typeof saveState === 'function') saveState();
@@ -8318,6 +8472,7 @@
 
             groupsToUngroup.forEach(groupMesh => {
                 groupMesh.updateMatrixWorld();
+                let insertAt = interactableObjects.indexOf(groupMesh);   // Teile erscheinen dort, wo die Gruppe stand
                  
                 const deltaMatrix = new THREE.Matrix4().multiplyMatrices(
                     groupMesh.matrixWorld,
@@ -8332,7 +8487,7 @@
                     refreshEdges(child);
 
                     scene.add(child);
-                    interactableObjects.push(child);
+                    insertObjectAt(child, insertAt < 0 ? -1 : insertAt++);
                     newlyRestored.push(child);
                 });
 
