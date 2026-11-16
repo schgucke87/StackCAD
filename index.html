@@ -15,10 +15,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="apple-touch-icon" href="appicons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
-    
+
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
     <link rel="stylesheet" href="css/stackcad.css?v=5c68573619">
-    
+
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
         {
@@ -77,7 +77,7 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
-        
+
         #viewcube-container {
             width: 110px;
             height: 110px;
@@ -469,7 +469,7 @@
     <!-- OBERE TOOLBAR (KOMPAKT & ZUSAMMENGERÜCKT) -->
     <header class="absolute top-0 left-0 right-0 bg-[#0066f5] dark:bg-slate-900 dark:border-b dark:border-slate-800 text-white z-20 shadow-md transition-colors duration-200">
         <div class="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto no-scrollbar whitespace-nowrap">
-            
+
             <!-- Linker Bereich: Logo, Projektname & Aktions-Buttons direkt aneinander -->
             <div class="flex items-center gap-2 shrink-0">
                 <div class="flex items-center gap-1.5 font-black text-base tracking-wider mr-1">
@@ -481,7 +481,7 @@
                     </svg>
                     <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span></span>
                 </div>
-                
+
                 <!-- Projektname + Speicher-Status -->
                 <div class="flex items-center gap-1.5 bg-blue-800/40 dark:bg-slate-800/80 px-2 py-1 rounded border border-blue-400/30 dark:border-slate-700">
                     <span id="projectLabelText" class="text-[10px] text-blue-200/80 dark:text-slate-400 font-bold uppercase tracking-wider">Projekt:</span>
@@ -799,7 +799,7 @@
             </select>
         </div>
         <div class="hidden sm:block w-[1px] h-4 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
-        
+
         <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">Winkel:</span>
             <select id="rotationSnapSelect" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
@@ -811,9 +811,9 @@
                 <option value="0">Frei</option>
             </select>
         </div>
-        
+
         <div class="hidden sm:block w-[1px] h-4 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
-        
+
         <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">Ebene:</span>
             <button id="btnEditGridPlate" class="bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors" title="Grundfläche anpassen">
@@ -853,7 +853,7 @@
                 </h3>
                 <button id="btnCloseGridModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
-            
+
             <div class="flex flex-col gap-3 text-xs">
                 <div>
                     <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Breite (X-Achse in mm):</label>
@@ -863,7 +863,7 @@
                     <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Tiefe (Z-Achse in mm):</label>
                     <input type="number" id="inputGridDepth" min="20" max="2000" step="10" value="250" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
-                
+
                 <div class="pt-1">
                     <span class="block text-[11px] text-slate-400 mb-1.5 font-medium">Beliebte Druckbettgrößen:</span>
                     <div class="grid grid-cols-3 gap-1.5">
@@ -914,7 +914,7 @@
                 </h3>
                 <button id="btnCloseCloudModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
-            
+
             <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
                 <input id="cloudSearchInput" type="search" placeholder="Projekte durchsuchen…" autocomplete="off" spellcheck="false"
@@ -939,20 +939,20 @@
                 <h2 id="propertiesTitle" class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Form-Eigenschaften</h2>
                 <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
             </div>
-            
+
             <p data-multi-only class="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Änderungen gelten für alle markierten Objekte. Kanten, Drehen und Skalieren gehen nur einzeln.</p>
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button id="btnSolid" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all">Festkörper</button>
                 <button id="btnHole" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all">Bohrung</button>
             </div>
-            
+
             <!-- FARBWÄHLER & PALETTEN -->
             <div class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Farbe</span>
                     <input type="color" id="objectColorInput" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0 p-0 shadow-xs" value="#0066f5" title="Eigene Farbe mischen">
                 </div>
-                
+
                 <!-- Standard Colors -->
                 <div id="standardColorsGrid" class="grid grid-cols-7 gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
                     <!-- Wird durch JS befüllt -->
@@ -1064,7 +1064,7 @@
 
     <!-- RECHTE SEITENLEISTE (MIT KATEGORIEN / TABS) -->
     <aside id="toolsAside" class="absolute top-[68px] right-4 z-10 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-5rem)] overflow-y-auto transition-colors duration-200">
-        
+
         <div id="shapePickerPanel" data-collapse-key="picker" class="collapsible">
             <div class="collapse-head flex items-center justify-between mb-2" title="Ein-/Ausklappen">
                 <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Formen & Werkzeuge</h2>
@@ -1356,7 +1356,7 @@
         import { FontLoader } from 'three/addons/loaders/FontLoader.js';
         import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
         import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-        
+
         import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
         import { Brush, Evaluator, SUBTRACTION, ADDITION } from 'three-bvh-csg';
 
@@ -2175,19 +2175,19 @@
             if (!projectColorsGrid) return;
             projectColorsGrid.innerHTML = '';
             const usedColors = new Set();
-            
+
             interactableObjects.forEach(obj => {
                 if (obj.userData && obj.userData.baseColor !== undefined) {
                     const hexString = '#' + obj.userData.baseColor.toString(16).padStart(6, '0');
                     usedColors.add(hexString);
                 }
             });
-            
+
             if (usedColors.size === 0) {
                 projectColorsGrid.innerHTML = '<span class="text-[10px] text-slate-400 italic">Keine</span>';
                 return;
             }
-            
+
             usedColors.forEach(color => {
                 createColorSwatch(color, projectColorsGrid, applyColorToSelection);
             });
@@ -2387,8 +2387,10 @@
             });
             return t;
         }
-        function appendGroupChildren(container, groupObj, rootGroup, depth) {
+        function appendGroupChildren(container, groupObj, path, depth) {
+            const rootGroup = path[0];
             groupObj.userData.groupChildren.forEach(child => {
+                const hidden = !!child.userData.groupHidden;
                 const row = document.createElement('div');
                 row.childOf = rootGroup;
                 row.className = 'group flex items-center gap-1.5 text-[11px] pr-2 py-1 rounded cursor-pointer text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80';
@@ -2411,7 +2413,8 @@
                 thumb.addEventListener('mouseleave', hideThumbPreview);
                 row.appendChild(thumb);
                 const name = document.createElement('span');
-                name.className = 'truncate flex-1 min-w-0';
+                name.className = 'truncate flex-1 min-w-0' + (hidden ? ' opacity-40 line-through' : '');
+                if (hidden) thumb.classList.add('opacity-40');
                 name.textContent = (child.userData.name || 'Objekt') + (child.userData.isHole ? ' (Bohrung)' : '');
                 row.appendChild(name);
                 const ren = document.createElement('button');
@@ -2440,10 +2443,16 @@
                 ren.addEventListener('click', doRename);
                 name.addEventListener('dblclick', doRename);
                 row.appendChild(ren);
+                const eye = document.createElement('button');
+                eye.textContent = hidden ? '🚫' : '👁️';
+                eye.title = hidden ? 'Teil wieder einblenden' : 'Teil in der Gruppe ausblenden';
+                eye.className = `ml-1 text-sm flex-shrink-0 transition-opacity cursor-pointer ${hidden ? 'opacity-100 grayscale' : 'opacity-50 hover:opacity-100'}`;
+                eye.addEventListener('click', (e) => { e.stopPropagation(); toggleGroupChild(child, path); });
+                row.appendChild(eye);
                 // Klick auf ein Teil wählt die Gruppe aus
                 row.addEventListener('click', (e) => { e.stopPropagation(); if (rootGroup.visible) selectObjects([rootGroup]); });
                 container.appendChild(row);
-                if (sub && expandedGroups.has(child.uuid)) appendGroupChildren(container, child, rootGroup, depth + 1);
+                if (sub && expandedGroups.has(child.uuid)) appendGroupChildren(container, child, [...path, child], depth + 1);
             });
         }
 
@@ -2453,7 +2462,7 @@
             objectListContent.innerHTML = '';
             listThumbImgs = new Map();
             hideThumbPreview();
-            
+
             if (interactableObjects.length === 0) {
                 const emptyMsg = document.createElement('div');
                 emptyMsg.className = 'text-[11px] text-slate-400 italic p-1';
@@ -2466,20 +2475,20 @@
                     item.objRef = obj;
                     const isSelected = selectedObjects.includes(obj);
                     if (obj === selectedObjects[selectedObjects.length - 1]) item.dataset.focus = '1';
-                    
+
                     item.className = `group flex items-center justify-between text-[11px] px-2 py-1.5 rounded cursor-pointer transition-colors ${
                         isSelected 
                         ? 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-bold border border-blue-300 dark:border-blue-700/50 shadow-sm' 
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
                     }`;
-                    
+
                     const nameContainer = document.createElement('div');
                     nameContainer.className = 'flex items-center gap-1.5 flex-1 min-w-0';
 
                     const nameSpan = document.createElement('span');
                     nameSpan.innerText = (obj.userData.name || 'Objekt') + (obj.userData.isHole ? ' (Bohrung)' : '');
                     nameSpan.className = `truncate ${obj.visible ? '' : 'opacity-40 line-through'}`;
-                    
+
                     const renameBtn = document.createElement('button');
                     renameBtn.innerText = '✏️';
                     renameBtn.className = 'ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] flex-shrink-0 cursor-pointer hover:scale-110';
@@ -2491,7 +2500,7 @@
                         input.type = 'text';
                         input.value = obj.userData.name || 'Objekt';
                         input.className = 'flex-1 min-w-0 bg-white dark:bg-slate-900 border border-blue-500 rounded px-1 py-0.5 text-slate-800 dark:text-white outline-none';
-                        
+
                         const finishRename = () => {
                             const val = input.value.trim();
                             if (val) {
@@ -2500,7 +2509,7 @@
                             }
                             updateObjectList();
                         };
-                        
+
                         input.addEventListener('blur', finishRename);
                         input.addEventListener('keydown', (ev) => {
                             if (ev.key === 'Enter') finishRename();
@@ -2545,7 +2554,7 @@
                     const visibilityBtn = document.createElement('button');
                     visibilityBtn.innerText = obj.visible ? '👁️' : '🚫';
                     visibilityBtn.className = `ml-2 text-sm flex-shrink-0 transition-opacity ${obj.visible ? 'opacity-50 hover:opacity-100' : 'opacity-100 grayscale'} cursor-pointer`;
-                    
+
                     visibilityBtn.onclick = (e) => {
                         e.stopPropagation();
                         obj.visible = !obj.visible;
@@ -2575,7 +2584,7 @@
                     item.appendChild(renameBtn);
                     item.appendChild(visibilityBtn);
                     objectListContent.appendChild(item);
-                    if (isGroupObj && expandedGroups.has(obj.uuid)) appendGroupChildren(objectListContent, obj, obj, 1);
+                    if (isGroupObj && expandedGroups.has(obj.uuid)) appendGroupChildren(objectListContent, obj, [obj], 1);
                 });
             }
             refreshListThumbnails();
@@ -2746,30 +2755,30 @@
         const edgeHandles = new THREE.Group();
         scene.add(edgeHandles);
         let isEdgeSelectMode = false;
-        
+
         let activeCorner = null;
         let initialScale = new THREE.Vector3();
         let initialPosition = new THREE.Vector3(); 
         let initialMatrixWorldInverse = new THREE.Matrix4();
-        
+
         let anchorWorld = new THREE.Vector3();
         let localAnchor = new THREE.Vector3();
-        
+
         let isProportional = false;
         const dragPlane = new THREE.Plane();
         let initialHitPoint = new THREE.Vector3();
-        
+
         let isFreeTransform = true;
         let isDraggingBody = false;
-        
+
         let isSelecting = false;
         const selectionStart = new THREE.Vector2();
         const selectionBoxEl = document.getElementById('selectionBox');
-        
+
         const dimX = document.createElement('input');
         const dimY = document.createElement('input');
         const dimZ = document.createElement('input');
-        
+
         // ---------- Richtung beim Ändern eines Maßes ----------
         // Je Richtung wird gemerkt, welches Ende stehen bleibt: 'min', 'center' (beidseitig) oder 'max'.
         // Voreinstellung wie bisher: Breite/Tiefe beidseitig, Höhe wächst nach oben (Unterkante fest).
@@ -2995,21 +3004,21 @@
             el.style.width = '64px';
             el.style.display = 'none';
             document.body.appendChild(el);
-            
+
             el.addEventListener('pointerdown', (e) => e.stopPropagation());
             el.addEventListener('focus', () => showDimDirBar(el));
             el.addEventListener('blur', () => { if (dimDirFor === el) hideDimDirBar(); });
-            
+
             el.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     el.blur();
-                    
+
                     if (selectedObjects.length !== 1) return;
                     const sel = selectedObjects[0];
                     const newValue = parseFloat(el.value);
                     if (isNaN(newValue) || newValue <= 0) return;
-                    
+
                     sel.geometry.computeBoundingBox();
                     const baseSize = new THREE.Vector3();
                     sel.geometry.boundingBox.getSize(baseSize);
@@ -3022,7 +3031,7 @@
                     sel.updateMatrixWorld();
                     const fixedAfter = dimAnchorWorld(sel, axis, dimGrowMode[axis]);
                     sel.position.add(fixedBefore.sub(fixedAfter));
-                    
+
                     sel.updateMatrixWorld();
                     const finish = () => {
                         rebuildBevelAfterScale(sel);
@@ -3109,7 +3118,7 @@
         const btnSolid = document.getElementById('btnSolid');
         const btnHole = document.getElementById('btnHole');
         const displayModeSelect = document.getElementById('displayModeSelect');
-        
+
         const bevelSection = document.getElementById('bevelSection');
         const btnEdgeSelectMode = document.getElementById('btnEdgeSelectMode');
         const bevelNone = document.getElementById('bevelNone');
@@ -3118,7 +3127,7 @@
         const bevelSliderContainer = document.getElementById('bevelSliderContainer');
         const bevelRadiusSlider = document.getElementById('bevelRadiusSlider');
         const bevelRadiusLabel = document.getElementById('bevelRadiusLabel');
-        
+
         const bevelSegmentsWrapper = document.getElementById('bevelSegmentsWrapper');
         const bevelSegmentsSlider = document.getElementById('bevelSegmentsSlider');
         const bevelSegmentsLabel = document.getElementById('bevelSegmentsLabel');
@@ -3247,7 +3256,7 @@
         // =========================================================================
         // SAUBERE SERIALISIERUNG FÜR JSON SPEICHERN & LADEN
         // =========================================================================
-        
+
         function toPureBufferGeometry(geo) {
             if (!geo) return new THREE.BufferGeometry();
             const pure = new THREE.BufferGeometry();
@@ -3293,7 +3302,8 @@
                 edgeSearch: origUserData.edgeSearch ? { ...origUserData.edgeSearch } : undefined,
                 name: origUserData.name,
                 displayMode: origUserData.displayMode,
-                isGroup: origUserData.isGroup
+                isGroup: origUserData.isGroup,
+                groupHidden: origUserData.groupHidden || undefined
             };
 
             if (origUserData.initialGroupMatrixInverse) {
@@ -3769,14 +3779,14 @@
                         try {
                             const object = loader.parse(contents);
                             const meshes = [];
-                            
+
                             object.traverse((child) => {
                                 if (child.isMesh) {
                                     child.updateMatrixWorld();
                                     child.geometry.applyMatrix4(child.matrixWorld);
                                     child.geometry.rotateX(-Math.PI / 2);   // Z-oben (CAD/Slicer) -> Y-oben
                                     if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
-                                    
+
                                     const attrs = Object.keys(child.geometry.attributes);
                                     for (const key of attrs) {
                                         if (key !== 'position' && key !== 'normal') child.geometry.deleteAttribute(key);
@@ -3793,14 +3803,14 @@
                             } else {
                                 const splitGeometries = meshes.map(m => m.geometry.clone());
                                 const geos = meshes.map(m => m.geometry);
-                                
+
                                 const mergedGeo = BufferGeometryUtils.mergeGeometries(geos, false);
-                                
+
                                 mergedGeo.computeBoundingBox();
                                 const center = new THREE.Vector3();
                                 mergedGeo.boundingBox.getCenter(center);
                                 const offset = center.clone().negate();
-                                
+
                                 mergedGeo.translate(offset.x, offset.y, offset.z);
                                 splitGeometries.forEach(g => g.translate(offset.x, offset.y, offset.z));
 
@@ -3812,7 +3822,7 @@
                                 mesh.userData.splitParts = splitGeometries; 
                                 mesh.userData.name = `OBJ (Gruppiert) ${objectCounter++}`;
                                 mesh.userData.bevelMode = 'none';
-                                
+
                                 mergedGeo.computeBoundingBox();
                                 const bbox = mergedGeo.boundingBox;
                                 mesh.position.y = -bbox.min.y;
@@ -4040,7 +4050,7 @@
             if (data.gridDepth) gridDepth = data.gridDepth;
             if (data.currentGridStep) currentGridStep = data.currentGridStep;
             refreshGrid();
-            
+
             interactableObjects.forEach(obj => {
                 scene.remove(obj);
                 disposeObjectHierarchy(obj);
@@ -4171,29 +4181,29 @@
                 cloudSearchInput.value = ''; cloudSearchCount.innerText = '';
                 setTimeout(() => cloudSearchInput.focus(), 0);
                 cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Lade Projekte vom Server...</div>';
-                
+
                 try {
                     const projects = await apiJson('api.php?action=list&t=' + Date.now());
                     if (!Array.isArray(projects)) throw new Error('Unerwartete Antwort von api.php');
-                    
+
                     cloudProjectsGallery.innerHTML = '';
                     if (projects.length === 0) {
                         cloudProjectsGallery.innerHTML = '<div class="col-span-full text-center text-slate-500 py-8">Noch keine Projekte im Ordner gespeichert.</div>';
                         return;
                     }
-                    
+
                     projects.forEach(data => {
                         const card = document.createElement('div');
                         card.className = 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden cursor-pointer hover:border-blue-500 hover:shadow-md transition-all group flex flex-col';
                         card.dataset.search = normSearch((data.name || '') + ' ' + (data.filename || ''));
-                        
+
                         card.innerHTML = `
                             <img src="${data.thumbnail || NO_THUMB_IMG}" class="w-full h-28 shrink-0 object-cover border-b border-slate-200 dark:border-slate-700">
                             <div class="p-2.5 flex justify-between items-center gap-2 min-h-[40px] bg-slate-50 dark:bg-slate-900/50 flex-1">
                                 <span class="font-bold text-slate-700 dark:text-slate-200 line-clamp-2 break-words leading-snug flex-1 min-w-0" title="${data.name}">${data.name}</span>
                             </div>
                         `;
-                        
+
                         const deleteBtn = document.createElement('button');
                         deleteBtn.innerHTML = '🗑️';
                         deleteBtn.className = 'shrink-0 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-100 hover:bg-red-500 hover:text-white text-red-600 rounded p-1 text-[11px] font-bold';
@@ -4210,7 +4220,7 @@
                                 }
                             }
                         };
-                        
+
                         // Umbenennen: Name direkt in der Karte bearbeiten (Enter = speichern, Esc = abbrechen)
                         const renameBtn = document.createElement('button');
                         renameBtn.innerHTML = '✏️';
@@ -4292,7 +4302,7 @@
                         card.dataset.base = fileBase(data.filename);
                         card.querySelector('div').appendChild(renameBtn);
                         card.querySelector('div').appendChild(deleteBtn);
-                        
+
                         card.onclick = async () => {
                             if (card.querySelector('input')) return;
                             card.classList.add('opacity-50');
@@ -4319,7 +4329,7 @@
                     showGalleryError('Projektliste konnte nicht vom Server geladen werden.', error);
                 }
         }
-        
+
         document.getElementById('btnCloseCloudModal').addEventListener('click', () => { cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex'); });
         document.getElementById('btnCancelCloudModal').addEventListener('click', () => { cloudModal.classList.add('hidden'); cloudModal.classList.remove('flex'); });
 
@@ -4668,20 +4678,20 @@
             const parts = sel.userData.splitParts;
             const newMeshes = [];
             const splitAt = interactableObjects.indexOf(sel);
-            
+
             sel.updateMatrixWorld();
 
             parts.forEach((geo, index) => {
                 const material = getDefaultMaterial();
                 material.color.setHex(sel.userData.baseColor);
-                
+
                 const mesh = new THREE.Mesh(geo.clone(), material);
                 mesh.userData.baseColor = sel.userData.baseColor;
                 mesh.userData.isHole = sel.userData.isHole;
                 mesh.userData.shapeType = 'imported_obj_part';
                 mesh.userData.bevelMode = 'none';
                 mesh.userData.name = `${sel.userData.name.replace(' (Gruppiert)', '')} - Teil ${index + 1}`;
-                
+
                 mesh.position.copy(sel.position);
                 mesh.quaternion.copy(sel.quaternion);
                 mesh.scale.copy(sel.scale);
@@ -4960,14 +4970,14 @@
         document.getElementById('btnQuickSideY').addEventListener('click', () => {
             snapCameraTo(new THREE.Vector3(0, 0, 1));
         });
-        
+
         function applyDisplayMode(obj, mode) {
             if (obj.userData.isHole) return;
             obj.userData.displayMode = mode;
             const multi = !!(obj.userData.multiColor && obj.geometry && obj.geometry.attributes.color);
             if (obj.material.vertexColors !== multi) { obj.material.vertexColors = multi; obj.material.needsUpdate = true; }
             obj.material.color.setHex(multi ? 0xffffff : obj.userData.baseColor);
-            
+
             if (mode === 'normal') {
                 obj.material.transparent = false;
                 obj.material.opacity = 1.0;
@@ -6964,7 +6974,7 @@
 
         function refreshEdges(mesh) {
             if (!mesh || !mesh.geometry) return;
-            
+
             const oldEdges = [];
             mesh.children.forEach(c => {
                 if (c.userData && c.userData.isFeatureEdge) oldEdges.push(c);
@@ -7112,7 +7122,7 @@
             gfxMark(`Objekt eingefügt (${shapeType})`);
             const material = getDefaultMaterial();
             const mesh = new THREE.Mesh(geometry, material);
-            
+
             mesh.userData.baseColor = material.color.getHex();
             mesh.userData.isHole = false;
             mesh.userData.shapeType = shapeType;
@@ -7120,7 +7130,7 @@
             mesh.userData.bevelRadius = 2.5;
             mesh.userData.bevelSegments = 6;
             mesh.userData.activeEdges = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-            
+
             let prefix = 'Objekt';
             if (shapeType === 'box') prefix = 'Quader';
             else if (shapeType === 'sphere') prefix = 'Kugel';
@@ -7140,9 +7150,9 @@
             else if (shapeType === 'imported_svg') prefix = 'SVG';
             else if (shapeType === 'relief') prefix = 'Relief';
             else if (shapeType.includes('imported_obj')) prefix = 'OBJ';
-            
+
             mesh.userData.name = `${prefix} ${objectCounter++}`;
-            
+
             geometry.computeBoundingBox();
             const bbox = geometry.boundingBox;
             if (at) {
@@ -7157,7 +7167,7 @@
 
             scene.add(mesh);
             interactableObjects.push(mesh);
-            
+
             updateObjectList();
             selectObjects([mesh]);
             if (typeof saveState === 'function') saveState();
@@ -7253,13 +7263,13 @@
             cornerHandles.clear();
             edgeHandles.clear();
             selectedObjects = objs;
-            
+
             if (btnCopyTop) btnCopyTop.disabled = (selectedObjects.length === 0);
             if (btnDuplicateTop) btnDuplicateTop.disabled = (selectedObjects.length === 0);
             document.getElementById('btnFavoriteTop').disabled = (selectedObjects.length === 0);
             document.getElementById('btnAddFavorite').disabled = (selectedObjects.length === 0);
             if (btnDropTop) btnDropTop.disabled = (selectedObjects.length === 0);
-            
+
             if (selectedObjects.length === 1) {
                 const sel = selectedObjects[0];
                 sel.material.emissive.setHex(0x222222); 
@@ -7348,7 +7358,7 @@
 
             let bottomFace = faces[0];
             let minWorldY = Infinity;
-             
+
             faces.forEach(face => {
                 const worldNormal = face.normal.clone().applyQuaternion(obj.quaternion);
                 if (worldNormal.y < minWorldY) {
@@ -7420,11 +7430,11 @@
 
             cornerHandles.children.forEach(handle => {
                 const worldPos = handle.userData.localPosition.clone().applyMatrix4(sel.matrixWorld);
-                 
+
                 let scaleFactor = activeCamera.isPerspectiveCamera 
                     ? (activeCamera.position.distanceTo(worldPos) / scaleRefDistance) 
                     : orthoZoomFactor;
-                 
+
                 scaleFactor = Math.max(0.4, Math.min(scaleFactor, 1.2)) * (touchUI ? 2 : 1);   // Finger: doppelt so groß
 
                 if (handle.userData.isElevation) {
@@ -7497,7 +7507,7 @@
                     activeCorner.material.color.setHex(0xef4444);
                     const cPos = activeCorner.userData.localPosition;
                     const bbox = sel.geometry.boundingBox;
-                     
+
                     const getAnchorAxis = (posVal, minVal, maxVal) => {
                         const midVal = (minVal + maxVal) / 2;
                         if (Math.abs(posVal - minVal) < 0.01) return maxVal;
@@ -7516,13 +7526,13 @@
                     if (bAxis && Math.abs(cPos[bAxis] - activeCorner.userData.bottomVal) < 0.01) {
                         localAnchor[bAxis] = activeCorner.userData.bottomVal;
                     }
-                     
+
                     sel.updateMatrixWorld();
                     anchorWorld = localAnchor.clone().applyMatrix4(sel.matrixWorld);
                     initialScale.copy(sel.scale);
                     initialPosition.copy(sel.position); 
                     initialMatrixWorldInverse.copy(sel.matrixWorld).invert();
-                     
+
                     let camDir = activeCamera.getWorldDirection(new THREE.Vector3()).normalize();
                     let verticalCamDir = camDir.clone();
                     verticalCamDir.y = 0;
@@ -7540,7 +7550,7 @@
                         normal.applyQuaternion(sel.quaternion).normalize();
                         dragPlane.setFromNormalAndCoplanarPoint(normal, activeCorner.position);
                     }
-                     
+
                     raycaster.ray.intersectPlane(dragPlane, initialHitPoint);
                     controls.enabled = false;
                     transformControl.detach();
@@ -7550,7 +7560,7 @@
 
             const intersects = raycaster.intersectObjects(interactableObjects, false);
             const visibleIntersects = intersects.filter(i => i.object.visible);
-             
+
             if (touch) {
                 // Touch: ein Finger dreht die Ansicht. Markiert wird beim Antippen (Loslassen ohne Bewegung),
                 // langes Drücken nimmt ein Objekt zur Mehrfachauswahl hinzu bzw. startet auf leerer Fläche die Auswahl-Box.
@@ -7580,7 +7590,7 @@
                 } else {
                     if (!selectedObjects.includes(clickedObj)) selectObjects([clickedObj]);
                 }
-                 
+
                 if (isFreeTransform && selectedObjects.includes(clickedObj)) {
                     isDraggingBody = true;
                     dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), clickedObj.position);
@@ -7626,16 +7636,16 @@
                         let newX = obj.userData.dragInitialPos.x + delta.x;
                         let newZ = obj.userData.dragInitialPos.z + delta.z;
                         let newY = obj.position.y;
-                         
+
                         if (isSnapEnabled) {
                             let snappedX = false;
                             let snappedZ = false;
-                             
+
                             obj.geometry.computeBoundingBox();
                             const myBox = obj.geometry.boundingBox.clone();
                             myBox.applyMatrix4(obj.matrixWorld);
                             myBox.translate(new THREE.Vector3(newX - obj.position.x, 0, newZ - obj.position.z));
-                             
+
                             const threshold = 5.0;
                             const halfW = gridWidth / 2;
                             const halfD = gridDepth / 2;
@@ -7652,13 +7662,13 @@
                                 for (let other of interactableObjects) {
                                     if (selectedObjects.includes(other)) continue;
                                     const otherBox = new THREE.Box3().setFromObject(other);
-                                     
+
                                     if (!snappedX) {
                                         if (Math.abs(myBox.min.x - otherBox.max.x) < threshold) { newX = otherBox.max.x + (myBox.max.x - myBox.min.x)/2; snappedX = true; }
                                         else if (Math.abs(myBox.max.x - otherBox.min.x) < threshold) { newX = otherBox.min.x - (myBox.max.x - myBox.min.x)/2; snappedX = true; }
                                         else if (Math.abs((myBox.min.x+myBox.max.x)/2 - (otherBox.min.x+otherBox.max.x)/2) < threshold) { newX = other.position.x; snappedX = true; }
                                     }
-                                     
+
                                     if (!snappedZ) {
                                         if (Math.abs(myBox.min.z - otherBox.max.z) < threshold) { newZ = otherBox.max.z + (myBox.max.z - myBox.min.z)/2; snappedZ = true; }
                                         else if (Math.abs(myBox.max.z - otherBox.min.z) < threshold) { newZ = otherBox.min.z - (myBox.max.z - myBox.min.z)/2; snappedZ = true; }
@@ -7694,33 +7704,33 @@
                 const sel = selectedObjects[0];
                 raycaster.setFromCamera(mouse, activeCamera);
                 let planeIntersect = new THREE.Vector3();
-                 
+
                 if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
                     snapGuideGroup.clear();
-                     
+
                     if (activeCorner.userData.isElevation) {
                         let deltaY = planeIntersect.y - initialHitPoint.y;
                         let newY = initialPosition.y + deltaY;
-                         
+
                         if (isSnapEnabled) {
                             sel.geometry.computeBoundingBox();
                             const myBox = sel.geometry.boundingBox.clone();
                             myBox.applyMatrix4(sel.matrixWorld);
-                             
+
                             const threshold = 6.0;
                             const currentBottomY = newY + (myBox.min.y * sel.scale.y) - sel.position.y;
                             let closestDistY = threshold;
                             let bestY = newY;
                             let guideLineY = null;
                             let snappedY = false;
-                             
+
                             const checkY = (myVal, targetVal, newObjY) => {
                                 const dist = Math.abs(myVal - targetVal);
                                 if (dist < closestDistY) { closestDistY = dist; bestY = newObjY; guideLineY = targetVal; snappedY = true; }
                             };
 
                             checkY(currentBottomY, 0, 0 - (myBox.min.y * sel.scale.y) + sel.position.y);
-                             
+
                             for (let other of interactableObjects) {
                                 if (other === sel) continue;
                                 const otherBox = new THREE.Box3().setFromObject(other);
@@ -7753,7 +7763,7 @@
 
                     let scaleX = initialScale.x, scaleY = initialScale.y, scaleZ = initialScale.z;
                     const lockedAxes = activeCorner.userData.lockAxes;
-                     
+
                     const lineMat = new THREE.LineBasicMaterial({ color: 0xeab308, depthTest: false, linewidth: 2 });
                     const addGuide = (axis, val) => {
                         const pts = [];
@@ -7768,17 +7778,17 @@
                     const getSnappedScale = (axis, localHitVal, localAnchorVal, baseSizeVal) => {
                         let dist = Math.abs(localHitVal - localAnchorVal);
                         let candidateScale = Math.max(currentGridStep, Math.round(dist * initialScale[axis] / currentGridStep) * currentGridStep) / baseSizeVal;
-                         
+
                         if (isSnapEnabled && sel.rotation.x === 0 && sel.rotation.y === 0 && sel.rotation.z === 0) {
                             let currentWorldMax = anchorWorld[axis] + (localHitVal > localAnchorVal ? dist : -dist);
                             let closestDist = 5.0; 
                             let bestScale = candidateScale;
                             let guideVal = null;
-                             
+
                             for (let other of interactableObjects) {
                                 if (other === sel) continue;
                                 const oBox = new THREE.Box3().setFromObject(other);
-                                 
+
                                 const check = (targetVal) => {
                                     let d = Math.abs(currentWorldMax - targetVal);
                                     if (d < closestDist) {
@@ -7792,7 +7802,7 @@
                                 check(oBox.max[axis]);
                                 check((oBox.min[axis]+oBox.max[axis])/2);
                             }
-                             
+
                             if (guideVal !== null) {
                                 addGuide(axis, guideVal);
                                 return bestScale;
@@ -7820,7 +7830,7 @@
 
                     sel.scale.set(scaleX, scaleY, scaleZ);
                     sel.updateMatrixWorld();
-                     
+
                     const newAnchorWorld = localAnchor.clone().applyMatrix4(sel.matrixWorld);
                     sel.position.add(anchorWorld.clone().sub(newAnchorWorld));
                     sel.updateMatrixWorld();
@@ -8293,13 +8303,13 @@
                 obj.updateMatrixWorld();
                 const worldBox = new THREE.Box3().setFromObject(obj);
                 const currentWorldMinY = worldBox.min.y;
-                 
+
                 let targetMinY = 0; 
 
                 for (let other of interactableObjects) {
                     if (other === obj) continue;
                     const otherBox = new THREE.Box3().setFromObject(other);
-                     
+
                     if (worldBox.max.x > otherBox.min.x && worldBox.min.x < otherBox.max.x &&
                         worldBox.max.z > otherBox.min.z && worldBox.min.z < otherBox.max.z) {
                         if (otherBox.max.y > targetMinY) {
@@ -8326,9 +8336,9 @@
             const clone = source.clone();
             if (source.geometry) clone.geometry = source.geometry.clone();
             if (source.material) clone.material = source.material.clone();
-             
+
             clone.userData = { ...source.userData };
-             
+
             if (source.userData.initialGroupMatrixInverse) {
                 clone.userData.initialGroupMatrixInverse = source.userData.initialGroupMatrixInverse.clone();
             }
@@ -8356,10 +8366,10 @@
         // offset: eingefügte Kopie um einen Rasterschritt versetzen (Einfügen); beim Duplizieren nicht
         function pasteClipboard(offset = true) {
             if (clipboard.length === 0) return;
-             
+
             const newSelection = [];
             const nextClipboard = [];
-             
+
             clipboard.forEach(obj => {
                 const pastedObj = deepCloneCADObject(obj);
                 if (offset === true) {
@@ -8368,7 +8378,7 @@
                 }
                 pastedObj.updateMatrixWorld();
                 refreshEdges(pastedObj);
-                 
+
                 scene.add(pastedObj);
                 // direkt hinter dem Original (bzw. der zuletzt eingefügten Kopie) einreihen
                 const src = clipSource.get(obj);
@@ -8378,7 +8388,7 @@
                 newSelection.push(pastedObj);
                 nextClipboard.push(pastedObj); 
             });
-             
+
             clipboard = nextClipboard;
             selectObjects(newSelection);
             if (typeof saveState === 'function') saveState();
@@ -8398,6 +8408,139 @@
         if (btnPasteTop) btnPasteTop.addEventListener('click', () => pasteClipboard());
         if (btnDuplicateTop) btnDuplicateTop.addEventListener('click', duplicateSelected);
 
+        // Festkörper vereinigen, Bohrungen abziehen; Ergebnis in Weltkoordinaten (für Gruppieren und
+        // für das Neuberechnen einer Gruppe, wenn Teile darin aus- oder eingeblendet werden)
+        function combineToWorldGeometry(solids, holes) {
+            // Alle Geometrien auf dieselben Eigenschaften bringen (Position + Normalen). Sonst bricht die
+            // CSG-Bibliothek ab, wenn z. B. ein Quader (mit Textur-Koordinaten) und ein Objekt mit Fase,
+            // Gehäuse oder SVG-Import (ohne Textur-Koordinaten) gemischt werden.
+            const prepared = (o) => {
+                const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                Object.keys(g.attributes).forEach(a => { if (a !== 'position') g.deleteAttribute(a); });
+                g.clearGroups();
+                g.computeVertexNormals();
+                return g;
+            };
+
+            const evaluator = new Evaluator();
+            evaluator.useGroups = false;
+            evaluator.attributes = ['position', 'normal'];
+            const combine = (brush, other, op) => {
+                const result = evaluator.evaluate(brush, other, op);
+                // Das Ergebnis liegt im Koordinatensystem des ersten Objekts und trägt dessen
+                // Position/Drehung/Skalierung – beim Bereinigen übernehmen
+                const cleaned = new Brush(removeSliverTriangles(result.geometry));
+                cleaned.position.copy(result.position);
+                cleaned.quaternion.copy(result.quaternion);
+                cleaned.scale.copy(result.scale);
+                cleaned.updateMatrixWorld();
+                return cleaned;
+            };
+
+            let baseBrush = new Brush(prepared(solids[0]));
+            baseBrush.position.copy(solids[0].position);
+            baseBrush.quaternion.copy(solids[0].quaternion);
+            baseBrush.scale.copy(solids[0].scale);
+            baseBrush.updateMatrixWorld();
+
+            for (let i = 1; i < solids.length; i++) {
+                let b = new Brush(prepared(solids[i]));
+                b.position.copy(solids[i].position);
+                b.quaternion.copy(solids[i].quaternion);
+                b.scale.copy(solids[i].scale);
+                b.updateMatrixWorld();
+                baseBrush = combine(baseBrush, b, ADDITION);
+            }
+
+            // Bohrungen minimal (0,01 mm) vergrößern: liegen ihre Flächen genau bündig mit denen des
+            // Körpers (z. B. Bohrung von Boden bis Deckel), erzeugt die CSG-Berechnung dort sonst
+            // tausende hauchdünne, übereinanderliegende Splitter, an denen u. a. „Hohl machen“ scheitert.
+            const enlarged = (o) => {
+                const g = prepared(o);
+                g.computeBoundingBox();
+                const c = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3());
+                const grow = (k) => (size[k] * Math.abs(o.scale[k]) > 1e-6 ? 1 + 0.01 / (size[k] * Math.abs(o.scale[k])) : 1);
+                g.translate(-c.x, -c.y, -c.z).scale(grow('x'), grow('y'), grow('z')).translate(c.x, c.y, c.z);
+                return g;
+            };
+            for (let i = 0; i < holes.length; i++) {
+                let b = new Brush(enlarged(holes[i]));
+                b.position.copy(holes[i].position);
+                b.quaternion.copy(holes[i].quaternion);
+                b.scale.copy(holes[i].scale);
+                b.updateMatrixWorld();
+                baseBrush = combine(baseBrush, b, SUBTRACTION);
+            }
+
+            baseBrush.updateMatrixWorld();
+            baseBrush.geometry.applyMatrix4(baseBrush.matrixWorld);
+            if (!baseBrush.geometry.attributes.position || baseBrush.geometry.attributes.position.count === 0) {
+                throw new Error('Das Ergebnis ist leer (die Bohrungen entfernen alles).');
+            }
+
+            // Farben: jedes Dreieck bekommt die Farbe des Objekts, von dessen Oberfläche es stammt
+            // (Bohrungswände die Farbe des angebohrten Körpers). Nur nötig, wenn die Farben verschieden sind.
+            const colorKey = (o) => o.userData.multiColor ? 'multi' : o.userData.baseColor;
+            const multi = new Set(solids.map(colorKey)).size > 1 || solids.some(o => o.userData.multiColor);
+            if (multi) {
+                const sources = solids.map(o => {
+                    o.updateMatrixWorld();
+                    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                    g.applyMatrix4(o.matrixWorld);
+                    return { geometry: g, color: o.userData.multiColor && g.attributes.color ? null : o.userData.baseColor };
+                });
+                baseBrush.geometry = colorizeFromSources(baseBrush.geometry, sources);
+            }
+            return { geometry: baseBrush.geometry, multi };
+        }
+
+        // Gruppe aus ihren (sichtbaren) Teilen neu berechnen – z. B. wenn ein Teil darin ausgeblendet wird.
+        // Die Teile liegen so, wie sie beim Gruppieren lagen; über die Anfangsmatrix der Gruppe landet das
+        // Ergebnis in deren eigenem Koordinatensystem, eine spätere Verschiebung/Drehung bleibt erhalten.
+        function rebuildGroupFromChildren(group) {
+            const kids = group.userData.groupChildren.filter(c => !c.userData.groupHidden);
+            const solids = kids.filter(o => !o.userData.isHole), holes = kids.filter(o => o.userData.isHole);
+            if (!solids.length) throw new Error('Mindestens ein Festkörper der Gruppe muss sichtbar bleiben.');
+            kids.forEach(k => k.updateMatrixWorld());
+            const { geometry, multi } = combineToWorldGeometry(solids, holes);
+            geometry.applyMatrix4(group.userData.initialGroupMatrixInverse);
+            geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+            const wasMulti = group.userData.multiColor;
+            group.geometry = geometry;          // alte Geometrie nicht freigeben: der Verlauf (Rückgängig) nutzt sie noch
+            group.userData.multiColor = multi;
+            if (!multi && wasMulti) group.userData.baseColor = solids[0].userData.baseColor;
+            if (group.material && !group.userData.isHole) applyDisplayMode(group, group.userData.displayMode || 'normal');
+            if (getEdgeBase(group)) {
+                setEdgeBase(group, geometry);
+                const ud = group.userData;
+                const hasBevel = ud.bevelMode && ud.bevelMode !== 'none' && (ud.edgeKeys || []).length;
+                if (hasBevel || (ud.shell && ud.shell.thickness > 0)) {
+                    try { rebuildObjectBevelGeometry(group); } catch (err) { console.warn('Kanten nach Neuberechnung:', err); }
+                }
+            }
+            refreshEdges(group);
+        }
+
+        // Teil einer Gruppe aus-/einblenden. path = Gruppenkette von außen nach innen bis zur Gruppe, die das Teil enthält.
+        function toggleGroupChild(child, path) {
+            return runBusy('Gruppe wird neu berechnet …', () => {
+                child.userData.groupHidden = !child.userData.groupHidden;
+                const rebuildAll = () => { for (let i = path.length - 1; i >= 0; i--) rebuildGroupFromChildren(path[i]); };
+                try {
+                    rebuildAll();
+                } catch (err) {
+                    child.userData.groupHidden = !child.userData.groupHidden;
+                    try { rebuildAll(); } catch (e2) { console.error(e2); }
+                    showToast(err.message.startsWith('Mindestens') ? err.message : 'Neuberechnung fehlgeschlagen: ' + err.message);
+                    updateObjectList();
+                    return;
+                }
+                if (selectedObjects.includes(path[0])) selectObjects([...selectedObjects]);   // Anfasser an neue Größe anpassen
+                else updateObjectList();
+                saveState();
+            });
+        }
+
         function groupSelectedObjects() {
             if (selectedObjects.length < 2) return;
             return runBusy('Objekte werden kombiniert …', groupSelectedObjectsNow);
@@ -8413,87 +8556,10 @@
                 return;
             }
 
-            // Alle Geometrien auf dieselben Eigenschaften bringen (Position + Normalen). Sonst bricht die
-            // CSG-Bibliothek ab, wenn z. B. ein Quader (mit Textur-Koordinaten) und ein Objekt mit Fase,
-            // Gehäuse oder SVG-Import (ohne Textur-Koordinaten) gemischt werden.
-            const prepared = (o) => {
-                const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-                Object.keys(g.attributes).forEach(a => { if (a !== 'position') g.deleteAttribute(a); });
-                g.clearGroups();
-                g.computeVertexNormals();
-                return g;
-            };
-
             try {
-                const evaluator = new Evaluator();
-                evaluator.useGroups = false;
-                evaluator.attributes = ['position', 'normal'];
-                const combine = (brush, other, op) => {
-                    const result = evaluator.evaluate(brush, other, op);
-                    // Das Ergebnis liegt im Koordinatensystem des ersten Objekts und trägt dessen
-                    // Position/Drehung/Skalierung – beim Bereinigen übernehmen
-                    const cleaned = new Brush(removeSliverTriangles(result.geometry));
-                    cleaned.position.copy(result.position);
-                    cleaned.quaternion.copy(result.quaternion);
-                    cleaned.scale.copy(result.scale);
-                    cleaned.updateMatrixWorld();
-                    return cleaned;
-                };
-
-                let baseBrush = new Brush(prepared(solids[0]));
-                baseBrush.position.copy(solids[0].position);
-                baseBrush.quaternion.copy(solids[0].quaternion);
-                baseBrush.scale.copy(solids[0].scale);
-                baseBrush.updateMatrixWorld();
-
-                for (let i = 1; i < solids.length; i++) {
-                    let b = new Brush(prepared(solids[i]));
-                    b.position.copy(solids[i].position);
-                    b.quaternion.copy(solids[i].quaternion);
-                    b.scale.copy(solids[i].scale);
-                    b.updateMatrixWorld();
-                    baseBrush = combine(baseBrush, b, ADDITION);
-                }
-
-                // Bohrungen minimal (0,01 mm) vergrößern: liegen ihre Flächen genau bündig mit denen des
-                // Körpers (z. B. Bohrung von Boden bis Deckel), erzeugt die CSG-Berechnung dort sonst
-                // tausende hauchdünne, übereinanderliegende Splitter, an denen u. a. „Hohl machen“ scheitert.
-                const enlarged = (o) => {
-                    const g = prepared(o);
-                    g.computeBoundingBox();
-                    const c = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3());
-                    const grow = (k) => (size[k] * Math.abs(o.scale[k]) > 1e-6 ? 1 + 0.01 / (size[k] * Math.abs(o.scale[k])) : 1);
-                    g.translate(-c.x, -c.y, -c.z).scale(grow('x'), grow('y'), grow('z')).translate(c.x, c.y, c.z);
-                    return g;
-                };
-                for (let i = 0; i < holes.length; i++) {
-                    let b = new Brush(enlarged(holes[i]));
-                    b.position.copy(holes[i].position);
-                    b.quaternion.copy(holes[i].quaternion);
-                    b.scale.copy(holes[i].scale);
-                    b.updateMatrixWorld();
-                    baseBrush = combine(baseBrush, b, SUBTRACTION);
-                }
-
-                baseBrush.updateMatrixWorld();
-                baseBrush.geometry.applyMatrix4(baseBrush.matrixWorld);
-                if (!baseBrush.geometry.attributes.position || baseBrush.geometry.attributes.position.count === 0) {
-                    throw new Error('Das Ergebnis ist leer (die Bohrungen entfernen alles).');
-                }
-                 
-                // Farben: jedes Dreieck bekommt die Farbe des Objekts, von dessen Oberfläche es stammt
-                // (Bohrungswände die Farbe des angebohrten Körpers). Nur nötig, wenn die Farben verschieden sind.
-                const colorKey = (o) => o.userData.multiColor ? 'multi' : o.userData.baseColor;
-                const multi = new Set(solids.map(colorKey)).size > 1 || solids.some(o => o.userData.multiColor);
-                if (multi) {
-                    const sources = solids.map(o => {
-                        o.updateMatrixWorld();
-                        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-                        g.applyMatrix4(o.matrixWorld);
-                        return { geometry: g, color: o.userData.multiColor && g.attributes.color ? null : o.userData.baseColor };
-                    });
-                    baseBrush.geometry = colorizeFromSources(baseBrush.geometry, sources);
-                }
+                const combined = combineToWorldGeometry(solids, holes);
+                const baseBrush = { geometry: combined.geometry };
+                const multi = combined.multi;
 
                 baseBrush.geometry.computeBoundingBox();
                 const center = new THREE.Vector3();
@@ -8504,12 +8570,12 @@
                 finalMaterial.color.setHex(solids[0].userData.baseColor);
 
                 const finalMesh = new THREE.Mesh(baseBrush.geometry, finalMaterial);
-                 
+
                 finalMesh.position.copy(center); 
                 finalMesh.quaternion.identity();
                 finalMesh.scale.set(1, 1, 1);
                 finalMesh.updateMatrixWorld();
-                 
+
                 finalMesh.userData.baseColor = solids[0].userData.baseColor;
                 finalMesh.userData.multiColor = multi;
                 if (multi) applyDisplayMode(finalMesh, 'normal');
@@ -8551,7 +8617,7 @@
             groupsToUngroup.forEach(groupMesh => {
                 groupMesh.updateMatrixWorld();
                 let insertAt = interactableObjects.indexOf(groupMesh);   // Teile erscheinen dort, wo die Gruppe stand
-                 
+
                 const deltaMatrix = new THREE.Matrix4().multiplyMatrices(
                     groupMesh.matrixWorld,
                     groupMesh.userData.initialGroupMatrixInverse
@@ -8564,9 +8630,10 @@
                     child.updateMatrixWorld();
                     refreshEdges(child);
 
+                    if (child.userData.groupHidden) { child.visible = false; delete child.userData.groupHidden; }
                     scene.add(child);
                     insertObjectAt(child, insertAt < 0 ? -1 : insertAt++);
-                    newlyRestored.push(child);
+                    if (child.visible) newlyRestored.push(child);
                 });
 
                 scene.remove(groupMesh);
@@ -8589,11 +8656,11 @@
             if (['input', 'textarea', 'select'].includes(e.target.tagName.toLowerCase())) return;
 
             if (e.key === 'Delete' || e.key === 'Backspace') deleteSelectedObjects();
-             
+
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && selectedObjects.length > 0) {
                 e.preventDefault();
                 let dx = 0, dy = 0, dz = 0;
-                 
+
                 if (e.shiftKey) {
                     if (e.key === 'ArrowUp') dy = currentGridStep;
                     if (e.key === 'ArrowDown') dy = -currentGridStep;
@@ -8709,40 +8776,40 @@
                 return;
             }
             dimX.style.pointerEvents = 'auto'; dimY.style.pointerEvents = 'auto'; dimZ.style.pointerEvents = 'auto';
-             
+
             const sel = selectedObjects[0];
             if (!sel.geometry.boundingBox) sel.geometry.computeBoundingBox();
             const bbox = sel.geometry.boundingBox;
             const size = new THREE.Vector3();
             bbox.getSize(size);
             const realSize = new THREE.Vector3(size.x * sel.scale.x, size.y * sel.scale.y, size.z * sel.scale.z);
-             
+
             function createDimLine(p1Local, p2Local, extDirLocal, labelEl, text) {
                 const p1 = p1Local.clone().applyMatrix4(sel.matrixWorld);
                 const p2 = p2Local.clone().applyMatrix4(sel.matrixWorld);
                 const edgeDir = new THREE.Vector3().subVectors(p2, p1).normalize();
                 const extDir = extDirLocal.clone().transformDirection(sel.matrixWorld).normalize();
-                 
+
                 const gap = 3.0;
                 const lineDist = 11.0; 
                 const overshoot = 4.0;
-                 
+
                 const ext1Start = p1.clone().addScaledVector(extDir, gap);
                 const ext1End = p1.clone().addScaledVector(extDir, lineDist + overshoot);
                 const ext2Start = p2.clone().addScaledVector(extDir, gap);
                 const ext2End = p2.clone().addScaledVector(extDir, lineDist + overshoot);
-                 
+
                 const dim1 = p1.clone().addScaledVector(extDir, lineDist);
                 const dim2 = p2.clone().addScaledVector(extDir, lineDist);
-                 
+
                 const tickDir = new THREE.Vector3().copy(edgeDir).add(extDir).normalize();
                 const tickSize = 3.0;
-                 
+
                 const tick1Start = dim1.clone().addScaledVector(tickDir, tickSize);
                 const tick1End = dim1.clone().addScaledVector(tickDir, -tickSize);
                 const tick2Start = dim2.clone().addScaledVector(tickDir, tickSize);
                 const tick2End = dim2.clone().addScaledVector(tickDir, -tickSize);
-                 
+
                 const lineGeo = new THREE.BufferGeometry().setFromPoints([
                     ext1Start, ext1End,
                     ext2Start, ext2End,
@@ -8750,30 +8817,30 @@
                     tick1Start, tick1End,
                     tick2Start, tick2End
                 ]);
-                 
+
                 const lineColor = isDarkMode ? 0x94a3b8 : 0x475569;
                 const lineMat = new THREE.LineBasicMaterial({ color: lineColor, depthTest: false, transparent: true, opacity: 0.6 });
                 const lineMesh = new THREE.LineSegments(lineGeo, lineMat);
                 lineMesh.renderOrder = 998;
                 dimensionGroup.add(lineMesh);
-                 
+
                 if (document.activeElement !== labelEl) {
                     labelEl.value = text;
                 }
                 const midWorld = new THREE.Vector3().addVectors(dim1, dim2).multiplyScalar(0.5);
-                 
+
                 const sp1 = dim1.clone().project(activeCamera);
                 const sp2 = dim2.clone().project(activeCamera);
-                 
+
                 let dx = (sp2.x - sp1.x) * window.innerWidth;
                 let dy = -(sp2.y - sp1.y) * window.innerHeight;
-                 
+
                 if (Math.abs(dx) < 1.0) dx = 0;
                 if (Math.abs(dy) < 1.0) dy = 0;
-                 
+
                 let angle = Math.atan2(dy, dx);
                 let offsetY = -8;
-                 
+
                 if (angle > Math.PI / 2 + 0.05) { 
                     angle -= Math.PI;
                     offsetY = 8;
@@ -8781,10 +8848,10 @@
                     angle += Math.PI;
                     offsetY = 8;
                 }
-                 
+
                 const screenMid = midWorld.clone().project(activeCamera);
                 if (screenMid.z > 1) { labelEl.style.opacity = '0'; return; }
-                 
+
                 let screenX = (screenMid.x * 0.5 + 0.5) * window.innerWidth;
                 let screenY = -(screenMid.y * 0.5 - 0.5) * window.innerHeight;
                 if (COARSE_POINTER) {
@@ -8794,19 +8861,19 @@
                     const len = Math.hypot(ox, oy);
                     if (len > 0.5) { screenX += ox / len * 22; screenY += oy / len * 22; }
                 }
-                 
+
                 labelEl.style.left = `${screenX}px`;
                 labelEl.style.top = `${screenY}px`;
                 labelEl.style.transform = `translate(-50%, -50%) rotate(${angle}rad) translateY(${offsetY}px)`;
                 labelEl.style.display = 'block';
             }
-             
+
             createDimLine(
                 new THREE.Vector3(bbox.min.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(0, 0, 1), dimX, `${realSize.x.toFixed(1)} mm`
             );
-             
+
             // Höhe an der vorderen linken Kante (nach links versetzt), damit sie nicht über der
             // Tiefenbemaßung an der rechten Ecke liegt
             createDimLine(
@@ -8814,13 +8881,13 @@
                 new THREE.Vector3(bbox.min.x, bbox.max.y, bbox.max.z),
                 new THREE.Vector3(-1, 0, 0), dimY, `${realSize.y.toFixed(1)} mm`
             );
-             
+
             createDimLine(
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.max.z),
                 new THREE.Vector3(bbox.max.x, bbox.min.y, bbox.min.z),
                 new THREE.Vector3(1, 0, 0), dimZ, `${realSize.z.toFixed(1)} mm`
             );
-             
+
             setTimeout(() => { dimX.style.opacity = '1'; dimY.style.opacity = '1'; dimZ.style.opacity = '1'; }, 10);
             positionDimDirBar();
         }
@@ -9805,19 +9872,19 @@
             requestAnimationFrame(animate);
             const shadowsOn = lightingMode === 'natural';
             interactableObjects.forEach(o => { const on = shadowsOn && !o.userData.isHole && o.visible; o.castShadow = on; o.receiveShadow = on; });
-             
+
             stepFitAnimation();
             sculptFlush();
             if (isAnimatingCamera) {
                 const progress = Math.min(1, (performance.now() - animStartTime) / animDuration);
                 const t = 1 - Math.pow(1 - progress, 3);
-                 
+
                 const currentSpherical = new THREE.Spherical(
                     animStartSpherical.radius + (animTargetSpherical.radius - animStartSpherical.radius) * t,
                     animStartSpherical.phi + (animTargetSpherical.phi - animStartSpherical.phi) * t,
                     animStartSpherical.theta + (animTargetSpherical.theta - animStartSpherical.theta) * t
                 );
-                 
+
                 controls.target.lerpVectors(animFromTarget, animToTarget, t);
                 activeCamera.position.setFromSpherical(currentSpherical).add(controls.target);
                 activeCamera.lookAt(controls.target);
@@ -9826,11 +9893,11 @@
             } else {
                 controls.update();
             }
-             
+
             if (!isNaN(controls.object.quaternion.x)) {
                 vcGroup.quaternion.copy(controls.object.quaternion).invert();
             }
-             
+
             updateCornerHandles();
             updateEdgeSelectionHandles();
             updateDimensions();
