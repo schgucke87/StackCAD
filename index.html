@@ -3090,9 +3090,52 @@
             });
         }
 
+        // Mehrfachauswahl: Pfeile/Ringe hängen an einem unsichtbaren Drehpunkt in der Mitte der Auswahl;
+        // seine Bewegung wird auf alle markierten Objekte übertragen (Lage zueinander bleibt erhalten).
+        const gizmoPivot = new THREE.Object3D();
+        gizmoPivot.name = 'gizmoPivot';
+        scene.add(gizmoPivot);
+        let pivotStart = null, pivotObjStarts = null;
+        function resetGizmoPivot() {
+            const box = new THREE.Box3();
+            selectedObjects.forEach(o => { o.updateMatrixWorld(); box.expandByObject(o); });
+            box.getCenter(gizmoPivot.position);
+            gizmoPivot.quaternion.identity();
+            gizmoPivot.scale.set(1, 1, 1);
+            gizmoPivot.updateMatrixWorld();
+            pivotStart = gizmoPivot.matrixWorld.clone().invert();
+            pivotObjStarts = selectedObjects.map(o => o.matrix.clone());
+        }
+        function attachGizmo() {
+            if (!usesGizmo() || !selectedObjects.length) { transformControl.detach(); return; }
+            if (selectedObjects.length === 1) { transformControl.attach(selectedObjects[0]); return; }
+            resetGizmoPivot();
+            transformControl.attach(gizmoPivot);
+        }
+        // Ausgangslage erst beim Anfassen merken (falls die Auswahl inzwischen z. B. per Pfeiltaste bewegt wurde)
+        transformControl.addEventListener('mouseDown', () => { if (transformControl.object === gizmoPivot) resetGizmoPivot(); });
+        const _pivotDelta = new THREE.Matrix4();
+        transformControl.addEventListener('objectChange', () => {
+            if (transformControl.object !== gizmoPivot || !pivotObjStarts) return;
+            gizmoPivot.updateMatrixWorld();
+            _pivotDelta.multiplyMatrices(gizmoPivot.matrixWorld, pivotStart);
+            selectedObjects.forEach((o, i) => {
+                const m = new THREE.Matrix4().multiplyMatrices(_pivotDelta, pivotObjStarts[i]);
+                m.decompose(o.position, o.quaternion, o.scale);
+                o.updateMatrixWorld();
+            });
+        });
+
         transformControl.addEventListener('dragging-changed', (event) => {
             controls.enabled = !event.value;
             if (!event.value) {
+                if (transformControl.object === gizmoPivot && selectedObjects.length > 1) {
+                    // Verschiebung gemeinsam am Raster ausrichten, damit die Abstände untereinander bleiben
+                    const dx = snapToGrid(gizmoPivot.position.x, currentGridStep) - gizmoPivot.position.x;
+                    const dz = snapToGrid(gizmoPivot.position.z, currentGridStep) - gizmoPivot.position.z;
+                    if (transformMode === 'translate') selectedObjects.forEach(o => { o.position.x += dx; o.position.z += dz; o.updateMatrixWorld(); });
+                    resetGizmoPivot();
+                }
                 if (selectedObjects.length === 1) {
                     const sel = selectedObjects[0];
                     sel.position.x = snapToGrid(sel.position.x, currentGridStep);
@@ -3226,7 +3269,7 @@
             });
             document.getElementById('modeHint').classList.toggle('hidden', mode !== 'none');
             if (usesGizmo()) {
-                if (selectedObjects.length === 1) transformControl.attach(selectedObjects[0]);
+                attachGizmo();
                 transformControl.enabled = true;
                 transformControl.visible = true;
                 transformControl.setMode(mode);
@@ -3756,7 +3799,7 @@
             cornerHandles.visible = true;
             edgeHandles.visible = true;
             dimensionGroup.visible = true;
-            if (usesGizmo() && selectedObjects.length === 1) transformControl.attach(selectedObjects[0]);
+            attachGizmo();
         }
 
         if (importJSONInput) {
@@ -7539,7 +7582,7 @@
             if (selectedObjects.length === 1) {
                 const sel = selectedObjects[0];
                 sel.material.emissive.setHex(0x222222); 
-                if (usesGizmo()) transformControl.attach(sel);
+                if (usesGizmo()) attachGizmo();
                 createCornerHandles(sel);
                 updateDimensions();
 
@@ -7556,6 +7599,7 @@
             } else if (selectedObjects.length > 1) {
                 isEdgeSelectMode = false;
                 selectedObjects.forEach(obj => obj.material.emissive.setHex(0x222222));
+                if (usesGizmo()) attachGizmo();
                 propertiesPanel.classList.remove('hidden');
                 propertiesPanel.classList.add('flex', 'multi-select');
                 propertiesTitle.textContent = `Eigenschaften · ${selectedObjects.length} Objekte`;
