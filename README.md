@@ -6,7 +6,7 @@ Einfaches 3D-CAD im Browser: Grundformen platzieren, stapeln, kombinieren
 ## Starten
 
 **Nur lokal (ohne Server-Speicherung):** `index.html` direkt im Browser öffnen.
-Speichern und Laden als JSON-Datei sowie der STL-Export funktionieren auch so.
+Speichern und Laden als Projektdatei (`.stackcad`) sowie der STL-Export funktionieren auch so.
 
 **Mit Server-Speicherung („Cloud Laden/Speichern“):** Dafür wird PHP benötigt.
 
@@ -22,7 +22,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | Toolbar        | Zweck |
 |----------------|-------|
 | **Neu**        | Leeres Projekt (fragt bei ungespeicherten Änderungen nach) |
-| **Öffnen ▾**   | Projekt vom Server (`projects/`) oder als `.json` vom Computer öffnen – ersetzt die Szene |
+| **Öffnen ▾**   | Projekt vom Server (`projects/`) oder als Datei (`.stackcad`, ältere `.json`) vom Computer öffnen – ersetzt die Szene |
 | **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL/OBJ, SVG (extrudiert), PNG/JPG (Relief) |
 | **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |
@@ -73,7 +73,7 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 |---------------|-------------------------------------------------------------|
 | `index.html`  | Komplette Anwendung (UI, 3D-Ansicht, Werkzeuge)             |
 | `api.php`     | Speichern, Auflisten und Löschen von Projekten auf dem Server |
-| `projects/`   | Gespeicherte Projekte (JSON)                                |
+| `projects/`   | Gespeicherte Projekte (`.stackcad` = gzip-komprimiertes JSON; ältere `.json` bleiben lesbar) |
 | `Generatoren/` | Generator-Plugins (JavaScript), siehe `Generatoren/README.md` |
 | `Favoriten/`  | Gespeicherte Favoriten-Objekte (JSON), legt `api.php` bei Bedarf an |
 | `vendor/`, `css/`, `tools/` | Bibliotheken mit Lizenzen, fertiges CSS, Skript zum Neubauen des CSS |

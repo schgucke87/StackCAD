@@ -55,7 +55,7 @@ LimitRequestBody 1073741824
 # Icons dürfen länger im Cache bleiben.
 # -----------------------------------------------------------------------------
 <IfModule mod_headers.c>
-    <FilesMatch "(index\.html|sw\.js|manifest\.webmanifest|api\.php|\.json)$">
+    <FilesMatch "(index\.html|sw\.js|manifest\.webmanifest|api\.php|\.json|\.stackcad)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
     <FilesMatch "\.(png|svg)$">

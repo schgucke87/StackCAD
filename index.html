@@ -489,7 +489,7 @@
                 </div>
 
                 <!-- Unsichtbare File-Inputs für Öffnen/Import -->
-                <input type="file" id="importJSONInput" accept=".json" class="hidden">
+                <input type="file" id="importJSONInput" accept=".stackcad,.json,.gz,application/json,application/gzip,application/octet-stream" class="hidden">
                 <input type="file" id="importModelInput" accept=".stl,.obj" class="hidden">
                 <input type="file" id="importSvgInput" accept=".svg,image/svg+xml" class="hidden">
                 <input type="file" id="importImageInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
@@ -538,11 +538,11 @@
     <!-- DROPDOWN-MENÜS DER OBEREN TOOLBAR (fixed, damit sie nicht vom Header abgeschnitten werden) -->
     <div id="menuOpen" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <button class="menu-item" data-action="open-server" data-needs-server><span class="menu-icon">☁️</span><span><span class="font-semibold">Vom Server öffnen …</span><span class="menu-sub">Projekte im Ordner projects/</span></span></button>
-            <button class="menu-item" data-action="open-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Datei vom Computer</span><span class="menu-sub">StackCAD-Projekt (.json)</span></span></button>
+            <button class="menu-item" data-action="open-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Datei vom Computer</span><span class="menu-sub">StackCAD-Projekt (.stackcad oder älteres .json)</span></span></button>
     </div>
     <div id="menuSave" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <button class="menu-item" data-action="save-server-as" data-needs-server><span class="menu-icon">☁️</span><span><span class="font-semibold">Auf Server speichern unter …</span><span class="menu-sub">Mit neuem Namen im Ordner projects/</span></span></button>
-            <button class="menu-item" data-action="save-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Als Datei herunterladen</span><span class="menu-sub">StackCAD-Projekt (.json)</span></span></button>
+            <button class="menu-item" data-action="save-file"><span class="menu-icon">💻</span><span><span class="font-semibold">Als Datei herunterladen</span><span class="menu-sub">StackCAD-Projekt (.stackcad, komprimiert)</span></span></button>
     </div>
     <div id="menuImport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <div class="menu-title">Zur Szene hinzufügen</div>
@@ -3283,12 +3283,36 @@
             return data;
         }
 
-        // Gleiche Umwandlung wie api.php (byteweise: alles außer A-Z a-z 0-9 _ - wird "_")
+        // Gleiche Umwandlung wie api.php (byteweise: alles außer A-Z a-z 0-9 _ - wird "_"), ohne Dateiendung
         function serverFilename(name) {
             const bytes = new TextEncoder().encode(name);
             let out = '';
             bytes.forEach(b => { const c = String.fromCharCode(b); out += /[A-Za-z0-9_-]/.test(c) ? c : '_'; });
-            return (out || 'Unbenannt').slice(0, 200) + '.json';
+            return (out || 'Unbenannt').slice(0, 200);
+        }
+        const fileBase = (f) => (f || '').replace(/\.(json|stackcad)$/i, '');
+
+        // ---- Projektdateien: gzip-komprimiert speichern, beim Öffnen beides erkennen ----
+        // Format .stackcad = Projekt-JSON mit gzip gepackt; ältere .json-Dateien (unkomprimiert) bleiben lesbar.
+        const CAN_GZIP = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+        async function packProject(data) {
+            const json = new Blob([JSON.stringify(data)], { type: 'application/json' });
+            if (!CAN_GZIP) return { blob: json, gzip: false };
+            const blob = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+            return { blob: new Blob([blob], { type: 'application/gzip' }), gzip: true };
+        }
+        async function unpackProject(source) {   // source: Blob oder ArrayBuffer
+            const blob = source instanceof Blob ? source : new Blob([source]);
+            const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+            let text;
+            if (magic[0] === 0x1f && magic[1] === 0x8b) {
+                if (!CAN_GZIP) throw new Error('Dieser Browser kann komprimierte Projekte nicht entpacken – bitte Browser aktualisieren.');
+                try { text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+                catch (e) { throw new Error('Die Datei ist beschädigt oder unvollständig (Entpacken fehlgeschlagen).'); }
+            } else {
+                text = await blob.text();
+            }
+            try { return JSON.parse(text); } catch (e) { throw new Error('Keine gültige StackCAD-Projektdatei (' + e.message + ')'); }
         }
 
         function saveProject() {
@@ -3304,12 +3328,12 @@
             return (name || 'StackCAD') + ext;
         }
 
-        function downloadProjectJson() {
-            const blob = new Blob([JSON.stringify(currentProjectData(false))], { type: 'application/json' });
+        async function downloadProjectJson() {
+            const { blob, gzip } = await packProject(currentProjectData(false));
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = downloadName(projectNameInput.value, '.json');
+            link.download = downloadName(projectNameInput.value, gzip ? '.stackcad' : '.json');
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -3321,9 +3345,9 @@
             const filename = serverFilename(name);
             try {
                 // Warnen, wenn dabei ein anderes Projekt mit gleichem Dateinamen überschrieben würde
-                if (filename !== lastServerFilename) {
+                if (filename !== fileBase(lastServerFilename)) {
                     const existing = await apiJson('api.php?action=list&t=' + Date.now());
-                    if (existing.some(p => p.filename === filename)) {
+                    if (existing.some(p => fileBase(p.filename) === filename)) {
                         const ok = await confirmDialog({
                             title: 'Projekt überschreiben?',
                             message: `Auf dem Server gibt es bereits ein Projekt mit dem Namen „${name}“. Soll es überschrieben werden?`,
@@ -3337,12 +3361,24 @@
                 updateWorkplaneLabel();
                 saveStatusEl.className = 'text-[10px] font-semibold whitespace-nowrap text-blue-200';
                 saveStatusEl.innerText = '⏳ speichere …';
-                await apiJson('api.php?action=save', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(currentProjectData(true))
-                });
-                lastServerFilename = filename;
+                const packed = await packProject(currentProjectData(true));
+                let res;
+                try {
+                    res = await apiJson('api.php?action=save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': packed.gzip ? 'application/gzip' : 'application/json' },
+                        body: packed.blob
+                    });
+                } catch (err) {
+                    // Server ohne zlib (HTTP 415): unkomprimiert erneut senden
+                    if (!packed.gzip || !/^HTTP 415/.test(err.message)) throw err;
+                    res = await apiJson('api.php?action=save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: new Blob([JSON.stringify(currentProjectData(true))], { type: 'application/json' })
+                    });
+                }
+                lastServerFilename = res.filename || filename + (packed.gzip ? '.stackcad' : '.json');
                 markSaved('server');
                 return true;
             } catch (err) {
@@ -3434,19 +3470,15 @@
             importJSONInput.addEventListener('change', (event) => {
                 const file = event.target.files[0];
                 if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const parsed = JSON.parse(e.target.result);
-                        loadProjectData(parsed, file.name.replace(/\.json$/i, ''));
-                        lastServerFilename = null;
-                        markClean('file');
-                    } catch (err) {
-                        console.error("Fehler beim Parsen der JSON-Datei:", err);
-                    }
-                };
-                reader.readAsText(file);
                 event.target.value = '';
+                unpackProject(file).then(parsed => {
+                    loadProjectData(parsed, file.name.replace(/(\.json|\.stackcad)?(\.gz)?$/i, ''));
+                    lastServerFilename = null;
+                    markClean('file');
+                }).catch(err => {
+                    console.error('Fehler beim Öffnen der Projektdatei:', err);
+                    showToast('Datei konnte nicht geöffnet werden: ' + err.message);
+                });
             });
         }
 
@@ -3928,7 +3960,9 @@
                             card.classList.add('opacity-50');
                             let fullData;
                             try {
-                                fullData = await apiJson('projects/' + encodeURIComponent(data.filename) + '?t=' + Date.now());
+                                const res = await fetch('projects/' + encodeURIComponent(data.filename) + '?t=' + Date.now());
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                fullData = await unpackProject(await res.blob());
                             } catch (err) {
                                 console.error('Projekt konnte nicht geladen werden:', err);
                                 showGalleryError(`Projekt „${data.filename}“ konnte nicht geladen werden.`, err);

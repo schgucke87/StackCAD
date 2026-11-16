@@ -3,9 +3,13 @@
  * StackCAD – einfache Server-Speicherung für Projekte.
  *
  * Endpunkte (vom Frontend in index.html verwendet):
- *   POST api.php?action=save          Body: Projekt-JSON  -> speichert projects/<name>.json
+ *   POST api.php?action=save          Body: Projekt-JSON, gzip-komprimiert -> projects/<name>.stackcad
+ *                                     (unkomprimiertes JSON geht weiterhin -> projects/<name>.json)
  *   GET  api.php?action=list                              -> [{filename, name, thumbnail}, ...]
- *   GET  api.php?action=delete&file=<dateiname.json>      -> löscht die Datei
+ *   GET  api.php?action=delete&file=<dateiname>           -> löscht die Datei
+ *
+ * Dateiformate: <name>.stackcad = gzip-komprimiertes Projekt-JSON (aktuell),
+ *               <name>.json     = unkomprimiertes Projekt-JSON (ältere Projekte, weiterhin lesbar).
  *
  * Favoriten (wiederverwendbare Objekte, Ordner Favoriten/):
  *   POST api.php?action=fav_save      Body: Favoriten-JSON -> Favoriten/<name>.json (Name wird bei Bedarf eindeutig gemacht)
@@ -16,7 +20,7 @@
  * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):
  *   GET  api.php?action=gen_list                           -> [{filename, mtime}, ...]
  *
- * Geladen wird ein Projekt direkt über projects/<dateiname>.json.
+ * Geladen wird ein Projekt direkt über projects/<dateiname> (das Frontend entpackt .stackcad selbst).
  * Hinweis: Es gibt keine Authentifizierung. Nur in vertrauenswürdigen
  * Umgebungen betreiben oder den Zugriff per Webserver absichern.
  */
@@ -57,19 +61,56 @@ function respond(int $status, $data): void
  * (gleiches Schema wie die bisherige api.php, damit bestehende Projekte beim
  * erneuten Speichern überschrieben statt doppelt angelegt werden).
  */
-function safeFilename(string $name): string
+function safeFilename(string $name, string $ext = '.json'): string
 {
     $base = (string)preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
     if ($base === '') {
         $base = 'Unbenannt';
     }
-    return substr($base, 0, 200) . '.json';
+    return substr($base, 0, 200) . $ext;
+}
+
+/** Beginnt die Datei mit der gzip-Kennung (1F 8B)? */
+function isGzipFile(string $path): bool
+{
+    $h = @fopen($path, 'rb');
+    if (!$h) {
+        return false;
+    }
+    $magic = (string)fread($h, 2);
+    fclose($h);
+    return $magic === "\x1f\x8b";
+}
+
+/** Liest die ersten $bytes Zeichen (bei gzip: entpackt) einer Datei. */
+function readHead(string $path, int $bytes): string
+{
+    if (isGzipFile($path)) {
+        if (!function_exists('gzopen')) {
+            return '';
+        }
+        $gz = @gzopen($path, 'rb');
+        if (!$gz) {
+            return '';
+        }
+        $head = '';
+        while (strlen($head) < $bytes && !gzeof($gz)) {
+            $chunk = gzread($gz, min(1048576, $bytes - strlen($head)));
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            $head .= $chunk;
+        }
+        gzclose($gz);
+        return $head;
+    }
+    return (string)@file_get_contents($path, false, null, 0, $bytes);
 }
 
 /** Prüft einen übergebenen Dateinamen und liefert den vollen Pfad oder null. */
 function resolveFile(string $file, string $dir = PROJECT_DIR): ?string
 {
-    if (!preg_match('/^[A-Za-z0-9_-]{1,200}\.json$/', $file)) {
+    if (!preg_match('/^[A-Za-z0-9_-]{1,200}\.(json|stackcad)$/', $file)) {
         return null;
     }
     return $dir . '/' . $file;
@@ -136,11 +177,47 @@ function saveStreamed(string $target): string
         }
         respond(400, ['error' => 'Keine Daten empfangen']);
     }
-    // Grundprüfung: ein StackCAD-Projekt ist ein JSON-Objekt mit "objects"
-    $ok = ltrim($head)[0] === '{' && substr(rtrim($tail), -1) === '}';
-    if ($ok && $total <= DECODE_LIMIT) {
-        $data = json_decode((string)file_get_contents($tmp), true);
-        $ok = is_array($data) && isset($data['objects']) && is_array($data['objects']);
+    if (substr($head, 0, 2) === "\x1f\x8b") {
+        // gzip-komprimiert: einmal komplett entpackend durchlesen (prüft die Prüfsumme, braucht kaum Speicher)
+        if (!function_exists('gzopen')) {
+            @unlink($tmp);
+            respond(415, ['error' => 'Komprimierte Projekte werden nicht unterstützt (PHP-Erweiterung zlib fehlt)']);
+        }
+        $gz = @gzopen($tmp, 'rb');
+        $head = '';
+        $tail = '';
+        $plain = 0;
+        $ok = (bool)$gz;
+        while ($ok && !gzeof($gz)) {
+            $chunk = gzread($gz, 1048576);
+            if ($chunk === false) {
+                $ok = false;
+                break;
+            }
+            if ($chunk === '') {
+                break;
+            }
+            $plain += strlen($chunk);
+            if (strlen($head) < 65536) {
+                $head .= substr($chunk, 0, 65536 - strlen($head));
+            }
+            $tail = substr($tail . $chunk, -64);
+        }
+        if ($gz) {
+            gzclose($gz);
+        }
+        $ok = $ok && $plain > 0 && ltrim($head)[0] === '{' && substr(rtrim($tail), -1) === '}';
+        if ($ok && $plain <= DECODE_LIMIT) {
+            $data = json_decode((string)gzdecode((string)file_get_contents($tmp)), true);
+            $ok = is_array($data) && isset($data['objects']) && is_array($data['objects']);
+        }
+    } else {
+        // Grundprüfung: ein StackCAD-Projekt ist ein JSON-Objekt mit "objects"
+        $ok = ltrim($head)[0] === '{' && substr(rtrim($tail), -1) === '}';
+        if ($ok && $total <= DECODE_LIMIT) {
+            $data = json_decode((string)file_get_contents($tmp), true);
+            $ok = is_array($data) && isset($data['objects']) && is_array($data['objects']);
+        }
     }
     if (!$ok) {
         @unlink($tmp);
@@ -197,7 +274,7 @@ function readMeta(string $path): ?array
     if ($size === false || !is_readable($path)) {
         return null;
     }
-    if ($size <= 3 * 1024 * 1024) {
+    if ($size <= 3 * 1024 * 1024 && !isGzipFile($path)) {
         $data = json_decode((string)@file_get_contents($path), true);
         if (!is_array($data)) {
             return null;
@@ -205,7 +282,10 @@ function readMeta(string $path): ?array
         return ['name' => $data['name'] ?? null, 'thumbnail' => $data['thumbnail'] ?? null];
     }
 
-    $head = (string)@file_get_contents($path, false, null, 0, 2 * 1024 * 1024);
+    $head = readHead($path, 2 * 1024 * 1024);
+    if ($head === '') {
+        return null;
+    }
     $name = null;
     if (preg_match('/^\s*\{.{0,200}?"name"\s*:\s*("(?:[^"\\\\]|\\\\.){0,1000}")/s', $head, $m)) {
         $name = json_decode($m[1]);
@@ -222,10 +302,10 @@ function readMeta(string $path): ?array
     return ['name' => $name, 'thumbnail' => $thumb];
 }
 
-/** Liste aller JSON-Dateien eines Ordners (neueste zuerst) mit Name und Vorschaubild. */
+/** Liste aller Projektdateien (.stackcad und ältere .json) eines Ordners (neueste zuerst) mit Name und Vorschaubild. */
 function listDir(string $dir): array
 {
-    $files = glob($dir . '/*.json') ?: [];
+    $files = array_merge(glob($dir . '/*.stackcad') ?: [], glob($dir . '/*.json') ?: []);
     usort($files, function ($a, $b) {
         return (int)@filemtime($b) <=> (int)@filemtime($a);
     });
@@ -237,7 +317,7 @@ function listDir(string $dir): array
         }
         $list[] = [
             'filename'  => basename($path),
-            'name'      => cleanName(is_string($meta['name']) ? $meta['name'] : basename($path, '.json')),
+            'name'      => cleanName(is_string($meta['name']) ? $meta['name'] : (string)preg_replace('/\.(json|stackcad)$/', '', basename($path))),
             'thumbnail' => cleanThumbnail($meta['thumbnail']),
         ];
     }
@@ -290,10 +370,16 @@ switch ($action) {
         // erst in eine temporäre Datei streamen, dann unter dem Projektnamen ablegen
         $tmpTarget = PROJECT_DIR . '/.upload_' . bin2hex(random_bytes(6)) . '.part';
         $head      = saveStreamed($tmpTarget);
-        $filename  = safeFilename(nameFromHead($head));
+        $gzip      = isGzipFile($tmpTarget);
+        $filename  = safeFilename(nameFromHead($head), $gzip ? '.stackcad' : '.json');
         if (!@rename($tmpTarget, PROJECT_DIR . '/' . $filename)) {
             @unlink($tmpTarget);
             respond(500, ['error' => 'Speichern fehlgeschlagen']);
+        }
+        // Ältere Fassung desselben Projekts im jeweils anderen Format entfernen (sonst doppelt in der Liste)
+        $other = PROJECT_DIR . '/' . safeFilename(nameFromHead($head), $gzip ? '.json' : '.stackcad');
+        if (is_file($other)) {
+            @unlink($other);
         }
         respond(200, ['success' => true, 'filename' => $filename]);
 
