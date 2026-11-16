@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=8c8fdb46ed">
+    <link rel="stylesheet" href="css/stackcad.css?v=f1bc8ea3a5">
     
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -904,7 +904,7 @@
                 <span id="cloudSearchCount" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400 pointer-events-none"></span>
             </div>
 
-            <div id="cloudProjectsGallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 overflow-y-auto p-2 text-xs">
+            <div id="cloudProjectsGallery" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 auto-rows-max content-start gap-4 overflow-y-auto min-h-0 p-2 text-xs">
                 <!-- Dynamische Thumbnails werden hier geladen -->
                 <div class="text-slate-500 italic col-span-full">Lade Projekte...</div>
             </div>
@@ -3931,15 +3931,15 @@
                         card.dataset.search = normSearch((data.name || '') + ' ' + (data.filename || ''));
                         
                         card.innerHTML = `
-                            <img src="${data.thumbnail || NO_THUMB_IMG}" class="w-full h-28 object-cover border-b border-slate-200 dark:border-slate-700">
-                            <div class="p-2.5 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 flex-1">
-                                <span class="font-bold text-slate-700 dark:text-slate-200 truncate flex-1 mr-2">${data.name}</span>
+                            <img src="${data.thumbnail || NO_THUMB_IMG}" class="w-full h-28 shrink-0 object-cover border-b border-slate-200 dark:border-slate-700">
+                            <div class="p-2.5 flex justify-between items-center gap-2 min-h-[40px] bg-slate-50 dark:bg-slate-900/50 flex-1">
+                                <span class="font-bold text-slate-700 dark:text-slate-200 line-clamp-2 break-words leading-snug flex-1 min-w-0" title="${data.name}">${data.name}</span>
                             </div>
                         `;
                         
                         const deleteBtn = document.createElement('button');
                         deleteBtn.innerHTML = '🗑️';
-                        deleteBtn.className = 'opacity-0 group-hover:opacity-100 transition-opacity bg-red-100 hover:bg-red-500 hover:text-white text-red-600 rounded p-1 text-[11px] font-bold';
+                        deleteBtn.className = 'shrink-0 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-100 hover:bg-red-500 hover:text-white text-red-600 rounded p-1 text-[11px] font-bold';
                         deleteBtn.onclick = async (e) => {
                             e.stopPropagation();
                             if (deleteBtn.innerText === '🗑️') {
