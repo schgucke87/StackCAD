@@ -7,6 +7,8 @@
  *                                     (unkomprimiertes JSON geht weiterhin -> projects/<name>.json)
  *   GET  api.php?action=list                              -> [{filename, name, thumbnail}, ...]
  *   GET  api.php?action=delete&file=<dateiname>           -> löscht die Datei
+ *   POST api.php?action=rename        Body: {file, name, overwrite?} -> {success, filename}
+ *                                     (ändert den Namen in der Datei und den Dateinamen; 409 bei Namenskonflikt)
  *
  * Dateiformate: <name>.stackcad = gzip-komprimiertes Projekt-JSON (aktuell),
  *               <name>.json     = unkomprimiertes Projekt-JSON (ältere Projekte, weiterhin lesbar).
@@ -324,6 +326,90 @@ function listDir(string $dir): array
     return $list;
 }
 
+/**
+ * Benennt ein Projekt um: schreibt den neuen Namen in die Datei (bei gzip entpackend/neu packend,
+ * stückweise – auch für sehr große Projekte) und legt sie unter dem passenden Dateinamen ab.
+ */
+function renameProject(string $file, string $newName, bool $overwrite): string
+{
+    $src = resolveFile($file, PROJECT_DIR);
+    if ($src === null || !is_file($src)) {
+        respond(404, ['error' => 'Projekt nicht gefunden']);
+    }
+    $newName = trim($newName);
+    if ($newName === '') {
+        respond(400, ['error' => 'Name darf nicht leer sein']);
+    }
+    $gzip = isGzipFile($src);
+    if ($gzip && !function_exists('gzopen')) {
+        respond(415, ['error' => 'PHP-Erweiterung zlib fehlt']);
+    }
+    $target = PROJECT_DIR . '/' . safeFilename($newName, $gzip ? '.stackcad' : '.json');
+    $other  = PROJECT_DIR . '/' . safeFilename($newName, $gzip ? '.json' : '.stackcad');
+    $same   = realpath($target) !== false && realpath($target) === realpath($src);
+    if (!$same && !$overwrite && (is_file($target) || is_file($other))) {
+        respond(409, ['error' => 'Es gibt bereits ein Projekt mit diesem Namen']);
+    }
+    @set_time_limit(300);
+    $in  = $gzip ? @gzopen($src, 'rb') : @fopen($src, 'rb');
+    $tmp = @tempnam(PROJECT_DIR, 'upload_');
+    $out = $tmp ? ($gzip ? @gzopen($tmp, 'wb6') : @fopen($tmp, 'wb')) : false;
+    if (!$in || !$out) {
+        respond(500, ['error' => 'Datei konnte nicht bearbeitet werden']);
+    }
+    $read  = $gzip ? 'gzread' : 'fread';
+    $write = $gzip ? 'gzwrite' : 'fwrite';
+    $eof   = $gzip ? 'gzeof' : 'feof';
+    $close = $gzip ? 'gzclose' : 'fclose';
+    // Anfang lesen und den ersten "name" ersetzen (StackCAD schreibt ihn ganz vorne)
+    $head = '';
+    while (strlen($head) < 65536 && !$eof($in)) {
+        $chunk = $read($in, 65536 - strlen($head));
+        if ($chunk === false || $chunk === '') {
+            break;
+        }
+        $head .= $chunk;
+    }
+    $json = json_encode($newName, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $count = 0;
+    $head = (string)preg_replace_callback('/^(\s*\{.{0,200}?"name"\s*:\s*)"(?:[^"\\\\]|\\\\.){0,1000}"/s',
+        function ($m) use ($json) { return $m[1] . $json; }, $head, 1, $count);
+    if ($count === 0) {
+        $p = strpos($head, '{');
+        if ($p === false || trim(substr($head, 0, $p)) !== '') {
+            $close($in); $close($out); @unlink($tmp);
+            respond(400, ['error' => 'Keine gültige Projektdatei']);
+        }
+        $rest = ltrim(substr($head, $p + 1));
+        $head = substr($head, 0, $p + 1) . '"name":' . $json . ($rest !== '' && $rest[0] === '}' ? '' : ',') . substr($head, $p + 1);
+    }
+    $ok = $write($out, $head) !== false;
+    while ($ok && !$eof($in)) {
+        $chunk = $read($in, 1048576);
+        if ($chunk === false) {
+            $ok = false;
+            break;
+        }
+        if ($chunk === '') {
+            break;
+        }
+        $ok = $write($out, $chunk) !== false;
+    }
+    $close($in);
+    $close($out);
+    if (!$ok || !@rename($tmp, $target)) {
+        @unlink($tmp);
+        respond(500, ['error' => 'Umbenennen fehlgeschlagen']);
+    }
+    if (!$same && realpath($src) !== false) {
+        @unlink($src);
+    }
+    if (is_file($other) && realpath($other) !== realpath($target)) {
+        @unlink($other);
+    }
+    return basename($target);
+}
+
 function deleteIn(string $dir): void
 {
     $path = resolveFile((string)($_GET['file'] ?? ''), $dir);
@@ -389,6 +475,17 @@ switch ($action) {
 
     case 'delete':
         deleteIn(PROJECT_DIR);
+
+    case 'rename':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(405, ['error' => 'POST erforderlich']);
+        }
+        $req = json_decode((string)file_get_contents('php://input', false, null, 0, 10000), true);
+        if (!is_array($req) || !is_string($req['file'] ?? null) || !is_string($req['name'] ?? null)) {
+            respond(400, ['error' => 'Ungültige Anfrage']);
+        }
+        $filename = renameProject($req['file'], $req['name'], !empty($req['overwrite']));
+        respond(200, ['success' => true, 'filename' => $filename, 'name' => cleanName(trim($req['name']))]);
 
     // ---------------- Favoriten ----------------
     case 'fav_save':

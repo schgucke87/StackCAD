@@ -3954,9 +3954,90 @@
                             }
                         };
                         
+                        // Umbenennen: Name direkt in der Karte bearbeiten (Enter = speichern, Esc = abbrechen)
+                        const renameBtn = document.createElement('button');
+                        renameBtn.innerHTML = '✏️';
+                        renameBtn.title = 'Umbenennen';
+                        renameBtn.className = 'shrink-0 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-slate-200 dark:bg-slate-700 hover:bg-blue-500 hover:text-white rounded p-1 text-[11px] font-bold';
+                        const nameSpan = card.querySelector('span');
+                        renameBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            if (card.querySelector('input')) return;
+                            const input = document.createElement('input');
+                            input.type = 'text';
+                            input.maxLength = 120;
+                            input.value = nameSpan.textContent;
+                            input.className = 'flex-1 min-w-0 px-1.5 py-0.5 text-xs font-bold rounded border border-blue-500 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none';
+                            ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(t => input.addEventListener(t, ev => ev.stopPropagation()));
+                            nameSpan.replaceWith(input);
+                            renameBtn.classList.add('hidden'); deleteBtn.classList.add('hidden');
+                            input.focus(); input.select();
+                            let busy = false;
+                            const finish = () => {
+                                input.replaceWith(nameSpan);
+                                renameBtn.classList.remove('hidden'); deleteBtn.classList.remove('hidden');
+                            };
+                            const submit = async () => {
+                                if (busy) return;
+                                const newName = input.value.trim();
+                                if (!newName || newName === nameSpan.textContent) return finish();
+                                busy = true; input.disabled = true;
+                                const send = (overwrite) => apiJson('api.php?action=rename', {
+                                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ file: data.filename, name: newName, overwrite })
+                                });
+                                try {
+                                    let res;
+                                    try { res = await send(false); }
+                                    catch (err) {
+                                        if (!/^HTTP 409/.test(err.message)) throw err;
+                                        const ok = await confirmDialog({
+                                            title: 'Projekt überschreiben?',
+                                            message: `Es gibt bereits ein Projekt mit dem Namen „${newName}“. Soll es beim Umbenennen überschrieben werden?`,
+                                            confirmLabel: 'Überschreiben', danger: true
+                                        });
+                                        if (!ok) { busy = false; input.disabled = false; input.focus(); return; }
+                                        res = await send(true);
+                                    }
+                                    const oldFile = data.filename;
+                                    // überschriebene Karte entfernen
+                                    cloudProjectsGallery.querySelectorAll('[data-search]').forEach(c => {
+                                        if (c !== card && c.dataset.base === fileBase(res.filename)) c.remove();
+                                    });
+                                    data.filename = res.filename;
+                                    data.name = newName;
+                                    card.dataset.base = fileBase(res.filename);
+                                    card.dataset.search = normSearch(newName + ' ' + res.filename);
+                                    nameSpan.textContent = newName;
+                                    nameSpan.title = newName;
+                                    // Ist dieses Projekt gerade geöffnet, Namen in der App mitziehen
+                                    if (lastServerFilename && fileBase(lastServerFilename) === fileBase(oldFile)) {
+                                        lastServerFilename = res.filename;
+                                        projectNameInput.value = newName;
+                                        updateWorkplaneLabel();
+                                    }
+                                    finish();
+                                    applyCloudFilter();
+                                    showToast(`Umbenannt in „${newName}“`);
+                                } catch (err) {
+                                    console.error('Umbenennen fehlgeschlagen:', err);
+                                    showToast('Umbenennen fehlgeschlagen: ' + err.message);
+                                    finish();
+                                }
+                            };
+                            input.addEventListener('keydown', ev => {
+                                ev.stopPropagation();
+                                if (ev.key === 'Enter') { ev.preventDefault(); submit(); }
+                                else if (ev.key === 'Escape') { ev.preventDefault(); busy = true; finish(); }
+                            });
+                            input.addEventListener('blur', () => { if (!busy) submit(); });
+                        };
+                        card.dataset.base = fileBase(data.filename);
+                        card.querySelector('div').appendChild(renameBtn);
                         card.querySelector('div').appendChild(deleteBtn);
                         
                         card.onclick = async () => {
+                            if (card.querySelector('input')) return;
                             card.classList.add('opacity-50');
                             let fullData;
                             try {
