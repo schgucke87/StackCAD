@@ -719,6 +719,23 @@
         <p id="modeHint" class="text-[10px] text-slate-400 dark:text-slate-500 leading-tight -mt-1">Standard: Objekte nur markieren. Zum Bewegen Pos, Rot oder Frei wählen.</p>
     </div>
 
+    <!-- POSITIONIERUNGSHILFE: stark vergrößerte Ansichten von oben, vorne und der Seite (nur bei Auswahl) -->
+    <div id="posHelper" data-collapse-key="poshelp" class="collapsible hidden absolute top-[400px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex-col gap-2">
+        <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
+            <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">🔍 Positionierungshilfe</h2>
+            <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+        </div>
+        <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:96px"><canvas id="phTop" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Oben</span></div>
+        <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:96px"><canvas id="phFront" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Vorne</span></div>
+        <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:96px"><canvas id="phSide" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Rechts</span></div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+            <span class="font-semibold">Ausschnitt</span>
+            <input id="phZoom" type="range" min="2" max="60" step="1" value="12" class="flex-1 min-w-0 accent-blue-600" title="Breite des Ausschnitts in mm">
+            <span id="phZoomLabel" class="font-mono w-14 text-right whitespace-nowrap">12 mm</span>
+        </div>
+        <p id="phInfo" class="text-[10px] leading-snug font-mono text-slate-500 dark:text-slate-400 whitespace-pre-line"></p>
+    </div>
+
     <!-- VIEWCUBE MENÜBOX (OBERE LINKE ECKE) -->
     <div id="viewcube-wrapper" data-collapse-key="view" class="collapsible absolute top-[68px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col gap-2.5">
         <div class="collapse-head flex items-center justify-between mb-1" title="Ein-/Ausklappen">
@@ -735,25 +752,6 @@
             <span>🎥 Kamera:</span>
             <span id="cameraLabel">Ortogonal</span>
         </button>
-    </div>
-
-    <!-- POSITIONIERUNGSHILFE: stark vergrößerte Ansichten von oben, vorne und der Seite (nur bei Auswahl) -->
-    <div id="posHelper" data-collapse-key="poshelp" class="collapsible hidden absolute top-[400px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex-col gap-2">
-        <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
-            <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">🔍 Positionierungshilfe</h2>
-            <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
-        </div>
-        <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:110px"><canvas id="phTop" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Oben</span></div>
-        <div class="grid grid-cols-2 gap-1.5">
-            <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:84px"><canvas id="phFront" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Vorne</span></div>
-            <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:84px"><canvas id="phSide" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Rechts</span></div>
-        </div>
-        <div class="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-            <span class="font-semibold">Ausschnitt</span>
-            <input id="phZoom" type="range" min="2" max="60" step="1" value="12" class="flex-1 accent-blue-600" title="Breite des Ausschnitts in mm">
-            <span id="phZoomLabel" class="font-mono w-14 text-right whitespace-nowrap">12 mm</span>
-        </div>
-        <p id="phInfo" class="text-[10px] leading-snug font-mono text-slate-500 dark:text-slate-400 whitespace-pre-line"></p>
     </div>
 
     <!-- LINKE SEITENLEISTE (OBJEKTLISTE) -->
@@ -2534,13 +2532,14 @@
             const edit = document.getElementById('editPanel');
             const wrap = document.getElementById('viewcube-wrapper'), list = document.getElementById('objectListSidebar');
             if (!wrap || !list) return;
-            if (edit) wrap.style.top = (edit.getBoundingClientRect().bottom + 12) + 'px';
-            let bottom = wrap.getBoundingClientRect().bottom;
+            let top = edit ? edit.getBoundingClientRect().bottom + 12 : wrap.getBoundingClientRect().top;
             const ph = document.getElementById('posHelper');
             if (ph && !ph.classList.contains('hidden')) {
-                ph.style.top = (bottom + 12) + 'px';
-                bottom = ph.getBoundingClientRect().bottom;
+                ph.style.top = top + 'px';
+                top = ph.getBoundingClientRect().bottom + 12;
             }
+            wrap.style.top = top + 'px';
+            const bottom = wrap.getBoundingClientRect().bottom;
             list.style.top = (bottom + 12) + 'px';
             list.style.maxHeight = `calc(100vh - ${Math.round(bottom + 28)}px)`;
         }
@@ -2572,8 +2571,8 @@
             { el: document.getElementById('toolsAside'), tab: 'shapes' },
             { el: document.getElementById('propertiesPanel'), tab: 'props' },
             { el: document.getElementById('objectListSidebar'), tab: 'objects' },
-            { el: document.getElementById('viewcube-wrapper'), tab: 'view' },
             { el: document.getElementById('posHelper'), tab: 'view' },
+            { el: document.getElementById('viewcube-wrapper'), tab: 'view' },
             { el: document.getElementById('settingsBar'), tab: 'view' },
         ].filter(p => p.el);
         sheetEmptyProps.dataset.tab = 'props';
