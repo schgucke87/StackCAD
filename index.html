@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=5c68573619">
+    <link rel="stylesheet" href="css/stackcad.css?v=e817dc3d60">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -211,10 +211,10 @@
         #posHelper:not(.hidden) { display: flex; }
         #posHelper.collapsed > :not(.collapse-head) { display: none !important; }
         body.phone #projectLabelText, body.phone .tb-text, body.phone .tb-caret, body.phone header .w-\[1px\] { display: none !important; }
-        body.phone #projectNameInput { width: 5.75rem; }
+        body.phone #projectNameInput { width: 5.25rem; }
         body.phone header > div { gap: 4px; padding-left: 6px; padding-right: 6px; }
         body.phone header > div > div { gap: 4px; }
-        body.phone header .tb-btn, body.phone #toggleDarkModeBtn { padding-left: 7px !important; padding-right: 7px !important; }
+        body.phone header .tb-btn, body.phone #toggleDarkModeBtn, body.phone #btnHelp { padding-left: 7px !important; padding-right: 7px !important; }
         body.phone #btnSaveMenu, body.phone #btnOpenMenu { padding-left: 3px !important; padding-right: 3px !important; }
         body.phone #btnSaveMenu::after, body.phone #btnOpenMenu::after { content: "▾"; font-size: 9px; opacity: .7; }
         body.phone header .font-black { display: none; }
@@ -532,6 +532,10 @@
                 <!-- Als App installieren (nur sichtbar, wenn der Browser es anbietet) -->
                 <button id="btnInstallApp" class="tb-btn hidden" title="StackCAD als App installieren">
                     <span>📲</span><span class="tb-text hidden xl:inline">Installieren</span>
+                </button>
+                <!-- Hilfe -->
+                <button id="btnHelp" class="bg-blue-700 hover:bg-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-blue-400/30 dark:border-slate-700 shadow transition-colors cursor-pointer" title="Hilfe: Tipps zur Steuerung (F1)">
+                    <span>❓</span>
                 </button>
                 <!-- Dark Mode -->
                 <button id="toggleDarkModeBtn" class="bg-blue-700 hover:bg-blue-600 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold py-1.5 px-2.5 rounded-lg border border-blue-400/30 dark:border-slate-700 shadow transition-colors cursor-pointer" title="Dark Mode umschalten">
@@ -1163,27 +1167,6 @@
 
 
 
-        <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400 flex flex-col gap-1 mt-auto">
-            <span class="font-bold text-slate-700 dark:text-slate-300">Tipps zur Steuerung:</span>
-            <span>• Linksklick + Ziehen: Auswahlrahmen</span>
-            <span>• Shift + Klick: Mehrfachauswahl</span>
-            <span>• Strg + G / Strg + Shift + G: Gruppen</span>
-            <span>• Rechte Maustaste: Ansicht drehen</span>
-            <span>• Mausrad drücken: Ansicht verschieben</span>
-            <span>• Pos / Rot / Frei (unter „Bearbeiten“): Bewegungs-Modus, nochmals klicken = aus</span>
-            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Touch (Tablet/Handy):</span>
-            <span>• 1 Finger: Ansicht drehen · Tippen: markieren</span>
-            <span>• Markiertes Objekt ziehen: verschieben (Modus „Frei“)</span>
-            <span>• 2 Finger: zoomen und verschieben</span>
-            <span>• Lange drücken: Mehrfachauswahl / Auswahlrahmen</span>
-            <span>• Doppeltipp auf leere Fläche: alles einpassen</span>
-            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Modellieren (Tools):</span>
-            <span>• Knete: über das Objekt streichen · Shift kehrt um</span>
-            <span>• [ ] Pinselgröße · Strg+Z letzter Strich · Enter fertig</span>
-            <span class="font-bold text-slate-700 dark:text-slate-300 mt-1">Ausblenden:</span>
-            <span>• H blendet die Auswahl aus · 👁️ in der Liste blendet ein</span>
-            <button id="btnLicenses" class="mt-2 self-start text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button>
-        </div>
     </aside>
 
     <!-- KOMPAKTE ANSICHT: Blatt für die Panels und Reiterleiste unten -->
@@ -1243,6 +1226,28 @@
     </div>
 
     <!-- ÜBER STACKCAD & LIZENZEN -->
+    <!-- HILFE: Tipps zur Steuerung -->
+    <div id="helpModal" class="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-3xl max-h-[85vh] overflow-y-auto flex flex-col gap-4 text-[11px] text-slate-600 dark:text-slate-300">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">❓ Tipps zur Steuerung</h3>
+                <button id="btnCloseHelp" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none" title="Schließen (Esc)">&times;</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">🖱️ Maus</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Links</kbd> ziehen</span><span>Auswahlrahmen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Shift</kbd> + Klick</span><span>Mehrfachauswahl</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Rechts</kbd> ziehen</span><span>Ansicht drehen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Mausrad drücken</span><span>Ansicht verschieben</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Mausrad drehen</span><span>Zoomen</span></li></ul></section>
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">✋ Touch (Tablet/Handy)</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">1 Finger</span><span>Ansicht drehen · Tippen: markieren</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Objekt ziehen</span><span>verschieben (Modus „Frei“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">2 Finger</span><span>zoomen und verschieben</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Lange drücken</span><span>Mehrfachauswahl / Auswahlrahmen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppeltipp</span><span>auf leere Fläche: alles einpassen</span></li></ul></section>
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">✥ Bearbeiten</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">Pos / Rot / Frei</span><span>Bewegungs-Modus unter „Bearbeiten“, nochmals klicken = aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Prop.</span><span>proportional skalieren</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Pfeiltasten</kbd></span><span>Auswahl verschieben (passend zur Ansicht)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">G</kbd></span><span>gruppieren</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Shift</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">G</kbd></span><span>Gruppe auflösen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">H</kbd></span><span>Auswahl ausblenden · 👁️ in der Liste blendet ein</span></li></ul></section>
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">💾 Projekt</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">S</kbd></span><span>speichern</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Shift</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">S</kbd></span><span>auf dem Server speichern unter …</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">O</kbd></span><span>öffnen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Z</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Y</kbd></span><span>rückgängig / wiederholen</span></li></ul></section>
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">🖐️ Modellieren (Tools)</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">Knete</span><span>über das Objekt streichen · <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Shift</kbd> kehrt um</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">[</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">]</kbd></span><span>Pinselgröße</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Strg</kbd> + <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Z</kbd></span><span>letzten Strich zurück</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]"><kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap">Enter</kbd></span><span>fertig</span></li></ul></section>
+                <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button>
+                <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
+            </div>
+        </div>
+    </div>
+
     <div id="licenseModal" class="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-lg max-h-[85vh] overflow-y-auto flex flex-col gap-3 text-xs text-slate-700 dark:text-slate-300">
             <div class="flex items-center justify-between">
@@ -5206,6 +5211,16 @@
         const licenseModal = document.getElementById('licenseModal');
         const toggleLicenses = (show) => { licenseModal.classList.toggle('hidden', !show); licenseModal.classList.toggle('flex', show); };
         document.getElementById('btnLicenses').addEventListener('click', () => { toggleLicenses(true); checkPwaStatus(); });
+        // Hilfe-Fenster (❓ oben rechts, F1)
+        const helpModal = document.getElementById('helpModal');
+        const toggleHelp = (show) => { helpModal.classList.toggle('hidden', !show); helpModal.classList.toggle('flex', show); };
+        document.getElementById('btnHelp').addEventListener('click', () => toggleHelp(true));
+        ['btnCloseHelp', 'btnCloseHelp2'].forEach(id => document.getElementById(id).addEventListener('click', () => toggleHelp(false)));
+        helpModal.addEventListener('click', (e) => { if (e.target === helpModal) toggleHelp(false); });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'F1') { e.preventDefault(); toggleHelp(helpModal.classList.contains('hidden')); }
+            else if (e.key === 'Escape' && !helpModal.classList.contains('hidden') && licenseModal.classList.contains('hidden')) { e.preventDefault(); toggleHelp(false); }
+        });
         document.getElementById('btnPwaCheck').addEventListener('click', checkPwaStatus);
         document.getElementById('btnSafeGfx').addEventListener('click', () => {
             try { if (safeGfx) localStorage.removeItem(SAFE_GFX_KEY); else localStorage.setItem(SAFE_GFX_KEY, '1'); } catch (err) {}
