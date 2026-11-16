@@ -22,7 +22,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | Toolbar        | Zweck |
 |----------------|-------|
 | **Neu**        | Leeres Projekt (fragt bei ungespeicherten Änderungen nach) |
-| **Öffnen ▾**   | Projekt vom Server (`projects/`) oder als Datei (`.stackcad`, ältere `.json`) vom Computer öffnen – ersetzt die Szene |
+| **Öffnen**    | Öffnet die Projektliste vom Server (`projects/`), ohne Server die Datei-Auswahl. Der Pfeil ▾ bietet zusätzlich „Datei vom Computer“ (`.stackcad`, ältere `.json`) – ersetzt die Szene |
 | **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL/OBJ, SVG (extrudiert), PNG/JPG (Relief) |
 | **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |

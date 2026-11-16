@@ -214,8 +214,8 @@
         body.phone header > div { gap: 4px; padding-left: 6px; padding-right: 6px; }
         body.phone header > div > div { gap: 4px; }
         body.phone header .tb-btn, body.phone #toggleDarkModeBtn { padding-left: 7px !important; padding-right: 7px !important; }
-        body.phone #btnSaveMenu { padding-left: 3px !important; padding-right: 3px !important; }
-        body.phone #btnSaveMenu::after { content: '▾'; font-size: 9px; opacity: .7; }
+        body.phone #btnSaveMenu, body.phone #btnOpenMenu { padding-left: 3px !important; padding-right: 3px !important; }
+        body.phone #btnSaveMenu::after, body.phone #btnOpenMenu::after { content: "▾"; font-size: 9px; opacity: .7; }
         body.phone header .font-black { display: none; }
         body.compact #saveStatus { max-width: 11px; overflow: hidden; }
         body.compact #projectLabelText { display: none !important; }
@@ -498,9 +498,14 @@
                 <button id="btnNewProject" class="tb-btn" title="Neues, leeres Projekt">
                     <span>📄</span><span class="hidden lg:inline">Neu</span>
                 </button>
-                <button id="btnOpenMenu" class="tb-btn" data-menu="menuOpen" title="Projekt öffnen (Strg+O)">
-                    <span>📂</span><span class="tb-text">Öffnen</span><span class="tb-caret">▾</span>
-                </button>
+                <div id="openSplit" class="flex items-stretch">
+                    <button id="btnOpenQuick" class="tb-btn !rounded-r-none" title="Vom Server öffnen (Strg+O)">
+                        <span>📂</span><span class="tb-text">Öffnen</span>
+                    </button>
+                    <button id="btnOpenMenu" class="tb-btn !rounded-l-none !border-l-0 !px-1.5" data-menu="menuOpen" data-menu-anchor="openSplit" title="Weitere Öffnen-Optionen">
+                        <span class="tb-caret">▾</span>
+                    </button>
+                </div>
                 <div id="saveSplit" class="flex items-stretch">
                     <button id="btnSaveQuick" class="tb-btn !rounded-r-none" title="Speichern (Strg+S)">
                         <span>💾</span><span class="tb-text">Speichern</span>
@@ -3153,6 +3158,7 @@
             }
             document.getElementById('btnSaveQuick').title = 'Speichern (Strg+S) – ' +
                 (saveTarget === 'file' || !serverAvailable ? 'als Datei herunterladen' : 'auf den Server (projects/)');
+            document.getElementById('btnOpenQuick').title = serverAvailable ? 'Vom Server öffnen (Strg+O)' : 'Datei vom Computer öffnen (Strg+O)';
         }
         function markDirty() { isDirty = true; updateSaveStatus(); }
         function markClean(target) { isDirty = false; saveTarget = target; lastSavedAt = null; updateSaveStatus(); }
@@ -3260,6 +3266,9 @@
         }
 
         document.getElementById('btnSaveQuick').addEventListener('click', () => saveProject());
+        // Öffnen: Standard = vom Server (Cloud); ohne erreichbaren Server die Datei-Auswahl
+        function openQuick() { runMenuAction(serverAvailable ? 'open-server' : 'open-file'); }
+        document.getElementById('btnOpenQuick').addEventListener('click', openQuick);
 
         // Strg+S speichern, Strg+Shift+S speichern unter, Strg+O öffnen (auch in Eingabefeldern)
         window.addEventListener('keydown', (e) => {
@@ -3271,7 +3280,7 @@
                 if (e.shiftKey && serverAvailable) openSaveAsModal(); else saveProject();
             } else if (k === 'o') {
                 e.preventDefault(); e.stopImmediatePropagation();
-                document.getElementById('btnOpenMenu').click();
+                openQuick();
             }
         }, true);
 
