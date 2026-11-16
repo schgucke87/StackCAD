@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=1c1e37a2a8">
+    <link rel="stylesheet" href="css/stackcad.css?v=8c8fdb46ed">
     
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -206,7 +206,9 @@
         body.compact #editPanel > .grid:not(#modeRow) { grid-template-columns: repeat(10, minmax(0, 1fr)); }
         body.compact #modeRow > button { height: 30px !important; }
         body.compact #editPanel .grid > button { height: 38px; }
-        body.compact #viewcube-wrapper:not(.sheet-active), body.compact #objectListSidebar:not(.sheet-active) { display: none !important; }
+        body.compact #viewcube-wrapper:not(.sheet-active), body.compact #objectListSidebar:not(.sheet-active), body.compact #posHelper:not(.sheet-active) { display: none !important; }
+        #posHelper:not(.hidden) { display: flex; }
+        #posHelper.collapsed > :not(.collapse-head) { display: none !important; }
         body.phone #projectLabelText, body.phone .tb-text, body.phone .tb-caret, body.phone header .w-\[1px\] { display: none !important; }
         body.phone #projectNameInput { width: 5.75rem; }
         body.phone header > div { gap: 4px; padding-left: 6px; padding-right: 6px; }
@@ -733,6 +735,25 @@
             <span>🎥 Kamera:</span>
             <span id="cameraLabel">Ortogonal</span>
         </button>
+    </div>
+
+    <!-- POSITIONIERUNGSHILFE: stark vergrößerte Ansichten von oben, vorne und der Seite (nur bei Auswahl) -->
+    <div id="posHelper" data-collapse-key="poshelp" class="collapsible hidden absolute top-[400px] left-4 z-25 w-[240px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex-col gap-2">
+        <div class="collapse-head flex items-center justify-between" title="Ein-/Ausklappen">
+            <h2 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">🔍 Positionierungshilfe</h2>
+            <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
+        </div>
+        <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:110px"><canvas id="phTop" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Oben</span></div>
+        <div class="grid grid-cols-2 gap-1.5">
+            <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:84px"><canvas id="phFront" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Vorne</span></div>
+            <div class="relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900" style="height:84px"><canvas id="phSide" class="block w-full h-full"></canvas><span class="absolute left-1 top-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70 pointer-events-none drop-shadow">Rechts</span></div>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+            <span class="font-semibold">Ausschnitt</span>
+            <input id="phZoom" type="range" min="2" max="60" step="1" value="12" class="flex-1 accent-blue-600" title="Breite des Ausschnitts in mm">
+            <span id="phZoomLabel" class="font-mono w-14 text-right whitespace-nowrap">12 mm</span>
+        </div>
+        <p id="phInfo" class="text-[10px] leading-snug font-mono text-slate-500 dark:text-slate-400 whitespace-pre-line"></p>
     </div>
 
     <!-- LINKE SEITENLEISTE (OBJEKTLISTE) -->
@@ -2514,7 +2535,12 @@
             const wrap = document.getElementById('viewcube-wrapper'), list = document.getElementById('objectListSidebar');
             if (!wrap || !list) return;
             if (edit) wrap.style.top = (edit.getBoundingClientRect().bottom + 12) + 'px';
-            const bottom = wrap.getBoundingClientRect().bottom;
+            let bottom = wrap.getBoundingClientRect().bottom;
+            const ph = document.getElementById('posHelper');
+            if (ph && !ph.classList.contains('hidden')) {
+                ph.style.top = (bottom + 12) + 'px';
+                bottom = ph.getBoundingClientRect().bottom;
+            }
             list.style.top = (bottom + 12) + 'px';
             list.style.maxHeight = `calc(100vh - ${Math.round(bottom + 28)}px)`;
         }
@@ -2522,6 +2548,7 @@
             const key = panel.dataset.collapseKey;
             const head = panel.querySelector(':scope > .collapse-head');
             if (key === 'picker') collapsedState[key] = false;      // startet immer aufgeklappt
+            if (key === 'poshelp' && !(key in collapsedState)) collapsedState[key] = true;   // erst bei Bedarf aufklappen
             panel.classList.toggle('collapsed', !!collapsedState[key]);
             head.addEventListener('click', () => {
                 const now = !panel.classList.contains('collapsed');
@@ -2546,6 +2573,7 @@
             { el: document.getElementById('propertiesPanel'), tab: 'props' },
             { el: document.getElementById('objectListSidebar'), tab: 'objects' },
             { el: document.getElementById('viewcube-wrapper'), tab: 'view' },
+            { el: document.getElementById('posHelper'), tab: 'view' },
             { el: document.getElementById('settingsBar'), tab: 'view' },
         ].filter(p => p.el);
         sheetEmptyProps.dataset.tab = 'props';
@@ -9231,6 +9259,168 @@
             e.stopImmediatePropagation();
         }, true);
 
+        // =========================================================================
+        // POSITIONIERUNGSHILFE: Lupen-Ansichten von oben / vorne / rechts auf das aktuelle Geschehen
+        // =========================================================================
+        // Gezeichnet wird mit dem Haupt-Renderer in einen Zwischenpuffer (kein zweiter WebGL-Kontext) und nur,
+        // wenn sich etwas geändert hat – beim Ziehen höchstens jedes zweite Bild.
+        const posHelper = document.getElementById('posHelper');
+        const phZoom = document.getElementById('phZoom');
+        const phCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 4000);
+        const PH_VIEWS = [
+            { canvas: document.getElementById('phTop'),   dir: new THREE.Vector3(0, 1, 0), up: new THREE.Vector3(0, 0, -1), axes: ['X', '−Z'] },
+            { canvas: document.getElementById('phFront'), dir: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0),  axes: ['X', 'Y'] },
+            { canvas: document.getElementById('phSide'),  dir: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0),  axes: ['−Z', 'Y'] },
+        ];
+        let phLastKey = '', phPixelBuf = null;
+        phZoom.addEventListener('input', () => { document.getElementById('phZoomLabel').textContent = phZoom.value + ' mm'; phLastKey = ''; });
+
+        const phActive = () => !posHelper.classList.contains('hidden') && !posHelper.classList.contains('collapsed') &&
+            (!document.body.classList.contains('compact') || posHelper.classList.contains('sheet-active'));
+
+        // Sichtbar, sobald etwas markiert ist
+        function updatePosHelperVisibility() {
+            const want = selectedObjects.length > 0 && !isSculptMode;
+            if (want === !posHelper.classList.contains('hidden')) return;
+            posHelper.classList.toggle('hidden', !want);
+            phLastKey = '';
+            layoutLeftPanels();
+        }
+        posHelper.querySelector('.collapse-head').addEventListener('click', () => { phLastKey = ''; requestAnimationFrame(layoutLeftPanels); });
+
+        // Worauf schauen? Beim Skalieren auf den gezogenen Anfasser, sonst auf die Ecke der Auswahl,
+        // die dem nächsten Nachbarobjekt am nächsten ist (ohne Nachbarn: vorne links unten).
+        function posHelperFocus() {
+            const box = new THREE.Box3();
+            selectedObjects.forEach(o => { o.updateMatrixWorld(); box.expandByObject(o); });
+            let neighbor = null, nBox = null, nDist = Infinity;
+            interactableObjects.forEach(o => {
+                if (!o.visible || selectedObjects.includes(o)) return;
+                const b = new THREE.Box3().setFromObject(o);
+                const d = b.distanceToPoint(box.getCenter(new THREE.Vector3())) - box.getSize(new THREE.Vector3()).length() / 2;
+                if (d < nDist) { nDist = d; neighbor = o; nBox = b; }
+            });
+            if (neighbor && nDist > 100) { neighbor = null; nBox = null; }
+            let focus;
+            if (activeCorner) focus = activeCorner.getWorldPosition(new THREE.Vector3());
+            else if (nBox) {
+                let best = Infinity;
+                for (let i = 0; i < 8; i++) {
+                    const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+                    const d = nBox.distanceToPoint(c);
+                    if (d < best) { best = d; focus = c; }
+                }
+            } else focus = new THREE.Vector3(box.min.x, box.min.y, box.max.z);
+            return { focus, box, neighbor, nBox };
+        }
+
+        function niceStep(mm) { for (const s of [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50]) if (s >= mm) return s; return 100; }
+
+        function renderPosHelper() {
+            if (!phActive() || !selectedObjects.length || safeGfx) return;
+            const gl = renderer.getContext();
+            if (gl.isContextLost()) return;
+            const dragging = !!(activeCorner || isDraggingBody || transformControl.dragging);
+            const { focus, box, neighbor, nBox } = posHelperFocus();
+            const key = [focus.toArray().map(v => v.toFixed(3)).join(','), box.min.toArray().map(v => v.toFixed(3)).join(','),
+                box.max.toArray().map(v => v.toFixed(3)).join(','), phZoom.value, lightingMode, isDarkMode, interactableObjects.length,
+                selectedObjects.map(o => o.uuid + (o.material?.color?.getHex?.() ?? '') + o.visible).join('')].join('|');
+            if (key === phLastKey) return;
+            if (dragging && (gfxFrames & 1)) return;            // beim Ziehen nur jedes zweite Bild
+            phLastKey = key;
+
+            // Hilfsobjekte der Hauptansicht ausblenden (Griffe, Maße, Pfeile) – Hilfslinien beim Einrasten bleiben
+            const hide = [cornerHandles, edgeHandles, dimensionGroup, transformControl, sculpt.ring].filter(Boolean);
+            const was = hide.map(o => o.visible);
+            hide.forEach(o => { o.visible = false; });
+            const prevTarget = renderer.getRenderTarget();
+            const prevShadowAuto = renderer.shadowMap.autoUpdate;
+            renderer.shadowMap.autoUpdate = false;
+            const widthMM = +phZoom.value;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            try {
+                PH_VIEWS.forEach(v => {
+                    const cssW = v.canvas.clientWidth || 100, cssH = v.canvas.clientHeight || 80;
+                    const w = Math.max(2, Math.round(cssW * dpr)), h = Math.max(2, Math.round(cssH * dpr));
+                    if (v.canvas.width !== w || v.canvas.height !== h) { v.canvas.width = w; v.canvas.height = h; }
+                    const halfW = widthMM / 2, halfH = halfW * h / w;
+                    Object.assign(phCam, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+                    phCam.up.copy(v.up);
+                    phCam.position.copy(focus).addScaledVector(v.dir, 1000);
+                    phCam.lookAt(focus);
+                    phCam.updateProjectionMatrix();
+                    const rkey = 'ph' + w + 'x' + h;
+                    let rt = offscreenTargets.get(rkey);
+                    if (!rt) { rt = new THREE.WebGLRenderTarget(w, h); offscreenTargets.set(rkey, rt); }
+                    renderer.setRenderTarget(rt);
+                    renderer.clear();
+                    renderer.render(scene, phCam);
+                    if (!phPixelBuf || phPixelBuf.length < w * h * 4) phPixelBuf = new Uint8Array(w * h * 4);
+                    renderer.readRenderTargetPixels(rt, 0, 0, w, h, phPixelBuf);
+                    const ctx = v.canvas.getContext('2d');
+                    const img = ctx.createImageData(w, h);
+                    for (let y = 0; y < h; y++) {
+                        const src = (h - 1 - y) * w * 4, dst = y * w * 4;
+                        for (let x = 0; x < w * 4; x += 4) {
+                            img.data[dst + x] = SRGB_LUT[phPixelBuf[src + x]];
+                            img.data[dst + x + 1] = SRGB_LUT[phPixelBuf[src + x + 1]];
+                            img.data[dst + x + 2] = SRGB_LUT[phPixelBuf[src + x + 2]];
+                            img.data[dst + x + 3] = 255;
+                        }
+                    }
+                    ctx.putImageData(img, 0, 0);
+                    // Umrisse: Auswahl (cyan) und nächstes Nachbarobjekt (orange), damit gleiche Farben unterscheidbar bleiben
+                    const right = new THREE.Vector3().crossVectors(v.up, v.dir);
+                    const rectOf = (b) => {
+                        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+                        for (let i = 0; i < 8; i++) {
+                            const c = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(focus);
+                            const px = w / 2 + c.dot(right) * w / widthMM, py = h / 2 - c.dot(v.up) * w / widthMM;
+                            x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+                        }
+                        return [x0, y0, x1 - x0, y1 - y0];
+                    };
+                    ctx.save(); ctx.lineWidth = 1.5 * dpr;
+                    if (nBox) { ctx.strokeStyle = 'rgba(251,146,60,0.95)'; ctx.strokeRect(...rectOf(nBox)); }
+                    ctx.strokeStyle = 'rgba(34,211,238,0.95)'; ctx.strokeRect(...rectOf(box));
+                    ctx.restore();
+                    // Fadenkreuz durch den Fokuspunkt und Maßstab
+                    const pxPerMM = w / widthMM;
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(250,204,21,0.85)'; ctx.lineWidth = Math.max(1, dpr * 0.75);
+                    ctx.setLineDash([4 * dpr, 3 * dpr]);
+                    ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+                    ctx.setLineDash([]);
+                    const step = niceStep(widthMM / 5), barPx = step * pxPerMM;
+                    const bx = 6 * dpr, by = h - 6 * dpr;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2 * dpr;
+                    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + barPx, by); ctx.moveTo(bx, by - 3 * dpr); ctx.lineTo(bx, by + 1); ctx.moveTo(bx + barPx, by - 3 * dpr); ctx.lineTo(bx + barPx, by + 1); ctx.stroke();
+                    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `${9 * dpr}px ui-monospace, monospace`;
+                    ctx.fillText(`${step} mm`, bx + barPx + 4 * dpr, by + 1);
+                    ctx.textAlign = 'right'; ctx.font = `${8 * dpr}px ui-monospace, monospace`;
+                    ctx.fillText(`${v.axes[0]}→ ${v.axes[1]}↑`, w - 3 * dpr, by + 1);
+                    ctx.restore();
+                });
+            } finally {
+                renderer.setRenderTarget(prevTarget);
+                renderer.shadowMap.autoUpdate = prevShadowAuto;
+                hide.forEach((o, i) => { o.visible = was[i]; });
+            }
+            // Text: Position des Fokuspunkts und Abstände zum Nachbarn je Achse
+            const f = (n) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+            let info = `Punkt  X ${f(focus.x)} · Y ${f(focus.y)} · Z ${f(focus.z)} mm`;
+            if (nBox) {
+                const gap = (a) => Math.max(nBox.min[a] - box.max[a], box.min[a] - nBox.max[a]);
+                const name = (neighbor.userData.name || 'Objekt').slice(0, 18);
+                const g = ['x', 'y', 'z'].map(gap);
+                info += `\nAbstand zu „${name}“ (orange)\nX ${f(g[0])} · Y ${f(g[1])} · Z ${f(g[2])} mm`;
+                if (g.some(n => n < -0.005)) info += '\n(negativ = überlappt auf dieser Achse)';
+            }
+            if (activeCorner) info = '↔ Skalieren\n' + info;
+            const infoEl = document.getElementById('phInfo');
+            if (infoEl.textContent !== info) { infoEl.textContent = info; layoutLeftPanels(); }
+        }
+
         function animate() {
             gfxFrames++;
             requestAnimationFrame(animate);
@@ -9267,6 +9457,8 @@
             updateDimensions();
             renderer.render(scene, activeCamera);
             vcRenderer.render(vcScene, vcCamera);
+            updatePosHelperVisibility();
+            try { renderPosHelper(); } catch (err) { console.error('Positionierungshilfe:', err); phLastKey = 'fehler'; }
         }
 
         animate();
