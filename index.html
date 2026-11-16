@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
     
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=acfb67feed">
+    <link rel="stylesheet" href="css/stackcad.css?v=5c68573619">
     
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -2372,6 +2372,81 @@
         }
         setInterval(() => { if (listThumbImgs.size) refreshListThumbnails(); }, 1000);
 
+        // ---- Gruppen in der Liste aufklappen: zeigt die enthaltenen Teile (auch verschachtelte Gruppen) ----
+        const expandedGroups = new Set();   // uuid aufgeklappter Gruppen (auch Untergruppen)
+        function makeGroupToggle(groupObj) {
+            const open = expandedGroups.has(groupObj.uuid);
+            const t = document.createElement('button');
+            t.textContent = '▸';
+            t.title = open ? 'Teile ausblenden' : `Teile anzeigen (${groupObj.userData.groupChildren.length})`;
+            t.className = 'flex-shrink-0 w-4 -ml-1 text-[10px] leading-none text-slate-400 hover:text-blue-500 cursor-pointer transition-transform' + (open ? ' rotate-90' : '');
+            t.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (expandedGroups.has(groupObj.uuid)) expandedGroups.delete(groupObj.uuid); else expandedGroups.add(groupObj.uuid);
+                updateObjectList();
+            });
+            return t;
+        }
+        function appendGroupChildren(container, groupObj, rootGroup, depth) {
+            groupObj.userData.groupChildren.forEach(child => {
+                const row = document.createElement('div');
+                row.childOf = rootGroup;
+                row.className = 'group flex items-center gap-1.5 text-[11px] pr-2 py-1 rounded cursor-pointer text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80';
+                row.style.paddingLeft = (8 + depth * 16) + 'px';
+                row.title = 'Teil der Gruppe „' + (rootGroup.userData.name || 'Gruppe') + '“ – zum Bearbeiten die Gruppe auflösen';
+                const line = document.createElement('span');
+                line.className = 'flex-shrink-0 w-2 h-3 border-l border-b border-slate-300 dark:border-slate-600 rounded-bl -mt-2';
+                row.appendChild(line);
+                const sub = !!(child.userData.isGroup && child.userData.groupChildren && child.userData.groupChildren.length);
+                if (sub) row.appendChild(makeGroupToggle(child));
+                const thumb = document.createElement('img');
+                thumb.alt = '';
+                thumb.className = 'w-6 h-6 flex-shrink-0 rounded bg-slate-100 dark:bg-slate-800';
+                const cached = listThumbCache.get(child);
+                if (cached) thumb.src = cached.url;
+                else if (safeGfx) thumb.src = SAFE_THUMB[child.userData.shapeType] ? `appicons/shapes/${SAFE_THUMB[child.userData.shapeType]}.png` : 'appicons/shapes/cube.png';
+                thumb.onerror = () => { thumb.onerror = null; thumb.removeAttribute('src'); };
+                listThumbImgs.set(child, thumb);
+                thumb.addEventListener('mouseenter', () => showThumbPreview(child, thumb));
+                thumb.addEventListener('mouseleave', hideThumbPreview);
+                row.appendChild(thumb);
+                const name = document.createElement('span');
+                name.className = 'truncate flex-1 min-w-0';
+                name.textContent = (child.userData.name || 'Objekt') + (child.userData.isHole ? ' (Bohrung)' : '');
+                row.appendChild(name);
+                const ren = document.createElement('button');
+                ren.textContent = '✏️';
+                ren.title = 'Teil umbenennen';
+                ren.className = 'ml-1 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] flex-shrink-0 cursor-pointer hover:scale-110';
+                const doRename = (e) => {
+                    e.stopPropagation();
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = child.userData.name || 'Objekt';
+                    input.className = 'flex-1 min-w-0 bg-white dark:bg-slate-900 border border-blue-500 rounded px-1 py-0.5 text-slate-800 dark:text-white outline-none';
+                    let done = false;
+                    const finish = (save) => {
+                        if (done) return; done = true;
+                        const val = input.value.trim();
+                        if (save && val && val !== child.userData.name) { child.userData.name = val; saveState(); }
+                        updateObjectList();
+                    };
+                    input.addEventListener('click', ev => ev.stopPropagation());
+                    input.addEventListener('blur', () => finish(true));
+                    input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+                    name.replaceWith(input); ren.remove();
+                    input.focus(); input.select();
+                };
+                ren.addEventListener('click', doRename);
+                name.addEventListener('dblclick', doRename);
+                row.appendChild(ren);
+                // Klick auf ein Teil wählt die Gruppe aus
+                row.addEventListener('click', (e) => { e.stopPropagation(); if (rootGroup.visible) selectObjects([rootGroup]); });
+                container.appendChild(row);
+                if (sub && expandedGroups.has(child.uuid)) appendGroupChildren(container, child, rootGroup, depth + 1);
+            });
+        }
+
         function updateObjectList() {
             const objectListContent = document.getElementById('objectListContent');
             if (!objectListContent) return;
@@ -2452,6 +2527,8 @@
                     thumb.addEventListener('mouseenter', () => showThumbPreview(obj, thumb));
                     thumb.addEventListener('mouseleave', hideThumbPreview);
 
+                    const isGroupObj = !!(obj.userData.isGroup && obj.userData.groupChildren && obj.userData.groupChildren.length);
+                    if (isGroupObj) nameContainer.appendChild(makeGroupToggle(obj));
                     if (manual && interactableObjects.length > 1) {
                         const grip = document.createElement('span');
                         grip.textContent = '⠿';
@@ -2498,6 +2575,7 @@
                     item.appendChild(renameBtn);
                     item.appendChild(visibilityBtn);
                     objectListContent.appendChild(item);
+                    if (isGroupObj && expandedGroups.has(obj.uuid)) appendGroupChildren(objectListContent, obj, obj, 1);
                 });
             }
             refreshListThumbnails();
