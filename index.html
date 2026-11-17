@@ -491,7 +491,7 @@
 
                 <!-- Unsichtbare File-Inputs für Öffnen/Import -->
                 <input type="file" id="importJSONInput" accept=".stackcad,.json,.gz,application/json,application/gzip,application/octet-stream" class="hidden">
-                <input type="file" id="importModelInput" accept=".stl,.obj,.mtl,.zip" multiple class="hidden">
+                <input type="file" id="importModelInput" accept=".stl,.obj,.mtl,.glb,.zip" multiple class="hidden">
                 <input type="file" id="importSvgInput" accept=".svg,image/svg+xml" class="hidden">
                 <input type="file" id="importImageInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
 
@@ -556,7 +556,7 @@
     </div>
     <div id="menuImport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <div class="menu-title">Zur Szene hinzufügen</div>
-            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / Tinkercad-.zip</span></span></button>
+            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / .glb / Tinkercad-.zip</span></span></button>
             <button class="menu-item" data-action="import-svg"><span class="menu-icon">✒️</span><span><span class="font-semibold">Vektorgrafik</span><span class="menu-sub">.svg – Flächen werden extrudiert</span></span></button>
             <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild als Relief</span><span class="menu-sub">.png / .jpg – dunkel = hoch</span></span></button>
     </div>
@@ -3828,9 +3828,11 @@
                     const stls = entries.filter(e => /\.stl$/i.test(e.name));
                     const objs = entries.filter(e => /\.obj$/i.test(e.name));
                     const mtls = entries.filter(e => /\.mtl$/i.test(e.name));
-                    if (!stls.length && !objs.length) { showToast('Keine .stl- oder .obj-Datei gefunden.'); return; }
+                    const glbs = entries.filter(e => /\.glb$/i.test(e.name));
+                    if (!stls.length && !objs.length && !glbs.length) { showToast('Keine .stl-, .obj- oder .glb-Datei gefunden.'); return; }
                     stls.forEach(e => importStlBuffer(e.data));
                     for (const o of objs) await importObjEntry(o, mtls);
+                    for (const g of glbs) await importGlbEntry(g);
                 } catch (err) {
                     console.error('Import fehlgeschlagen:', err);
                     showToast('Import fehlgeschlagen: ' + err.message);
@@ -3856,7 +3858,7 @@
             const out = [];
             for (const f of files) {
                 const data = await f.arrayBuffer();
-                if (/\.zip$/i.test(f.name)) out.push(...(await unzipEntries(data)).filter(e => /\.(stl|obj|mtl)$/i.test(e.name)).map(e => ({ ...e, zip: f.name })));
+                if (/\.zip$/i.test(f.name)) out.push(...(await unzipEntries(data)).filter(e => /\.(stl|obj|mtl|glb)$/i.test(e.name)).map(e => ({ ...e, zip: f.name })));
                 else out.push({ name: f.name, data, zip: null });
             }
             return out;
@@ -3935,6 +3937,11 @@
                 } else if (line.startsWith('usemtl')) useMat(line.slice(6).trim());
                 else if (line.startsWith('mtllib')) mtllib = line.slice(6).trim();
             }
+            return { ...splitIntoComps(V, byMat), mtllib };
+        }
+
+        // Dreiecke je Material/Farbe in getrennte Körper zerlegen (V: Punkte flach, Z-oben wie in OBJ/STL)
+        function splitIntoComps(V, byMat) {
             // Punkte an gleicher Stelle zusammenführen (manche Programme schreiben Punkte doppelt)
             const nv = V.length / 3, weld = new Int32Array(nv), keyMap = new Map();
             for (let i = 0; i < nv; i++) {
@@ -3969,7 +3976,7 @@
                     comps.push({ mat: matName, tris: g, min, max, faces, splinter });
                 });
             });
-            return { V, comps, mtllib, materials: [...byMat.keys()].filter(m => byMat.get(m).length) };
+            return { V, comps, materials: [...byMat.keys()].filter(m => byMat.get(m).length) };
         }
 
         // Grobe deutsche Farbbezeichnung für die Namen der Teile
@@ -3979,6 +3986,105 @@
             const h = hsl.h * 360;
             const name = h < 15 ? 'Rot' : h < 40 ? 'Orange' : h < 70 ? 'Gelb' : h < 160 ? 'Grün' : h < 195 ? 'Türkis' : h < 255 ? 'Blau' : h < 290 ? 'Lila' : h < 340 ? 'Pink' : 'Rot';
             return hsl.s < 0.35 ? (hsl.l > 0.5 ? 'Hell' : 'Dunkel') + name.toLowerCase() : name;
+        }
+
+        // ---- GLB (binäres glTF 2.0): Netze mit Knoten-Transformationen, Farben aus Material oder Vertex-Farben ----
+        function parseGlbParts(buf) {
+            const dv = new DataView(buf);
+            if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('Keine GLB-Datei (nur binäres .glb wird unterstützt)');
+            let off = 12, json = null, bin = null;
+            while (off + 8 <= buf.byteLength) {
+                const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+                if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len)));
+                else if (type === 0x004e4942) bin = new Uint8Array(buf, off + 8, len);
+                off += 8 + len;
+            }
+            if (!json) throw new Error('GLB ohne Inhalt');
+            const needed = (json.extensionsRequired || []).filter(e => /draco|meshopt/i.test(e));
+            if (needed.length) throw new Error('Komprimierte GLB-Dateien (' + needed.join(', ') + ') werden nicht unterstützt');
+            const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+            const readAcc = (i) => {
+                const a = json.accessors[i], bv = json.bufferViews[a.bufferView];
+                const n = SIZE[a.type], comp = a.componentType;
+                const bytes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }[comp];
+                const stride = bv.byteStride || n * bytes;
+                const base = bin.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0);
+                const d = new DataView(bin.buffer), out = new Float32Array(a.count * n);
+                const norm = a.normalized || (comp !== 5126 && (bv.target !== 34963) && n > 1);   // Farben als ganze Zahlen sind normiert
+                const max = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535, 5125: 4294967295 }[comp];
+                for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) {
+                    const p = base + k * stride + c * bytes;
+                    let v = comp === 5126 ? d.getFloat32(p, true) : comp === 5125 ? d.getUint32(p, true) : comp === 5123 ? d.getUint16(p, true)
+                        : comp === 5121 ? d.getUint8(p) : comp === 5122 ? d.getInt16(p, true) : d.getInt8(p);
+                    out[k * n + c] = norm && comp !== 5126 ? v / max : v;
+                }
+                return { data: out, n, count: a.count };
+            };
+            // Tinkercad schreibt sRGB-Werte in die Vertex-Farben; laut glTF-Norm wären sie linear.
+            const linear = !/tinkercad/i.test(json.asset && json.asset.generator || '');
+            const srgbByte = (x) => Math.max(0, Math.min(255, Math.round(255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055))));
+            const toByte = (x) => linear ? srgbByte(x) : Math.max(0, Math.min(255, Math.round(255 * x)));
+            const factorHex = (f) => (srgbByte(f[0]) << 16) | (srgbByte(f[1]) << 8) | srgbByte(f[2]);
+            const V = [], byMat = new Map(), materials = new Map();
+            const addTri = (key, a, b, c) => { let t = byMat.get(key); if (!t) { t = []; byMat.set(key, t); } t.push(a, b, c); };
+            const m = new THREE.Matrix4(), tmp = new THREE.Vector3();
+            const visit = (ni, parent) => {
+                const node = json.nodes[ni];
+                const local = new THREE.Matrix4();
+                if (node.matrix) local.fromArray(node.matrix);
+                else local.compose(new THREE.Vector3(...(node.translation || [0, 0, 0])), new THREE.Quaternion(...(node.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(node.scale || [1, 1, 1])));
+                const world = new THREE.Matrix4().multiplyMatrices(parent, local);
+                if (node.mesh !== undefined) {
+                    (json.meshes[node.mesh].primitives || []).forEach(prim => {
+                        if (prim.mode !== undefined && prim.mode !== 4) return;           // nur Dreiecke
+                        if (prim.attributes.POSITION === undefined) return;
+                        const pos = readAcc(prim.attributes.POSITION);
+                        const col = prim.attributes.COLOR_0 !== undefined ? readAcc(prim.attributes.COLOR_0) : null;
+                        const mat = prim.material !== undefined ? json.materials[prim.material] : null;
+                        const pbr = (mat && mat.pbrMetallicRoughness) || {};
+                        const factor = pbr.baseColorFactor || [1, 1, 1, 1];
+                        const opacity = mat && mat.alphaMode === 'BLEND' ? factor[3] : 1;
+                        const v0 = V.length / 3;
+                        for (let k = 0; k < pos.count; k++) {
+                            tmp.set(pos.data[k * 3], pos.data[k * 3 + 1], pos.data[k * 3 + 2]).applyMatrix4(world);
+                            V.push(tmp.x, -tmp.z, tmp.y);        // glTF ist Y-oben -> wie OBJ/STL Z-oben ablegen
+                        }
+                        const idx = prim.indices !== undefined ? readAcc(prim.indices).data : null;
+                        const triCount = (idx ? idx.length : pos.count) / 3;
+                        const flip = world.determinant() < 0;
+                        for (let t = 0; t < triCount; t++) {
+                            let a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+                            if (flip) [b, c] = [c, b];
+                            let hex;
+                            if (col) {   // Farbe des ersten Punkts (Tinkercad färbt je Form einheitlich)
+                                const q = col.n;
+                                hex = (toByte(col.data[a * q] * factor[0]) << 16) | (toByte(col.data[a * q + 1] * factor[1]) << 8) | toByte(col.data[a * q + 2] * factor[2]);
+                            } else hex = factorHex(factor);
+                            const key = hex + (opacity < 1 ? '|' + opacity.toFixed(2) : '');
+                            if (!materials.has(key)) materials.set(key, { color: hex, opacity });
+                            addTri(key, v0 + a, v0 + b, v0 + c);
+                        }
+                    });
+                }
+                (node.children || []).forEach(ci => visit(ci, world));
+            };
+            const scene = json.scenes ? json.scenes[json.scene || 0] : null;
+            (scene ? scene.nodes : json.nodes.map((_, i) => i)).forEach(ni => visit(ni, m));
+            if (!V.length) throw new Error('Die GLB-Datei enthält keine Dreiecksnetze');
+            return { ...splitIntoComps(V, byMat), materialsMap: materials };
+        }
+
+        async function importGlbEntry(entry) {
+            const parsed = await runBusy('GLB wird gelesen …', () => parseGlbParts(entry.data));
+            if (!parsed.comps.length) { showToast('Die GLB-Datei enthält keine Flächen.'); return; }
+            const materials = parsed.materialsMap;
+            const baseName = (entry.zip ? entry.zip.replace(/\.zip$/i, '') : entry.name.replace(/\.glb$/i, '')).replace(/_/g, ' ');
+            const nSplinter = parsed.comps.filter(c => c.splinter).length;
+            const nColors = new Set(parsed.comps.map(c => (materials.get(c.mat) || {}).color ?? c.mat)).size;
+            if (parsed.comps.length === 1) return runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, { group: false, mergeSplinters: false }));
+            const opts = await askObjImportOptions({ parts: parsed.comps.length, splinters: nSplinter, colors: nColors, colorNote: ' (Farben aus der GLB-Datei)', name: baseName });
+            if (!opts) return;
+            await runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, opts));
         }
 
         async function importObjEntry(entry, mtls) {
@@ -3994,7 +4100,7 @@
             const nSplinter = parsed.comps.filter(c => c.splinter).length;
             const nColors = new Set(parsed.comps.map(c => (materials.get(c.mat) || {}).color ?? c.mat)).size;
             if (parsed.comps.length === 1) return runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, { group: false, mergeSplinters: false }));
-            const opts = await askObjImportOptions({ parts: parsed.comps.length, splinters: nSplinter, colors: nColors, hasMtl: materials.size > 0, name: baseName });
+            const opts = await askObjImportOptions({ parts: parsed.comps.length, splinters: nSplinter, colors: nColors, colorNote: materials.size > 0 ? ' (Farben aus der MTL-Datei)' : ' – keine MTL-Datei gefunden, Teile werden blau', name: baseName });
             if (!opts) return;
             await runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, opts));
         }
@@ -4007,7 +4113,7 @@
             const parts = info.parts - (saved.mergeSplinters ? info.splinters : 0);
             document.getElementById('objImportInfo').innerHTML =
                 `<b>${info.name}</b>: ${info.parts} getrennte Körper in ${info.colors} ${info.colors === 1 ? 'Farbe' : 'Farben'}` +
-                (info.hasMtl ? ' (Farben aus der MTL-Datei)' : ' – keine MTL-Datei gefunden, Teile werden blau') + '.';
+                info.colorNote + '.';
             const grp = document.getElementById('objImportGroup'), mrg = document.getElementById('objImportSplinters');
             grp.checked = !!saved.group; mrg.checked = !!saved.mergeSplinters;
             const splRow = document.getElementById('objImportSplinterRow');
