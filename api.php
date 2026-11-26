@@ -19,6 +19,12 @@
  *   GET  api.php?action=fav_get&file=<dateiname.json>      -> komplette Favoriten-Daten
  *   GET  api.php?action=fav_delete&file=<dateiname.json>   -> löscht den Favoriten
  *
+ * KI-Objekte (lib/stackcad-ai.php, Schlüssel in data/ai-settings.json – nie an den Browser zurück):
+ *   GET  api.php?action=ai_status                          -> Anbieter, Schlüssel vorhanden (…1234), Modell, Verbrauch, Tageslimit
+ *   POST api.php?action=ai_settings   Body: {provider, apiKey?, removeKey?, model?, priceIn?, priceOut?, dailyLimit?, active?}
+ *   GET  api.php?action=ai_models&provider=claude|openai|gemini -> verfügbare Modelle beim Anbieter
+ *   POST api.php?action=ai_generate   Body: {provider, prompt, context?} -> {plan: {name, note, parts[]}, usage}
+ *
  * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):
  *   GET  api.php?action=gen_list                           -> [{filename, mtime}, ...]
  *
@@ -533,6 +539,31 @@ switch ($action) {
             }
         }
         respond(200, $list);
+
+    // ---------------- KI-Objekte ----------------
+    case 'ai_status':
+    case 'ai_settings':
+    case 'ai_models':
+    case 'ai_generate':
+        require_once __DIR__ . '/lib/stackcad-ai.php';
+        if ($action === 'ai_status') {
+            respond(200, aiStatus());
+        }
+        if ($action === 'ai_models') {
+            $p = (string)($_GET['provider'] ?? '');
+            if (!in_array($p, AI_PROVIDERS, true)) {
+                respond(400, ['error' => 'Unbekannter Anbieter']);
+            }
+            respond(200, ['models' => aiListModels($p)]);
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            respond(405, ['error' => 'POST erforderlich']);
+        }
+        $req = json_decode((string)file_get_contents('php://input', false, null, 0, 200000), true);
+        if (!is_array($req)) {
+            respond(400, ['error' => 'Ungültige Anfrage']);
+        }
+        respond(200, $action === 'ai_settings' ? aiSaveSettings($req) : aiGenerate($req));
 
     default:
         respond(400, ['error' => 'Unbekannte Aktion']);

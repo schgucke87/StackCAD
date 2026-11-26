@@ -1,4 +1,7 @@
-projects/*.json
 .DS_Store
-stackcad.zip
 Favoriten/*.json
+Favoriten/*.stackcad
+data/
+projects/*.json
+projects/*.stackcad
+stackcad.zip
