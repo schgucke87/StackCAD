@@ -1,6 +1,0 @@
-{"config":{"vendor-dir":"lib/php"},
-    "require": {
-        "anthropic-ai/sdk": "^1.14",
-        "guzzlehttp/guzzle": "^8.6"
-    }
-}

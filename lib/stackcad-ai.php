@@ -1,6 +1,6 @@
 <?php
 /**
- * StackCAD – KI-Objekte per Text-Prompt (Claude, ChatGPT, Gemini).
+ * StackCAD – KI-Objekte per Text-Prompt (ChatGPT, Gemini).
  *
  * Wird nur von api.php eingebunden (Aktionen ai_status, ai_settings, ai_models, ai_generate).
  * Die API-Schlüssel liegen in data/ai-settings.json (Ordner per Webserver gesperrt) und werden
@@ -17,21 +17,11 @@ const AI_SETTINGS_FILE = AI_DATA_DIR . '/ai-settings.json';
 const AI_USAGE_FILE    = AI_DATA_DIR . '/ai-usage.json';
 const AI_FX_FILE       = AI_DATA_DIR . '/fx-usd-eur.json';
 const AI_ECB_URL       = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
-const AI_PROVIDERS     = ['claude', 'openai', 'gemini'];
+const AI_PROVIDERS     = ['openai', 'gemini'];
 const AI_MAX_PARTS     = 200;
 
-// Bekannte Claude-Preise in US-Dollar je 1 Mio. Tokens (Eingabe, Ausgabe). Für ChatGPT/Gemini
-// trägt der Nutzer die Preise selbst ein (sie ändern sich häufig).
-const AI_CLAUDE_PRICES = [
-    'claude-opus-5-5'   => [4.0, 20.0],
-    'claude-sonnet-5-5' => [2.0, 10.0],
-    'claude-haiku-5-5'  => [0.10, 0.50],
-    'claude-fable-5-2'  => [8.0, 40.0],
-    'claude-opus-5'     => [5.0, 25.0],
-    'claude-opus-4-8'   => [5.0, 25.0],
-    'claude-sonnet-5'   => [2.0, 10.0],
-];
-const AI_DEFAULT_MODELS = ['claude' => 'claude-opus-5-5', 'openai' => '', 'gemini' => ''];
+// Preise trägt der Nutzer selbst ein (US-Dollar je 1 Mio. Tokens; sie ändern sich häufig).
+const AI_DEFAULT_MODELS = ['openai' => '', 'gemini' => ''];
 
 // ---------------------------------------------------------------------------------------------
 // Einstellungen und Verbrauch (JSON-Dateien, mit Dateisperre)
@@ -70,11 +60,17 @@ function aiWriteJson(string $file, array $data): void
 
 function aiSettings(): array
 {
-    $default = ['dailyLimit' => 50, 'active' => 'claude', 'usdEur' => null, 'providers' => []];
+    $default = ['dailyLimit' => 50, 'active' => 'openai', 'usdEur' => null, 'providers' => []];
     foreach (AI_PROVIDERS as $p) {
         $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null];
     }
-    return aiReadJson(AI_SETTINGS_FILE, $default);
+    $s = aiReadJson(AI_SETTINGS_FILE, $default);
+    // Nicht (mehr) unterstützte Anbieter aus älteren Einstellungen ignorieren (z. B. früher hinterlegtes Claude)
+    $s['providers'] = array_intersect_key($s['providers'], array_flip(AI_PROVIDERS));
+    if (!in_array($s['active'], AI_PROVIDERS, true)) {
+        $s['active'] = AI_PROVIDERS[0];
+    }
+    return $s;
 }
 
 /** Schlüssel: gespeicherter Wert, sonst Umgebungsvariable des Containers */
@@ -84,7 +80,7 @@ function aiKey(array $settings, string $provider): string
     if ($key !== '') {
         return $key;
     }
-    $env = ['claude' => 'ANTHROPIC_API_KEY', 'openai' => 'OPENAI_API_KEY', 'gemini' => 'GEMINI_API_KEY'][$provider];
+    $env = ['openai' => 'OPENAI_API_KEY', 'gemini' => 'GEMINI_API_KEY'][$provider];
     return (string)(getenv($env) ?: '');
 }
 
@@ -93,9 +89,6 @@ function aiPrices(array $settings, string $provider, string $model): ?array
     $p = $settings['providers'][$provider] ?? [];
     if (is_numeric($p['priceIn'] ?? null) && is_numeric($p['priceOut'] ?? null)) {
         return [(float)$p['priceIn'], (float)$p['priceOut']];
-    }
-    if ($provider === 'claude') {
-        return AI_CLAUDE_PRICES[$model] ?? null;
     }
     return null;
 }
@@ -165,7 +158,6 @@ function aiStatus(): array
             'model'    => (string)$ps['model'],
             'priceIn'  => $ps['priceIn'],
             'priceOut' => $ps['priceOut'],
-            'knownPrice' => $p === 'claude' ? AI_CLAUDE_PRICES : null,
             'month'    => $m,
         ];
     }
@@ -434,52 +426,6 @@ function aiHttpError(string $who, int $status, ?array $data, string $raw): Runti
     return new RuntimeException("$who: HTTP $status – $msg$hint");
 }
 
-function aiAnthropicClient(string $key): \Anthropic\Client
-{
-    $autoload = __DIR__ . '/php/autoload.php';
-    if (!is_file($autoload)) {
-        throw new RuntimeException('Anthropic-SDK fehlt (Ordner lib/php). Bitte mit hochladen oder „composer install“ ausführen.');
-    }
-    require_once $autoload;
-    return new \Anthropic\Client(apiKey: $key);
-}
-
-function aiCallClaude(string $key, string $model, string $userText): array
-{
-    $client = aiAnthropicClient($key);
-    try {
-        // Server-seitiger Ausweich-Versuch auf ein anderes Modell, falls die Anfrage abgelehnt wird
-        $msg = $client->beta->messages->create(
-            model: $model,
-            maxTokens: 16000,
-            system: aiSystemPrompt(),
-            messages: [['role' => 'user', 'content' => $userText]],
-            outputConfig: ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => aiSchema()]],
-            fallbacks: 'default',
-            betas: ['server-side-fallback-2026-07-01'],
-        );
-    } catch (\Anthropic\Core\Exceptions\AuthenticationException $e) {
-        throw new RuntimeException('Claude: API-Schlüssel ungültig');
-    } catch (\Anthropic\Core\Exceptions\RateLimitException $e) {
-        throw new RuntimeException('Claude: Anbieter-Limit erreicht, bitte kurz warten');
-    } catch (\Throwable $e) {
-        throw new RuntimeException('Claude: ' . aiShortError($e));
-    }
-    if ($msg->stopReason === 'refusal') {
-        throw new RuntimeException('Claude hat die Anfrage abgelehnt' . ($msg->stopDetails?->explanation ? ': ' . $msg->stopDetails->explanation : '.'));
-    }
-    if ($msg->stopReason === 'max_tokens') {
-        throw new RuntimeException('Die Antwort war zu lang (zu viele Teile). Bitte den Wunsch vereinfachen.');
-    }
-    $text = '';
-    foreach ($msg->content as $block) {
-        if ($block->type === 'text') {
-            $text .= $block->text;
-        }
-    }
-    return ['plan' => json_decode($text, true), 'in' => $msg->usage->inputTokens, 'out' => $msg->usage->outputTokens, 'model' => $msg->model];
-}
-
 function aiCallOpenAI(string $key, string $model, string $userText): array
 {
     [$status, $data, $raw] = aiHttp('POST', 'https://api.openai.com/v1/chat/completions', ['Authorization' => 'Bearer ' . $key], [
@@ -579,14 +525,6 @@ function aiListModels(string $provider): array
         respond(400, ['error' => 'Zuerst einen API-Schlüssel hinterlegen']);
     }
     try {
-        if ($provider === 'claude') {
-            $client = aiAnthropicClient($key);
-            $ids = [];
-            foreach ($client->models->list()->pagingEachItem() as $m) {
-                $ids[] = $m->id;
-            }
-            return $ids;
-        }
         if ($provider === 'openai') {
             [$status, $data, $raw] = aiHttp('GET', 'https://api.openai.com/v1/models', ['Authorization' => 'Bearer ' . $key], null, 30);
             if ($status !== 200 || !$data) {
@@ -610,8 +548,6 @@ function aiListModels(string $provider): array
         }
         rsort($ids);
         return $ids;
-    } catch (\Anthropic\Core\Exceptions\AuthenticationException $e) {
-        respond(502, ['error' => 'Claude: API-Schlüssel ungültig']);
     } catch (\Throwable $e) {
         respond(502, ['error' => aiShortError($e)]);
     }
@@ -649,14 +585,13 @@ function aiGenerate(array $req): array
     $userText = aiUserText($prompt, is_array($req['context'] ?? null) ? $req['context'] : []);
     try {
         $r = match ($provider) {
-            'claude' => aiCallClaude($key, $model, $userText),
             'openai' => aiCallOpenAI($key, $model, $userText),
             'gemini' => aiCallGemini($key, $model, $userText),
         };
     } catch (\Throwable $e) {
         respond(502, ['error' => $e instanceof RuntimeException ? $e->getMessage() : aiShortError($e)]);
     }
-    $prices = aiPrices($s, $provider, $provider === 'claude' && isset(AI_CLAUDE_PRICES[$r['model']]) ? $r['model'] : $model);
+    $prices = aiPrices($s, $provider, $model);
     $cost = $prices ? ($r['in'] * $prices[0] + $r['out'] * $prices[1]) / 1e6 : null;
     aiRecordUsage($provider, $r['in'], $r['out'], $cost);
     try {

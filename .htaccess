@@ -33,7 +33,7 @@ LimitRequestBody 1073741824
 # -----------------------------------------------------------------------------
 # Nicht öffentlich: halbfertige Uploads, versteckte Dateien, Hinweise
 # -----------------------------------------------------------------------------
-<FilesMatch "(\.part|^upload_.*|^\..*|\.md|^composer\.(json|lock)|^ai-(settings|usage)\.json)$">
+<FilesMatch "(\.part|^upload_.*|^\..*|\.md|^ai-(settings|usage)\.json)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

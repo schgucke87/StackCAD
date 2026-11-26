@@ -79,8 +79,7 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 | `vendor/`, `css/`, `tools/` | Bibliotheken mit Lizenzen, fertiges CSS, Skript zum Neubauen des CSS |
 | `manifest.webmanifest`, `sw.js`, `appicons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
 | `.htaccess`, `.user.ini` | Server-Einstellungen für Apache bzw. PHP (große Projekte, Sicherheit, Cache) |
-| `lib/stackcad-ai.php`, `lib/php/` | KI-Objekte: Anbieter-Anbindung und PHP-Bibliotheken (Anthropic-SDK, Guzzle); per Webserver gesperrt |
-| `composer.json`, `composer.lock` | Versionen der PHP-Bibliotheken (`composer install` installiert sie nach `lib/php/`) |
+| `lib/stackcad-ai.php` | KI-Objekte: Anbindung an ChatGPT und Gemini (ohne Zusatzbibliotheken); per Webserver gesperrt |
 | `data/` | Legt `api.php` an: KI-Einstellungen mit API-Schlüsseln und Verbrauch – **nie öffentlich**, per Webserver gesperrt |
 
 ## Abhängigkeiten (lokal in `vendor/`)
@@ -109,12 +108,11 @@ Objekte per Text beschreiben, z. B. *„Handyhalter, 75 mm breit, 15° geneigt, 
 einen Bauplan aus StackCAD-Grundformen (Quader, Zylinder, Keil … und Bohrungen); StackCAD baut daraus normale,
 bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrungen.
 
-- **Anbieter:** Claude (Anthropic), ChatGPT (OpenAI) oder Gemini (Google). Schlüssel, Modell und Preise im
-  Dialog ⚙️ eintragen; „Modelle laden“ fragt die verfügbaren Modelle beim Anbieter ab.
+- **Anbieter:** ChatGPT (OpenAI) oder Gemini (Google). Schlüssel, Modell und Preise im Dialog ⚙️ eintragen;
+  „Modelle laden“ fragt die verfügbaren Modelle beim Anbieter ab.
 - **Schlüssel** liegen in `data/ai-settings.json` auf dem Server und werden nie an den Browser geschickt.
-  Alternativ als Umgebungsvariable `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` bzw. `GEMINI_API_KEY`.
-- **Kosten:** Für Claude sind die Preise hinterlegt, für ChatGPT/Gemini selbst eintragen (US-Dollar je
-  1 Mio. Tokens). Der Dialog zeigt den Verbrauch des laufenden Monats **in Euro** – umgerechnet mit dem
+  Alternativ als Umgebungsvariable `OPENAI_API_KEY` bzw. `GEMINI_API_KEY`.
+- **Kosten:** Preise selbst eintragen (US-Dollar je 1 Mio. Tokens, siehe Preisseite des Anbieters). Der Dialog zeigt den Verbrauch des laufenden Monats **in Euro** – umgerechnet mit dem
   Tageskurs der EZB (vom Server einmal täglich abgerufen) oder einem fest eingetragenen Kurs; ist beides nicht
   vorhanden, in Dollar. Das **Tageslimit** (Anfragen pro Tag, Voreinstellung 50) schützt vor Überraschungen.
 - **Datenschutz:** Prompt und – falls angehakt – Maße der markierten Objekte gehen an den gewählten Anbieter.

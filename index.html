@@ -1152,7 +1152,7 @@
                     <span class="text-2xl">🖌️</span>
                     <span>Modellieren (Knete &amp; Stempel)</span>
                 </button>
-                <!-- KI-OBJEKT: per Text-Prompt (Claude, ChatGPT, Gemini – über api.php) -->
+                <!-- KI-OBJEKT: per Text-Prompt (ChatGPT, Gemini – über api.php) -->
                 <div id="aiCard" class="col-span-2 flex flex-col gap-2 p-3 rounded-xl border border-violet-300/60 dark:border-violet-500/40 bg-violet-50/60 dark:bg-violet-950/20 text-xs">
                     <div class="flex items-center justify-between">
                         <span class="font-bold text-slate-800 dark:text-slate-100">🤖 KI-Objekt</span>
@@ -1273,31 +1273,6 @@
                 <button id="btnCloseAiSettings" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
             <p class="text-slate-500 dark:text-slate-400">Die Schlüssel werden auf deinem Server gespeichert (Ordner <code>data/</code>) und nie an den Browser zurückgegeben – angezeigt werden nur die letzten Zeichen. Prompts und Maße der Bezugsobjekte gehen an den gewählten Anbieter.</p>
-
-                <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex flex-col gap-2" data-ai-provider="claude">
-                    <div class="flex items-center justify-between">
-                        <b class="text-slate-800 dark:text-slate-100">Claude (Anthropic)</b>
-                        <span class="ai-keystate text-[11px]"></span>
-                    </div>
-                    <div class="flex gap-1.5">
-                        <input type="password" autocomplete="off" spellcheck="false" class="ai-key w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="API-Schlüssel einfügen">
-                        <button class="ai-savekey shrink-0 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold cursor-pointer">Speichern</button>
-                        <button class="ai-removekey shrink-0 px-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-red-500 hover:text-white cursor-pointer" title="Schlüssel entfernen">🗑️</button>
-                    </div>
-                    <div class="flex gap-1.5 items-center">
-                        <span class="shrink-0 w-14 text-slate-500">Modell</span>
-                        <input class="ai-model w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" list="aiModels-claude" spellcheck="false" placeholder="Modell-ID">
-                        <datalist id="aiModels-claude"></datalist>
-                        <button class="ai-loadmodels shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer" title="Verfügbare Modelle beim Anbieter abfragen">Modelle laden</button>
-                    </div>
-                    <div class="flex gap-1.5 items-center">
-                        <span class="shrink-0 w-14 text-slate-500" title="Preis in US-Dollar je 1 Mio. Tokens">Preis $</span>
-                        <input type="number" min="0" step="0.01" class="ai-pricein w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" title="Eingabe: US-Dollar je 1 Mio. Tokens">
-                        <input type="number" min="0" step="0.01" class="ai-priceout w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" title="Ausgabe: US-Dollar je 1 Mio. Tokens">
-                        <button class="ai-savemodel shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
-                    </div>
-                    <p class="ai-month text-[10px] text-slate-500 dark:text-slate-400"></p>
-                </section>
 
                 <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex flex-col gap-2" data-ai-provider="openai">
                     <div class="flex items-center justify-between">
@@ -4328,9 +4303,9 @@
         }
 
         // =========================================================================
-        // KI-OBJEKT: Text-Prompt -> Bauplan aus Grundformen (Claude, ChatGPT oder Gemini über api.php)
+        // KI-OBJEKT: Text-Prompt -> Bauplan aus Grundformen (ChatGPT oder Gemini über api.php)
         // =========================================================================
-        const AI_NAMES = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+        const AI_NAMES = { openai: 'ChatGPT', gemini: 'Gemini' };
         let aiState = null;
         const aiProviderSelect = document.getElementById('aiProviderSelect');
         const aiStatusLine = document.getElementById('aiStatusLine');
@@ -5165,29 +5140,27 @@
             const box = new THREE.Box3();
             objs.forEach(o => box.expandByObject(o));
             const origin = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
-            const objects = objs.map(o => {
-                o.position.sub(origin);
-                o.updateMatrix(); o.updateMatrixWorld();
-                const json = serializeCleanObject(o);
-                o.position.add(origin);
-                o.updateMatrix(); o.updateMatrixWorld();
-                return json;
-            });
-
             btnDoSaveFavorite.disabled = true;
             favoriteStatus.innerText = 'Speichere …';
             try {
-                const res = await fetch('api.php?action=fav_save', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ version: 1, type: 'favorite', name, thumbnail: pendingFavoriteThumbnail, objects })
+                const objects = objs.map(o => {
+                    o.position.sub(origin);
+                    o.updateMatrix(); o.updateMatrixWorld();
+                    try { return serializeCleanObject(o); }
+                    finally { o.position.add(origin); o.updateMatrix(); o.updateMatrixWorld(); }
                 });
-                if (!res.ok) throw new Error('Server-Fehler ' + res.status);
+                // komprimiert senden wie Projekte (große Favoriten, z. B. importierte Modelle, sind schnell 20–30 MB)
+                const packed = await packProject({ version: 1, type: 'favorite', name, thumbnail: pendingFavoriteThumbnail, objects });
+                await apiJson('api.php?action=fav_save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': packed.gzip ? 'application/gzip' : 'application/json' },
+                    body: packed.blob
+                });
                 closeFavoriteModal();
                 switchTab('favorites');
             } catch (err) {
                 console.error('Favorit speichern fehlgeschlagen:', err);
-                favoriteStatus.innerText = 'Fehler beim Speichern. Läuft der PHP-Server (api.php)?';
+                favoriteStatus.innerText = 'Speichern fehlgeschlagen: ' + err.message;
                 btnDoSaveFavorite.disabled = false;
             }
         });
@@ -5260,8 +5233,10 @@
             });
         }
 
-        function loadFavoriteData(filename) {
-            return apiJson('api.php?action=fav_get&file=' + encodeURIComponent(filename));
+        async function loadFavoriteData(filename) {
+            const res = await fetch('api.php?action=fav_get&file=' + encodeURIComponent(filename));
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return unpackProject(await res.blob());   // .stackcad (gzip) oder älteres .json
         }
 
         // Fügt einen geladenen Favoriten ein; at = Absetzpunkt (Favoriten sind relativ zu ihrer

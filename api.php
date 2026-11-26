@@ -14,7 +14,7 @@
  *               <name>.json     = unkomprimiertes Projekt-JSON (ältere Projekte, weiterhin lesbar).
  *
  * Favoriten (wiederverwendbare Objekte, Ordner Favoriten/):
- *   POST api.php?action=fav_save      Body: Favoriten-JSON -> Favoriten/<name>.json (Name wird bei Bedarf eindeutig gemacht)
+ *   POST api.php?action=fav_save      Body: Favoriten-JSON (gzip oder roh) -> Favoriten/<name>.stackcad bzw. .json (Name wird bei Bedarf eindeutig gemacht)
  *   GET  api.php?action=fav_list                           -> [{filename, name, thumbnail}, ...]
  *   GET  api.php?action=fav_get&file=<dateiname.json>      -> komplette Favoriten-Daten
  *   GET  api.php?action=fav_delete&file=<dateiname.json>   -> löscht den Favoriten
@@ -22,7 +22,7 @@
  * KI-Objekte (lib/stackcad-ai.php, Schlüssel in data/ai-settings.json – nie an den Browser zurück):
  *   GET  api.php?action=ai_status                          -> Anbieter, Schlüssel vorhanden (…1234), Modell, Verbrauch, Tageslimit
  *   POST api.php?action=ai_settings   Body: {provider, apiKey?, removeKey?, model?, priceIn?, priceOut?, dailyLimit?, active?}
- *   GET  api.php?action=ai_models&provider=claude|openai|gemini -> verfügbare Modelle beim Anbieter
+ *   GET  api.php?action=ai_models&provider=openai|gemini -> verfügbare Modelle beim Anbieter
  *   POST api.php?action=ai_generate   Body: {provider, prompt, context?} -> {plan: {name, note, parts[]}, usage}
  *
  * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):
@@ -55,7 +55,8 @@ const PROJECT_DIR  = __DIR__ . '/projects';
 const FAVORITE_DIR  = __DIR__ . '/Favoriten';
 const GENERATOR_DIR = __DIR__ . '/Generatoren';
 const MAX_BYTES   = 1024 * 1024 * 1024; // 1 GB pro Projekt (große Projekte werden gestreamt, siehe saveStreamed)
-const DECODE_LIMIT = 32 * 1024 * 1024;  // bis zu dieser Größe wird das JSON vollständig geprüft
+const DECODE_LIMIT = 8 * 1024 * 1024;   // bis zu dieser Größe wird das JSON vollständig geprüft (größere nur am Anfang/Ende –
+                                         // vollständiges Dekodieren bräuchte ein Vielfaches an Speicher, PHP-Standard ist 128 MB)
 
 function respond(int $status, $data): void
 {
@@ -495,21 +496,24 @@ switch ($action) {
 
     // ---------------- Favoriten ----------------
     case 'fav_save':
+        // Wie Projekte: gestreamt (auch sehr große Favoriten ohne viel Arbeitsspeicher), gzip oder JSON
         ensureDir(FAVORITE_DIR);
-        $body = readJsonBody();
-        $name = is_string($body['data']['name'] ?? null) && trim($body['data']['name']) !== '' ? $body['data']['name'] : 'Favorit';
-        // Vorhandene Favoriten nie überschreiben: Name_2, Name_3, ...
-        $base     = substr(safeFilename($name), 0, -5);
-        $filename = $base . '.json';
-        for ($i = 2; file_exists(FAVORITE_DIR . '/' . $filename); $i++) {
-            $filename = $base . '_' . $i . '.json';
+        $tmpTarget = FAVORITE_DIR . '/.upload_' . bin2hex(random_bytes(6)) . '.part';
+        $head      = saveStreamed($tmpTarget);
+        $ext       = isGzipFile($tmpTarget) ? '.stackcad' : '.json';
+        $name      = nameFromHead($head);
+        $base      = safeFilename($name === 'Unbenannt' ? 'Favorit' : $name, '');
+        // Vorhandene Favoriten nie überschreiben: Name_2, Name_3, ... (über beide Formate hinweg)
+        $taken = fn(string $b) => file_exists(FAVORITE_DIR . "/$b.json") || file_exists(FAVORITE_DIR . "/$b.stackcad");
+        $final = $base;
+        for ($i = 2; $taken($final); $i++) {
+            $final = $base . '_' . $i;
         }
-        $handle = @fopen(FAVORITE_DIR . '/' . $filename, 'x'); // 'x' = nur neu anlegen
-        if ($handle === false || fwrite($handle, $body['raw']) === false) {
-            respond(500, ['error' => 'Speichern fehlgeschlagen']);
+        if (!@rename($tmpTarget, FAVORITE_DIR . '/' . $final . $ext)) {
+            @unlink($tmpTarget);
+            respond(500, ['error' => 'Speichern fehlgeschlagen (Schreibrechte für Favoriten/?)']);
         }
-        fclose($handle);
-        respond(200, ['success' => true, 'filename' => $filename]);
+        respond(200, ['success' => true, 'filename' => $final . $ext]);
 
     case 'fav_list':
         ensureDir(FAVORITE_DIR);
