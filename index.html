@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=54b157b365">
+    <link rel="stylesheet" href="css/stackcad.css?v=4fdd52126b">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -1353,6 +1353,14 @@
                 <input id="aiDailyLimit" type="number" min="0" step="1" class="!w-20 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500">
                 <span class="text-slate-500">Anfragen pro Tag (0 = kein Limit)</span>
                 <button id="btnAiSaveLimit" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                <span class="font-semibold">Kurs</span>
+                <span class="text-slate-500">1 $ =</span>
+                <input id="aiUsdEur" type="number" min="0" step="0.0001" class="!w-24 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="automatisch">
+                <span class="text-slate-500">€</span>
+                <button id="btnAiSaveFx" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+                <p id="aiFxInfo" class="w-full text-[10px] text-slate-500 dark:text-slate-400"></p>
             </div>
             <p id="aiSettingsMsg" class="text-[11px] min-h-[1em]"></p>
         </div>
@@ -4328,7 +4336,12 @@
         const aiStatusLine = document.getElementById('aiStatusLine');
         const aiSettingsModal = document.getElementById('aiSettingsModal');
         const aiMsg = (text, ok = true) => { const el = document.getElementById('aiSettingsMsg'); el.textContent = text.replace(/HTTP \d+: /, ''); el.className = 'text-[11px] min-h-[1em] ' + (ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'); };
-        const fmtCost = (c) => c < 0.01 ? '< 0,01 $' : c.toFixed(2).replace('.', ',') + ' $';
+        // Kosten kommen in US-Dollar (so rechnen die Anbieter ab) und werden mit dem Kurs vom Server in Euro angezeigt
+        const fmtCost = (usd, fx = aiState && aiState.fx) => {
+            const eur = fx && fx.rate > 0;
+            const v = eur ? usd * fx.rate : usd, unit = eur ? ' €' : ' $';
+            return v < 0.01 ? '< 0,01' + unit : v.toFixed(2).replace('.', ',') + unit;
+        };
 
         async function aiLoadStatus() {
             if (!serverAvailable) {
@@ -4388,6 +4401,12 @@
                     : 'Dieser Monat: noch keine Anfragen' + (!known && !(ps.priceIn ?? '') ? ' · Preise eintragen, um Kosten zu sehen' : '');
             });
             document.getElementById('aiDailyLimit').value = aiState.dailyLimit;
+            document.getElementById('aiUsdEur').value = aiState.usdEur ?? '';
+            const fx = aiState.fx;
+            document.getElementById('aiFxInfo').textContent = !fx
+                ? 'Tageskurs der EZB nicht abrufbar – Kosten werden in Dollar angezeigt. Kurs oben eintragen, um Euro zu sehen.'
+                : fx.source === 'manuell' ? `Fester Kurs: 1 $ = ${fx.rate.toFixed(4).replace('.', ',')} €. Feld leeren für den automatischen EZB-Kurs.`
+                : `Automatisch: EZB-Referenzkurs vom ${fx.date ? new Date(fx.date).toLocaleDateString('de-DE') : '–'}, 1 $ = ${fx.rate.toFixed(4).replace('.', ',')} €. Die Anbieter rechnen in Dollar ab.`;
         }
         async function aiSave(body, okText) {
             try {
@@ -4423,6 +4442,10 @@
                 } catch (err) { aiMsg(`${AI_NAMES[p]}: ` + err.message, false); }
                 finally { btn.disabled = false; btn.textContent = 'Modelle laden'; }
             });
+        });
+        document.getElementById('btnAiSaveFx').addEventListener('click', () => {
+            const v = document.getElementById('aiUsdEur').value;
+            aiSave({ usdEur: v === '' ? null : parseFloat(v) }, v === '' ? 'Automatischer EZB-Kurs aktiv.' : 'Fester Kurs übernommen.');
         });
         document.getElementById('btnAiSaveLimit').addEventListener('click', () =>
             aiSave({ dailyLimit: parseInt(document.getElementById('aiDailyLimit').value || '0', 10) }, 'Tageslimit übernommen.'));
@@ -4520,8 +4543,8 @@
                 await runBusy('Objekt wird aufgebaut …', () => buildAiPlan(res.plan, { keepPosition: useSel, asGroup: document.getElementById('aiAsGroup').checked }));
             } catch (err) { console.error(err); showToast('Bauplan konnte nicht umgesetzt werden: ' + err.message); }
             const u = res.usage;
-            noteEl.textContent = `„${res.plan.name}“ – ${res.plan.parts.length} Teile · ${AI_NAMES[res.provider]} (${res.model})` +
-                (u.cost != null ? ` · ca. ${fmtCost(u.cost)}` : ` · ${u.inputTokens + u.outputTokens} Tokens`) + (res.plan.note ? '\n' + res.plan.note : '');
+            noteEl.textContent = `„${res.plan.name}“ – ${res.plan.parts.length} ${res.plan.parts.length === 1 ? 'Teil' : 'Teile'} · ${AI_NAMES[res.provider]} (${res.model})` +
+                (u.cost != null ? ` · ca. ${fmtCost(u.cost, res.fx)}` : ` · ${u.inputTokens + u.outputTokens} Tokens`) + (res.plan.note ? '\n' + res.plan.note : '');
             noteEl.style.whiteSpace = 'pre-line';
             noteEl.classList.remove('hidden');
             btn.disabled = false;

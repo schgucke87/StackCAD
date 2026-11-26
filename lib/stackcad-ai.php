@@ -15,6 +15,8 @@ declare(strict_types=1);
 const AI_DATA_DIR      = __DIR__ . '/../data';
 const AI_SETTINGS_FILE = AI_DATA_DIR . '/ai-settings.json';
 const AI_USAGE_FILE    = AI_DATA_DIR . '/ai-usage.json';
+const AI_FX_FILE       = AI_DATA_DIR . '/fx-usd-eur.json';
+const AI_ECB_URL       = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 const AI_PROVIDERS     = ['claude', 'openai', 'gemini'];
 const AI_MAX_PARTS     = 200;
 
@@ -68,7 +70,7 @@ function aiWriteJson(string $file, array $data): void
 
 function aiSettings(): array
 {
-    $default = ['dailyLimit' => 50, 'active' => 'claude', 'providers' => []];
+    $default = ['dailyLimit' => 50, 'active' => 'claude', 'usdEur' => null, 'providers' => []];
     foreach (AI_PROVIDERS as $p) {
         $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null];
     }
@@ -103,13 +105,55 @@ function aiUsage(): array
     return aiReadJson(AI_USAGE_FILE, ['days' => [], 'months' => []]);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Umrechnung US-Dollar -> Euro: fester Kurs aus den Einstellungen, sonst Tageskurs der EZB
+// (einmal am Tag abgerufen und in data/ zwischengespeichert). Abgerechnet wird weiter in Dollar.
+// ---------------------------------------------------------------------------------------------
+/** Kurs aus dem EZB-Referenzkurs-XML (1 EUR = x USD) -> Euro je Dollar */
+function aiParseEcb(string $xml): ?array
+{
+    if (!preg_match("/currency=['\"]USD['\"]\s+rate=['\"]([0-9.]+)['\"]/", $xml, $m) || (float)$m[1] <= 0) {
+        return null;
+    }
+    $date = preg_match("/time=['\"](\d{4}-\d{2}-\d{2})['\"]/", $xml, $d) ? $d[1] : date('Y-m-d');
+    return ['rate' => round(1 / (float)$m[1], 6), 'date' => $date];
+}
+
+function aiFx(array $settings): ?array
+{
+    if (is_numeric($settings['usdEur'] ?? null) && (float)$settings['usdEur'] > 0) {
+        return ['rate' => (float)$settings['usdEur'], 'source' => 'manuell', 'date' => null];
+    }
+    $cache = is_file(AI_FX_FILE) ? json_decode((string)@file_get_contents(AI_FX_FILE), true) : null;
+    $fresh = is_array($cache) && ($cache['fetched'] ?? 0) > time() - 12 * 3600;
+    if (!$fresh && function_exists('curl_init')) {
+        $ch = curl_init(AI_ECB_URL);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3]);
+        $xml = curl_exec($ch);
+        $ok = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200;
+        curl_close($ch);
+        $parsed = $ok && is_string($xml) ? aiParseEcb($xml) : null;
+        if ($parsed) {
+            $cache = $parsed + ['fetched' => time()];
+        } elseif (is_array($cache)) {
+            $cache['fetched'] = time() - 11 * 3600;   // Fehlschlag: in einer Stunde erneut versuchen, so lange alten Kurs nutzen
+        }
+        if (is_array($cache)) {
+            aiEnsureDataDir();
+            @file_put_contents(AI_FX_FILE, json_encode($cache), LOCK_EX);
+        }
+    }
+    return is_array($cache) && ($cache['rate'] ?? 0) > 0 ? ['rate' => (float)$cache['rate'], 'source' => 'EZB', 'date' => $cache['date'] ?? null] : null;
+}
+
 function aiStatus(): array
 {
     $s = aiSettings();
     $u = aiUsage();
     $today = date('Y-m-d');
     $month = date('Y-m');
-    $out = ['dailyLimit' => (int)$s['dailyLimit'], 'usedToday' => (int)($u['days'][$today] ?? 0), 'active' => $s['active'], 'providers' => []];
+    $out = ['dailyLimit' => (int)$s['dailyLimit'], 'usedToday' => (int)($u['days'][$today] ?? 0), 'active' => $s['active'],
+        'usdEur' => $s['usdEur'], 'fx' => aiFx($s), 'providers' => []];
     foreach (AI_PROVIDERS as $p) {
         $key = aiKey($s, $p);
         $ps = $s['providers'][$p];
@@ -131,6 +175,10 @@ function aiStatus(): array
 function aiSaveSettings(array $req): array
 {
     $s = aiSettings();
+    if (array_key_exists('usdEur', $req)) {
+        $v = $req['usdEur'];
+        $s['usdEur'] = ($v === null || $v === '' || (float)$v <= 0) ? null : min(10.0, (float)$v);
+    }
     if (isset($req['dailyLimit'])) {
         $s['dailyLimit'] = max(0, min(100000, (int)$req['dailyLimit']));
     }
@@ -617,5 +665,5 @@ function aiGenerate(array $req): array
         respond(502, ['error' => $e->getMessage()]);
     }
     return ['success' => true, 'provider' => $provider, 'model' => $r['model'], 'plan' => $plan,
-        'usage' => ['inputTokens' => $r['in'], 'outputTokens' => $r['out'], 'cost' => $cost]];
+        'usage' => ['inputTokens' => $r['in'], 'outputTokens' => $r['out'], 'cost' => $cost], 'fx' => aiFx($s)];
 }

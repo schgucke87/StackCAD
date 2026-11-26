@@ -114,8 +114,9 @@ bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrunge
 - **Schlüssel** liegen in `data/ai-settings.json` auf dem Server und werden nie an den Browser geschickt.
   Alternativ als Umgebungsvariable `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` bzw. `GEMINI_API_KEY`.
 - **Kosten:** Für Claude sind die Preise hinterlegt, für ChatGPT/Gemini selbst eintragen (US-Dollar je
-  1 Mio. Tokens). Der Dialog zeigt den Verbrauch des laufenden Monats; das **Tageslimit** (Anfragen pro Tag,
-  Voreinstellung 50) schützt vor Überraschungen.
+  1 Mio. Tokens). Der Dialog zeigt den Verbrauch des laufenden Monats **in Euro** – umgerechnet mit dem
+  Tageskurs der EZB (vom Server einmal täglich abgerufen) oder einem fest eingetragenen Kurs; ist beides nicht
+  vorhanden, in Dollar. Das **Tageslimit** (Anfragen pro Tag, Voreinstellung 50) schützt vor Überraschungen.
 - **Datenschutz:** Prompt und – falls angehakt – Maße der markierten Objekte gehen an den gewählten Anbieter.
 - **nginx:** `server/nginx-php-fpm/conf/nginx/nginx-site.conf` sperrt `data/` und `lib/`. Bei eigener
   Konfiguration diese beiden Ordner unbedingt sperren. PHP braucht Schreibrechte, um `data/` anzulegen.
