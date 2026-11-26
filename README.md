@@ -79,7 +79,7 @@ Nach Änderungen an `sw.js` die `VERSION` darin erhöhen, damit alte Caches entf
 | `vendor/`, `css/`, `tools/` | Bibliotheken mit Lizenzen, fertiges CSS, Skript zum Neubauen des CSS |
 | `manifest.webmanifest`, `sw.js`, `appicons/` | Installierbare Web-App: Manifest, Service Worker (Offline-Cache), App-Icons |
 | `.htaccess`, `.user.ini` | Server-Einstellungen für Apache bzw. PHP (große Projekte, Sicherheit, Cache) |
-| `lib/stackcad-ai.php` | KI-Objekte: Anbindung an ChatGPT und Gemini (ohne Zusatzbibliotheken); per Webserver gesperrt |
+| `lib/stackcad-ai.php` | KI-Objekte: Anbindung an ChatGPT, Gemini, Ollama und Open WebUI (ohne Zusatzbibliotheken); per Webserver gesperrt |
 | `data/` | Legt `api.php` an: KI-Einstellungen mit API-Schlüsseln und Verbrauch – **nie öffentlich**, per Webserver gesperrt |
 
 ## Abhängigkeiten (lokal in `vendor/`)
@@ -108,10 +108,16 @@ Objekte per Text beschreiben, z. B. *„Handyhalter, 75 mm breit, 15° geneigt, 
 einen Bauplan aus StackCAD-Grundformen (Quader, Zylinder, Keil … und Bohrungen); StackCAD baut daraus normale,
 bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrungen.
 
-- **Anbieter:** ChatGPT (OpenAI) oder Gemini (Google). Schlüssel, Modell und Preise im Dialog ⚙️ eintragen;
-  „Modelle laden“ fragt die verfügbaren Modelle beim Anbieter ab.
+- **Anbieter:** ChatGPT (OpenAI) oder Gemini (Google) in der Cloud, oder **lokal** über **Ollama** bzw. **Open WebUI**
+  auf dem eigenen Server (z. B. Unraid mit Grafikkarte) – kostenlos, nichts verlässt das eigene Netz, kein Tageslimit.
+  Im Dialog ⚙️ Schlüssel bzw. Adresse und Modell eintragen; „Modelle laden“ fragt die verfügbaren Modelle ab.
+- **Lokal einrichten:** Ollama: Adresse `http://<Server-IP>:11434` (ohne Schlüssel). Open WebUI: Adresse
+  `http://<Server-IP>:<Port>` und einen API-Schlüssel aus Open WebUI (Einstellungen → Konto → API-Schlüssel).
+  Die Adresse muss vom **Webserver** aus erreichbar sein – bei getrennten Docker-Containern die IP des Hosts
+  statt `localhost` verwenden. Kleine lokale Modelle (8–14 B) liefern bei einfachen Objekten brauchbare
+  Ergebnisse, bei komplexen Konstruktionen deutlich schwächere als die großen Cloud-Modelle.
 - **Schlüssel** liegen in `data/ai-settings.json` auf dem Server und werden nie an den Browser geschickt.
-  Alternativ als Umgebungsvariable `OPENAI_API_KEY` bzw. `GEMINI_API_KEY`.
+  Alternativ als Umgebungsvariable `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_API_KEY` bzw. `OPENWEBUI_API_KEY`.
 - **Kosten:** Preise selbst eintragen (US-Dollar je 1 Mio. Tokens, siehe Preisseite des Anbieters). Der Dialog zeigt den Verbrauch des laufenden Monats **in Euro** – umgerechnet mit dem
   Tageskurs der EZB (vom Server einmal täglich abgerufen) oder einem fest eingetragenen Kurs; ist beides nicht
   vorhanden, in Dollar. Das **Tageslimit** (Anfragen pro Tag, Voreinstellung 50) schützt vor Überraschungen.

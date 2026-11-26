@@ -22,7 +22,7 @@
  * KI-Objekte (lib/stackcad-ai.php, Schlüssel in data/ai-settings.json – nie an den Browser zurück):
  *   GET  api.php?action=ai_status                          -> Anbieter, Schlüssel vorhanden (…1234), Modell, Verbrauch, Tageslimit
  *   POST api.php?action=ai_settings   Body: {provider, apiKey?, removeKey?, model?, priceIn?, priceOut?, dailyLimit?, active?}
- *   GET  api.php?action=ai_models&provider=openai|gemini -> verfügbare Modelle beim Anbieter
+ *   GET  api.php?action=ai_models&provider=openai|gemini|ollama|openwebui -> verfügbare Modelle beim Anbieter
  *   POST api.php?action=ai_generate   Body: {provider, prompt, context?} -> {plan: {name, note, parts[]}, usage}
  *
  * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):

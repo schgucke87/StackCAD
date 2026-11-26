@@ -1,6 +1,6 @@
 <?php
 /**
- * StackCAD – KI-Objekte per Text-Prompt (ChatGPT, Gemini).
+ * StackCAD – KI-Objekte per Text-Prompt (ChatGPT, Gemini, lokal über Ollama oder Open WebUI).
  *
  * Wird nur von api.php eingebunden (Aktionen ai_status, ai_settings, ai_models, ai_generate).
  * Die API-Schlüssel liegen in data/ai-settings.json (Ordner per Webserver gesperrt) und werden
@@ -17,11 +17,14 @@ const AI_SETTINGS_FILE = AI_DATA_DIR . '/ai-settings.json';
 const AI_USAGE_FILE    = AI_DATA_DIR . '/ai-usage.json';
 const AI_FX_FILE       = AI_DATA_DIR . '/fx-usd-eur.json';
 const AI_ECB_URL       = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
-const AI_PROVIDERS     = ['openai', 'gemini'];
+const AI_PROVIDERS     = ['openai', 'gemini', 'ollama', 'openwebui'];
+const AI_LOCAL         = ['ollama', 'openwebui'];          // eigener Server: Adresse statt Cloud, kostenlos, kein Tageslimit
+const AI_LOCAL_CTX     = 8192;                             // Kontextlänge für Ollama (Anleitung + Bauplan; passt in 12 GB neben einem 14B-Modell)
 const AI_MAX_PARTS     = 200;
 
 // Preise trägt der Nutzer selbst ein (US-Dollar je 1 Mio. Tokens; sie ändern sich häufig).
-const AI_DEFAULT_MODELS = ['openai' => '', 'gemini' => ''];
+const AI_DEFAULT_MODELS = ['openai' => '', 'gemini' => '', 'ollama' => '', 'openwebui' => ''];
+const AI_DEFAULT_URLS   = ['ollama' => '', 'openwebui' => ''];
 
 // ---------------------------------------------------------------------------------------------
 // Einstellungen und Verbrauch (JSON-Dateien, mit Dateisperre)
@@ -62,7 +65,7 @@ function aiSettings(): array
 {
     $default = ['dailyLimit' => 50, 'active' => 'openai', 'usdEur' => null, 'providers' => []];
     foreach (AI_PROVIDERS as $p) {
-        $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null];
+        $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null, 'url' => AI_DEFAULT_URLS[$p] ?? ''];
     }
     $s = aiReadJson(AI_SETTINGS_FILE, $default);
     // Nicht (mehr) unterstützte Anbieter aus älteren Einstellungen ignorieren (z. B. früher hinterlegtes Claude)
@@ -80,8 +83,23 @@ function aiKey(array $settings, string $provider): string
     if ($key !== '') {
         return $key;
     }
-    $env = ['openai' => 'OPENAI_API_KEY', 'gemini' => 'GEMINI_API_KEY'][$provider];
+    $env = ['openai' => 'OPENAI_API_KEY', 'gemini' => 'GEMINI_API_KEY', 'ollama' => 'OLLAMA_API_KEY', 'openwebui' => 'OPENWEBUI_API_KEY'][$provider];
     return (string)(getenv($env) ?: '');
+}
+
+/** Einsatzbereit? Cloud: Schlüssel nötig. Ollama: Adresse genügt. Open WebUI: Adresse + API-Schlüssel. */
+function aiConfigured(array $settings, string $provider): bool
+{
+    if (!in_array($provider, AI_LOCAL, true)) {
+        return aiKey($settings, $provider) !== '';
+    }
+    $url = (string)($settings['providers'][$provider]['url'] ?? '');
+    return $url !== '' && ($provider === 'ollama' || aiKey($settings, $provider) !== '');
+}
+
+function aiBaseUrl(array $settings, string $provider): string
+{
+    return rtrim((string)($settings['providers'][$provider]['url'] ?? ''), '/');
 }
 
 function aiPrices(array $settings, string $provider, string $model): ?array
@@ -152,6 +170,9 @@ function aiStatus(): array
         $ps = $s['providers'][$p];
         $m = $u['months'][$month][$p] ?? ['requests' => 0, 'inputTokens' => 0, 'outputTokens' => 0, 'cost' => 0.0, 'costKnown' => true];
         $out['providers'][$p] = [
+            'local'      => in_array($p, AI_LOCAL, true),
+            'configured' => aiConfigured($s, $p),
+            'url'        => (string)($ps['url'] ?? ''),
             'hasKey'   => $key !== '',
             'keyHint'  => $key !== '' ? '…' . substr($key, -4) : '',
             'fromEnv'  => $key !== '' && (string)$ps['key'] === '',
@@ -190,6 +211,13 @@ function aiSaveSettings(array $req): array
         if (isset($req['model']) && is_string($req['model'])) {
             $s['providers'][$p]['model'] = substr(trim($req['model']), 0, 120);
         }
+        if (isset($req['url']) && is_string($req['url']) && in_array($p, AI_LOCAL, true)) {
+            $url = rtrim(trim($req['url']), '/');
+            if ($url !== '' && !preg_match('#^https?://[^\s/]+(:\d+)?(/[^\s]*)?$#i', $url)) {
+                respond(400, ['error' => 'Adresse bitte als http://… bzw. https://… angeben, z. B. http://192.168.1.50:11434']);
+            }
+            $s['providers'][$p]['url'] = $url;
+        }
         foreach (['priceIn', 'priceOut'] as $f) {
             if (array_key_exists($f, $req)) {
                 $v = $req[$f];
@@ -202,7 +230,7 @@ function aiSaveSettings(array $req): array
 }
 
 /** Tageslimit prüfen und Anfrage zählen (vor dem Aufruf, damit Fehlversuche auch zählen) */
-function aiCountRequest(array $settings): void
+function aiCountRequest(array $settings, bool $applyLimit = true): void
 {
     aiEnsureDataDir();
     $fh = @fopen(AI_USAGE_FILE, 'c+');
@@ -214,7 +242,7 @@ function aiCountRequest(array $settings): void
     $today = date('Y-m-d');
     $used = (int)($u['days'][$today] ?? 0);
     $limit = (int)$settings['dailyLimit'];
-    if ($limit > 0 && $used >= $limit) {
+    if ($applyLimit && $limit > 0 && $used >= $limit) {
         flock($fh, LOCK_UN); fclose($fh);
         respond(429, ['error' => "Tageslimit erreicht ($limit Anfragen). Im KI-Einstellungsdialog änderbar."]);
     }
@@ -413,7 +441,7 @@ function aiHttp(string $method, string $url, array $headers, ?array $body = null
     $err = curl_error($ch);
     curl_close($ch);
     if ($raw === false) {
-        throw new RuntimeException('Anbieter nicht erreichbar: ' . $err);
+        throw new RuntimeException('Anbieter nicht erreichbar (Adresse und Port prüfen – muss vom Webserver aus erreichbar sein): ' . $err);
     }
     $data = json_decode((string)$raw, true);
     return [$status, is_array($data) ? $data : null, (string)$raw];
@@ -421,7 +449,8 @@ function aiHttp(string $method, string $url, array $headers, ?array $body = null
 
 function aiHttpError(string $who, int $status, ?array $data, string $raw): RuntimeException
 {
-    $msg = $data['error']['message'] ?? (is_string($data['error'] ?? null) ? $data['error'] : null) ?? substr(strip_tags($raw), 0, 200);
+    $msg = $data['error']['message'] ?? (is_string($data['error'] ?? null) ? $data['error'] : null)
+        ?? (is_string($data['detail'] ?? null) ? $data['detail'] : null) ?? substr(strip_tags($raw), 0, 200);
     $hint = $status === 401 || $status === 403 ? ' – API-Schlüssel prüfen' : ($status === 429 ? ' – Anbieter-Limit oder Guthaben erschöpft' : '');
     return new RuntimeException("$who: HTTP $status – $msg$hint");
 }
@@ -517,14 +546,128 @@ function aiCallGemini(string $key, string $model, string $userText): array
     throw aiHttpError('Gemini', $last[0], $last[1], $last[2]);
 }
 
+/** JSON aus einer Modellantwort holen – kleine Modelle umrahmen es gern mit ```json … ``` oder <think> … </think> */
+function aiJsonFromText(string $text)
+{
+    $text = preg_replace('#<think>.*?</think>#s', '', $text);
+    $text = trim(preg_replace('/^\s*```(?:json)?\s*|\s*```\s*$/', '', (string)$text));
+    $data = json_decode($text, true);
+    if (!is_array($data) && preg_match('/\{.*\}/s', $text, $m)) {
+        $data = json_decode($m[0], true);   // Text vor/nach dem JSON ignorieren
+    }
+    return $data;
+}
+
+function aiSchemaHint(): string
+{
+    return "\n\nAntworte nur mit JSON nach diesem Schema (keine Erklärung außerhalb):\n" . json_encode(aiSchema(), JSON_UNESCAPED_UNICODE);
+}
+
+/** Ollama (lokal): /api/chat mit JSON-Schema im Feld „format“ – das Modell kann dann nur gültiges JSON erzeugen */
+function aiCallOllama(string $base, string $key, string $model, string $userText): array
+{
+    $headers = $key !== '' ? ['Authorization' => 'Bearer ' . $key] : [];
+    [$status, $data, $raw] = aiHttp('POST', $base . '/api/chat', $headers, [
+        'model' => $model,
+        'stream' => false,
+        'format' => aiSchema(),
+        'options' => ['num_ctx' => AI_LOCAL_CTX, 'num_predict' => 6000, 'temperature' => 0.2],
+        'messages' => [
+            ['role' => 'system', 'content' => aiSystemPrompt()],
+            ['role' => 'user', 'content' => $userText],
+        ],
+    ], 300);
+    if ($status !== 200 || !$data) {
+        if ($status === 404) {
+            throw new RuntimeException("Ollama: Modell „{$model}“ nicht gefunden – mit „ollama pull {$model}“ laden oder „Modelle laden“ verwenden.");
+        }
+        throw aiHttpError('Ollama', $status, $data, $raw);
+    }
+    if (($data['done_reason'] ?? '') === 'length') {
+        throw new RuntimeException('Die Antwort war zu lang (zu viele Teile). Bitte den Wunsch vereinfachen.');
+    }
+    return ['plan' => aiJsonFromText((string)($data['message']['content'] ?? '')),
+        'in' => (int)($data['prompt_eval_count'] ?? 0), 'out' => (int)($data['eval_count'] ?? 0), 'model' => (string)($data['model'] ?? $model)];
+}
+
+/**
+ * OpenAI-kompatible Schnittstelle (Open WebUI: /api/chat/completions). Ob das feste Antwortformat bis zum
+ * Modell durchgereicht wird, hängt von der Einrichtung ab – daher Ausweichstufen: Schema -> „nur JSON“ -> Schema als Text.
+ */
+function aiCallOpenAICompatible(string $who, string $url, string $key, string $model, string $userText, int $timeout = 300): array
+{
+    $messages = [
+        ['role' => 'system', 'content' => aiSystemPrompt()],
+        ['role' => 'user', 'content' => $userText],
+    ];
+    $variants = [
+        ['response_format' => ['type' => 'json_schema', 'json_schema' => ['name' => 'stackcad_bauplan', 'strict' => true, 'schema' => aiSchema()]]],
+        ['response_format' => ['type' => 'json_object'], 'hint' => true],
+        ['hint' => true],
+    ];
+    $lastErr = null;
+    foreach ($variants as $v) {
+        $msgs = $messages;
+        if (!empty($v['hint'])) {
+            $msgs[1]['content'] .= aiSchemaHint();
+        }
+        $body = ['model' => $model, 'messages' => $msgs, 'stream' => false, 'max_tokens' => 6000, 'temperature' => 0.2];
+        if (isset($v['response_format'])) {
+            $body['response_format'] = $v['response_format'];
+        }
+        [$status, $data, $raw] = aiHttp('POST', $url, $key !== '' ? ['Authorization' => 'Bearer ' . $key] : [], $body, $timeout);
+        if (in_array($status, [400, 422], true)) {          // Format nicht unterstützt -> nächste Stufe
+            $lastErr = aiHttpError($who, $status, $data, $raw);
+            continue;
+        }
+        if ($status !== 200 || !$data) {
+            throw aiHttpError($who, $status, $data, $raw);
+        }
+        $choice = $data['choices'][0] ?? [];
+        if (($choice['finish_reason'] ?? '') === 'length') {
+            throw new RuntimeException('Die Antwort war zu lang (zu viele Teile). Bitte den Wunsch vereinfachen.');
+        }
+        $plan = aiJsonFromText((string)($choice['message']['content'] ?? ''));
+        if (!is_array($plan) || !isset($plan['parts'])) {     // kein brauchbares JSON -> nächste Stufe
+            $lastErr = new RuntimeException("$who: Antwort war kein gültiger Bauplan.");
+            continue;
+        }
+        return ['plan' => $plan, 'in' => (int)($data['usage']['prompt_tokens'] ?? 0), 'out' => (int)($data['usage']['completion_tokens'] ?? 0),
+            'model' => (string)($data['model'] ?? $model)];
+    }
+    throw $lastErr ?? new RuntimeException("$who: keine Antwort");
+}
+
 function aiListModels(string $provider): array
 {
     $s = aiSettings();
     $key = aiKey($s, $provider);
-    if ($key === '') {
-        respond(400, ['error' => 'Zuerst einen API-Schlüssel hinterlegen']);
+    if (!aiConfigured($s, $provider)) {
+        respond(400, ['error' => in_array($provider, AI_LOCAL, true)
+            ? ($provider === 'openwebui' ? 'Zuerst Adresse und API-Schlüssel von Open WebUI hinterlegen' : 'Zuerst die Adresse des Ollama-Servers hinterlegen')
+            : 'Zuerst einen API-Schlüssel hinterlegen']);
     }
     try {
+        if ($provider === 'ollama') {
+            [$status, $data, $raw] = aiHttp('GET', aiBaseUrl($s, 'ollama') . '/api/tags', $key !== '' ? ['Authorization' => 'Bearer ' . $key] : [], null, 15);
+            if ($status !== 200 || !$data) {
+                throw aiHttpError('Ollama', $status, $data, $raw);
+            }
+            $ids = array_map(fn($m) => (string)($m['name'] ?? $m['model'] ?? ''), $data['models'] ?? []);
+            $ids = array_values(array_filter($ids, fn($id) => $id !== '' && !preg_match('/embed/i', $id)));
+            sort($ids);
+            return $ids;
+        }
+        if ($provider === 'openwebui') {
+            [$status, $data, $raw] = aiHttp('GET', aiBaseUrl($s, 'openwebui') . '/api/models', ['Authorization' => 'Bearer ' . $key], null, 15);
+            if ($status !== 200 || !$data) {
+                throw aiHttpError('Open WebUI', $status, $data, $raw);
+            }
+            $ids = array_map(fn($m) => (string)($m['id'] ?? ''), $data['data'] ?? (array_is_list($data) ? $data : []));
+            $ids = array_values(array_filter($ids, fn($id) => $id !== '' && !preg_match('/embed/i', $id)));
+            sort($ids);
+            return $ids;
+        }
         if ($provider === 'openai') {
             [$status, $data, $raw] = aiHttp('GET', 'https://api.openai.com/v1/models', ['Authorization' => 'Bearer ' . $key], null, 30);
             if ($status !== 200 || !$data) {
@@ -573,25 +716,28 @@ function aiGenerate(array $req): array
         respond(400, ['error' => 'Bitte einen Wunsch eingeben (höchstens 4000 Zeichen).']);
     }
     $key = aiKey($s, $provider);
-    if ($key === '') {
-        respond(400, ['error' => 'Für diesen Anbieter ist kein API-Schlüssel hinterlegt.']);
+    $local = in_array($provider, AI_LOCAL, true);
+    if (!aiConfigured($s, $provider)) {
+        respond(400, ['error' => $local ? 'Für diesen lokalen Anbieter fehlt die Adresse (bzw. bei Open WebUI der API-Schlüssel).' : 'Für diesen Anbieter ist kein API-Schlüssel hinterlegt.']);
     }
     $model = (string)($s['providers'][$provider]['model'] ?? '');
     if ($model === '') {
         respond(400, ['error' => 'Bitte im KI-Einstellungsdialog ein Modell wählen („Modelle laden“).']);
     }
-    aiCountRequest($s);
+    aiCountRequest($s, !$local);   // lokale Anbieter kosten nichts -> zählen, aber kein Tageslimit
     @set_time_limit(300);
     $userText = aiUserText($prompt, is_array($req['context'] ?? null) ? $req['context'] : []);
     try {
         $r = match ($provider) {
             'openai' => aiCallOpenAI($key, $model, $userText),
             'gemini' => aiCallGemini($key, $model, $userText),
+            'ollama' => aiCallOllama(aiBaseUrl($s, 'ollama'), $key, $model, $userText),
+            'openwebui' => aiCallOpenAICompatible('Open WebUI', aiBaseUrl($s, 'openwebui') . '/api/chat/completions', $key, $model, $userText),
         };
     } catch (\Throwable $e) {
         respond(502, ['error' => $e instanceof RuntimeException ? $e->getMessage() : aiShortError($e)]);
     }
-    $prices = aiPrices($s, $provider, $model);
+    $prices = $local ? [0.0, 0.0] : aiPrices($s, $provider, $model);
     $cost = $prices ? ($r['in'] * $prices[0] + $r['out'] * $prices[1]) / 1e6 : null;
     aiRecordUsage($provider, $r['in'], $r['out'], $cost);
     try {

@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=4fdd52126b">
+    <link rel="stylesheet" href="css/stackcad.css?v=58c7632787">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -1272,7 +1272,7 @@
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">🤖 KI-Einstellungen</h3>
                 <button id="btnCloseAiSettings" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
             </div>
-            <p class="text-slate-500 dark:text-slate-400">Die Schlüssel werden auf deinem Server gespeichert (Ordner <code>data/</code>) und nie an den Browser zurückgegeben – angezeigt werden nur die letzten Zeichen. Prompts und Maße der Bezugsobjekte gehen an den gewählten Anbieter.</p>
+            <p class="text-slate-500 dark:text-slate-400">Die Schlüssel werden auf deinem Server gespeichert (Ordner <code>data/</code>) und nie an den Browser zurückgegeben – angezeigt werden nur die letzten Zeichen. Prompts und Maße der Bezugsobjekte gehen an den gewählten Anbieter; bei den lokalen Anbietern bleibt alles in deinem Netz. Die Adresse muss vom Webserver aus erreichbar sein (z. B. die IP des Unraid-Servers, nicht „localhost“, wenn beide in getrennten Containern laufen).</p>
 
                 <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex flex-col gap-2" data-ai-provider="openai">
                     <div class="flex items-center justify-between">
@@ -1323,6 +1323,52 @@
                     </div>
                     <p class="ai-month text-[10px] text-slate-500 dark:text-slate-400"></p>
                 </section>
+                <section class="rounded-xl border border-emerald-300/60 dark:border-emerald-600/40 p-3 flex flex-col gap-2" data-ai-provider="ollama" data-ai-local>
+                    <div class="flex items-center justify-between">
+                        <b class="text-slate-800 dark:text-slate-100">Ollama <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">lokal · kostenlos</span></b>
+                        <span class="ai-keystate text-[11px]"></span>
+                    </div>
+                    <div class="flex gap-1.5 items-center">
+                        <span class="shrink-0 w-14 text-slate-500">Adresse</span>
+                        <input class="ai-url w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" spellcheck="false" placeholder="http://192.168.1.50:11434">
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="password" autocomplete="off" spellcheck="false" class="ai-key w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="API-Schlüssel (nur falls abgesichert, sonst leer lassen)">
+                        <button class="ai-savekey shrink-0 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold cursor-pointer">Speichern</button>
+                        <button class="ai-removekey shrink-0 px-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-red-500 hover:text-white cursor-pointer" title="Schlüssel entfernen">🗑️</button>
+                    </div>
+                    <div class="flex gap-1.5 items-center">
+                        <span class="shrink-0 w-14 text-slate-500">Modell</span>
+                        <input class="ai-model w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" list="aiModels-ollama" spellcheck="false" placeholder="Modell-ID">
+                        <datalist id="aiModels-ollama"></datalist>
+                        <button class="ai-loadmodels shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer" title="Installierte Modelle abfragen (speichert vorher die Adresse)">Modelle laden</button>
+                        <button class="ai-savemodel shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+                    </div>
+                    <p class="ai-month text-[10px] text-slate-500 dark:text-slate-400"></p>
+                </section>
+                <section class="rounded-xl border border-emerald-300/60 dark:border-emerald-600/40 p-3 flex flex-col gap-2" data-ai-provider="openwebui" data-ai-local>
+                    <div class="flex items-center justify-between">
+                        <b class="text-slate-800 dark:text-slate-100">Open WebUI <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">lokal · kostenlos</span></b>
+                        <span class="ai-keystate text-[11px]"></span>
+                    </div>
+                    <div class="flex gap-1.5 items-center">
+                        <span class="shrink-0 w-14 text-slate-500">Adresse</span>
+                        <input class="ai-url w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" spellcheck="false" placeholder="http://192.168.1.50:3000">
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="password" autocomplete="off" spellcheck="false" class="ai-key w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="API-Schlüssel (Open WebUI → Einstellungen → Konto)">
+                        <button class="ai-savekey shrink-0 px-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-semibold cursor-pointer">Speichern</button>
+                        <button class="ai-removekey shrink-0 px-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-red-500 hover:text-white cursor-pointer" title="Schlüssel entfernen">🗑️</button>
+                    </div>
+                    <div class="flex gap-1.5 items-center">
+                        <span class="shrink-0 w-14 text-slate-500">Modell</span>
+                        <input class="ai-model w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" list="aiModels-openwebui" spellcheck="false" placeholder="Modell-ID">
+                        <datalist id="aiModels-openwebui"></datalist>
+                        <button class="ai-loadmodels shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer" title="Installierte Modelle abfragen (speichert vorher die Adresse)">Modelle laden</button>
+                        <button class="ai-savemodel shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+                    </div>
+                    <p class="ai-month text-[10px] text-slate-500 dark:text-slate-400"></p>
+                </section>
             <div class="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                 <span class="font-semibold">Tageslimit</span>
                 <input id="aiDailyLimit" type="number" min="0" step="1" class="!w-20 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500">
@@ -1332,7 +1378,7 @@
             <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                 <span class="font-semibold">Kurs</span>
                 <span class="text-slate-500">1 $ =</span>
-                <input id="aiUsdEur" type="number" min="0" step="0.0001" class="!w-24 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="automatisch">
+                <input id="aiUsdEur" type="number" min="0" step="0.0001" class="!w-28 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="automatisch">
                 <span class="text-slate-500">€</span>
                 <button id="btnAiSaveFx" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
                 <p id="aiFxInfo" class="w-full text-[10px] text-slate-500 dark:text-slate-400"></p>
@@ -4305,7 +4351,7 @@
         // =========================================================================
         // KI-OBJEKT: Text-Prompt -> Bauplan aus Grundformen (ChatGPT oder Gemini über api.php)
         // =========================================================================
-        const AI_NAMES = { openai: 'ChatGPT', gemini: 'Gemini' };
+        const AI_NAMES = { openai: 'ChatGPT', gemini: 'Gemini', ollama: 'Ollama (lokal)', openwebui: 'Open WebUI (lokal)' };
         let aiState = null;
         const aiProviderSelect = document.getElementById('aiProviderSelect');
         const aiStatusLine = document.getElementById('aiStatusLine');
@@ -4336,18 +4382,18 @@
                 const ps = st.providers[p];
                 const o = document.createElement('option');
                 o.value = p;
-                o.textContent = AI_NAMES[p] + (ps.hasKey ? (ps.model ? ' · ' + ps.model : ' · Modell wählen') : ' (kein Schlüssel)');
-                o.disabled = !ps.hasKey;
+                o.textContent = AI_NAMES[p] + (ps.configured ? (ps.model ? ' · ' + ps.model : ' · Modell wählen') : (ps.local ? ' (nicht eingerichtet)' : ' (kein Schlüssel)'));
+                o.disabled = !ps.configured;
                 aiProviderSelect.appendChild(o);
             });
-            const usable = Object.keys(AI_NAMES).filter(p => st.providers[p].hasKey);
+            const usable = Object.keys(AI_NAMES).filter(p => st.providers[p] && st.providers[p].configured);
             aiProviderSelect.value = usable.includes(st.active) ? st.active : (usable[0] || st.active);
             document.getElementById('btnAiGenerate').disabled = !usable.length;
             const p = st.providers[aiProviderSelect.value];
-            const month = p && p.month && p.month.requests ? ` · Monat: ${p.month.requests} Anfr.` + (p.month.costKnown ? `, ca. ${fmtCost(p.month.cost)}` : '') : '';
+            const month = p && p.month && p.month.requests ? ` · Monat: ${p.month.requests} Anfr.` + (p.local ? ', kostenlos' : p.month.costKnown ? `, ca. ${fmtCost(p.month.cost)}` : '') : '';
             aiStatusLine.textContent = usable.length
-                ? `Heute ${st.usedToday}${st.dailyLimit ? ' / ' + st.dailyLimit : ''} Anfragen${month}`
-                : 'Noch kein API-Schlüssel hinterlegt – über ⚙️ einrichten.';
+                ? (p && p.local ? `Lokal auf deinem Server – kein Tageslimit${month}` : `Heute ${st.usedToday}${st.dailyLimit ? ' / ' + st.dailyLimit : ''} Anfragen${month}`)
+                : 'Noch kein Anbieter eingerichtet – über ⚙️ einrichten.';
         }
         aiProviderSelect.addEventListener('change', async () => {
             try { aiState = await apiJson('api.php?action=ai_settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: aiProviderSelect.value }) }); aiRenderCard(); }
@@ -4359,18 +4405,33 @@
         function aiRenderSettings() {
             aiSettingsModal.querySelectorAll('[data-ai-provider]').forEach(sec => {
                 const p = sec.dataset.aiProvider, ps = aiState.providers[p];
+                if (!ps) return;
                 const ks = sec.querySelector('.ai-keystate');
-                ks.textContent = ps.hasKey ? `✅ hinterlegt ${ps.keyHint}${ps.fromEnv ? ' (Umgebungsvariable)' : ''}` : '— kein Schlüssel';
-                ks.className = 'ai-keystate text-[11px] ' + (ps.hasKey ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
+                if (ps.local) {
+                    ks.textContent = ps.configured ? '✅ eingerichtet' + (ps.hasKey ? ` · Schlüssel ${ps.keyHint}` : '') : (p === 'openwebui' && ps.url ? '— API-Schlüssel fehlt' : '— Adresse fehlt');
+                    const url = sec.querySelector('.ai-url');
+                    if (document.activeElement !== url) url.value = ps.url || '';
+                } else {
+                    ks.textContent = ps.hasKey ? `✅ hinterlegt ${ps.keyHint}${ps.fromEnv ? ' (Umgebungsvariable)' : ''}` : '— kein Schlüssel';
+                }
+                ks.className = 'ai-keystate text-[11px] ' + (ps.configured ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400');
                 sec.querySelector('.ai-removekey').disabled = !ps.hasKey || ps.fromEnv;
                 const model = sec.querySelector('.ai-model');
                 if (document.activeElement !== model) model.value = ps.model || '';
                 const known = ps.knownPrice && ps.knownPrice[ps.model];
                 const pin = sec.querySelector('.ai-pricein'), pout = sec.querySelector('.ai-priceout');
-                pin.value = ps.priceIn ?? ''; pout.value = ps.priceOut ?? '';
-                pin.placeholder = known ? `Eingabe (${known[0]})` : 'Eingabe';
-                pout.placeholder = known ? `Ausgabe (${known[1]})` : 'Ausgabe';
+                if (pin) {
+                    pin.value = ps.priceIn ?? ''; pout.value = ps.priceOut ?? '';
+                    pin.placeholder = known ? `Eingabe (${known[0]})` : 'Eingabe';
+                    pout.placeholder = known ? `Ausgabe (${known[1]})` : 'Ausgabe';
+                }
                 const m = ps.month;
+                if (ps.local) {
+                    sec.querySelector('.ai-month').textContent = m && m.requests
+                        ? `Dieser Monat: ${m.requests} Anfragen, ${m.inputTokens.toLocaleString('de-DE')} / ${m.outputTokens.toLocaleString('de-DE')} Tokens (ein/aus) – kostenlos`
+                        : 'Dieser Monat: noch keine Anfragen';
+                    return;
+                }
                 sec.querySelector('.ai-month').textContent = m && m.requests
                     ? `Dieser Monat: ${m.requests} Anfragen, ${m.inputTokens.toLocaleString('de-DE')} / ${m.outputTokens.toLocaleString('de-DE')} Tokens (ein/aus)` + (m.costKnown ? `, ca. ${fmtCost(m.cost)}` : ', Kosten unbekannt (Preis eintragen)')
                     : 'Dieser Monat: noch keine Anfragen' + (!known && !(ps.priceIn ?? '') ? ' · Preise eintragen, um Kosten zu sehen' : '');
@@ -4395,19 +4456,28 @@
             sec.querySelector('.ai-savekey').addEventListener('click', async () => {
                 const inp = sec.querySelector('.ai-key');
                 if (!inp.value.trim()) { aiMsg('Bitte zuerst den Schlüssel einfügen.', false); return; }
-                if (await aiSave({ provider: p, apiKey: inp.value.trim() }, `${AI_NAMES[p]}: Schlüssel gespeichert.`)) inp.value = '';
+                const url = sec.querySelector('.ai-url');
+                if (await aiSave({ provider: p, apiKey: inp.value.trim(), ...(url ? { url: url.value.trim() } : {}) }, `${AI_NAMES[p]}: Schlüssel gespeichert.`)) inp.value = '';
             });
             sec.querySelector('.ai-removekey').addEventListener('click', async () => {
                 const ok = await confirmDialog({ title: 'Schlüssel entfernen?', message: `Den API-Schlüssel für ${AI_NAMES[p]} vom Server löschen?`, confirmLabel: 'Entfernen', danger: true });
                 if (ok) aiSave({ provider: p, removeKey: true }, `${AI_NAMES[p]}: Schlüssel entfernt.`);
             });
+            const urlInput = sec.querySelector('.ai-url');
             sec.querySelector('.ai-savemodel').addEventListener('click', () => {
                 const num = (el) => el.value === '' ? null : parseFloat(el.value);
-                aiSave({ provider: p, model: sec.querySelector('.ai-model').value.trim(), priceIn: num(sec.querySelector('.ai-pricein')), priceOut: num(sec.querySelector('.ai-priceout')) }, `${AI_NAMES[p]}: Modell und Preise übernommen.`);
+                const body = { provider: p, model: sec.querySelector('.ai-model').value.trim() };
+                if (urlInput) body.url = urlInput.value.trim();
+                else { body.priceIn = num(sec.querySelector('.ai-pricein')); body.priceOut = num(sec.querySelector('.ai-priceout')); }
+                aiSave(body, urlInput ? `${AI_NAMES[p]}: Adresse und Modell übernommen.` : `${AI_NAMES[p]}: Modell und Preise übernommen.`);
             });
+            if (urlInput) urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sec.querySelector('.ai-loadmodels').click(); });
             sec.querySelector('.ai-loadmodels').addEventListener('click', async (e) => {
                 const btn = e.currentTarget; btn.disabled = true; btn.textContent = '…';
                 try {
+                    if (urlInput && urlInput.value.trim() !== (aiState.providers[p].url || '')) {
+                        if (!(await aiSave({ provider: p, url: urlInput.value.trim() }, ''))) return;
+                    }
                     const r = await apiJson(`api.php?action=ai_models&provider=${p}`);
                     const dl = document.getElementById('aiModels-' + p);
                     dl.innerHTML = '';
@@ -4519,7 +4589,9 @@
             } catch (err) { console.error(err); showToast('Bauplan konnte nicht umgesetzt werden: ' + err.message); }
             const u = res.usage;
             noteEl.textContent = `„${res.plan.name}“ – ${res.plan.parts.length} ${res.plan.parts.length === 1 ? 'Teil' : 'Teile'} · ${AI_NAMES[res.provider]} (${res.model})` +
-                (u.cost != null ? ` · ca. ${fmtCost(u.cost, res.fx)}` : ` · ${u.inputTokens + u.outputTokens} Tokens`) + (res.plan.note ? '\n' + res.plan.note : '');
+                (aiState && aiState.providers[res.provider] && aiState.providers[res.provider].local
+                    ? ` · kostenlos (${(u.inputTokens + u.outputTokens).toLocaleString('de-DE')} Tokens)`
+                    : u.cost != null ? ` · ca. ${fmtCost(u.cost, res.fx)}` : ` · ${u.inputTokens + u.outputTokens} Tokens`) + (res.plan.note ? '\n' + res.plan.note : '');
             noteEl.style.whiteSpace = 'pre-line';
             noteEl.classList.remove('hidden');
             btn.disabled = false;
