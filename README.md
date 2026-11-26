@@ -102,7 +102,7 @@ Die Lizenztexte liegen jeweils daneben (`LICENSE*.txt`, `NOTICE.txt`); in der Ap
 **CSS neu bauen:** `css/stackcad.css` enthält nur die Tailwind-Klassen, die StackCAD verwendet.
 Werden in `index.html` neue Klassen eingesetzt, einmal `sh tools/build-css.sh` ausführen (braucht Node.js).
 
-## KI-Objekte (Tools → 🤖 KI-Objekt)
+## KI-Objekte (Generatoren → 🤖 KI-Objekt)
 
 Objekte per Text beschreiben, z. B. *„Handyhalter, 75 mm breit, 15° geneigt, mit Kabelloch“*. Die KI liefert
 einen Bauplan aus StackCAD-Grundformen (Quader, Zylinder, Keil … und Bohrungen); StackCAD baut daraus normale,

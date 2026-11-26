@@ -1132,6 +1132,24 @@
 
             <!-- GENERATOREN (Plugins aus dem Ordner Generatoren/) -->
             <div id="sectionGenerators" class="flex flex-col gap-2 hidden">
+                <!-- KI-OBJEKT: per Text-Prompt (ChatGPT, Gemini – über api.php) -->
+                <div id="aiCard" class="flex flex-col gap-2 p-3 rounded-xl border border-violet-300/60 dark:border-violet-500/40 bg-violet-50/60 dark:bg-violet-950/20 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-800 dark:text-slate-100">🤖 KI-Objekt</span>
+                        <button id="btnAiSettings" class="text-slate-500 hover:text-violet-600 dark:hover:text-violet-400 cursor-pointer text-sm leading-none" title="KI-Einstellungen: Anbieter, API-Schlüssel, Modell, Limit">⚙️</button>
+                    </div>
+                    <select id="aiProviderSelect" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" title="Welche KI soll das Objekt entwerfen?"></select>
+                    <textarea id="aiPrompt" rows="4" maxlength="4000" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-y" placeholder="z. B. Handyhalter, 75 mm breit, 15° geneigt, mit Kabelloch unten"></textarea>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Maße und Lage der markierten Objekte mitschicken, damit die KI passend dazu konstruiert">
+                        <input id="aiUseSelection" type="checkbox" class="accent-violet-600"> Auswahl als Bezug mitsenden
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Teile zu einer Gruppe verbinden; Bohrungen werden dabei ausgeschnitten">
+                        <input id="aiAsGroup" type="checkbox" class="accent-violet-600" checked> Als Gruppe (Bohrungen ausschneiden)
+                    </label>
+                    <button id="btnAiGenerate" class="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-2 rounded-lg shadow cursor-pointer">✨ Erzeugen</button>
+                    <p id="aiStatusLine" class="text-[10px] text-slate-500 dark:text-slate-400"></p>
+                    <p id="aiNote" class="hidden text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 rounded-lg p-2 border border-slate-200 dark:border-slate-700"></p>
+                </div>
                 <div id="generatorsGallery" class="grid grid-cols-2 gap-2 text-xs">
                     <!-- Wird beim ersten Öffnen des Reiters geladen -->
                 </div>
@@ -1152,24 +1170,6 @@
                     <span class="text-2xl">🖌️</span>
                     <span>Modellieren (Knete &amp; Stempel)</span>
                 </button>
-                <!-- KI-OBJEKT: per Text-Prompt (ChatGPT, Gemini – über api.php) -->
-                <div id="aiCard" class="col-span-2 flex flex-col gap-2 p-3 rounded-xl border border-violet-300/60 dark:border-violet-500/40 bg-violet-50/60 dark:bg-violet-950/20 text-xs">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-800 dark:text-slate-100">🤖 KI-Objekt</span>
-                        <button id="btnAiSettings" class="text-slate-500 hover:text-violet-600 dark:hover:text-violet-400 cursor-pointer text-sm leading-none" title="KI-Einstellungen: Anbieter, API-Schlüssel, Modell, Limit">⚙️</button>
-                    </div>
-                    <select id="aiProviderSelect" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" title="Welche KI soll das Objekt entwerfen?"></select>
-                    <textarea id="aiPrompt" rows="4" maxlength="4000" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-y" placeholder="z. B. Handyhalter, 75 mm breit, 15° geneigt, mit Kabelloch unten"></textarea>
-                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Maße und Lage der markierten Objekte mitschicken, damit die KI passend dazu konstruiert">
-                        <input id="aiUseSelection" type="checkbox" class="accent-violet-600"> Auswahl als Bezug mitsenden
-                    </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Teile zu einer Gruppe verbinden; Bohrungen werden dabei ausgeschnitten">
-                        <input id="aiAsGroup" type="checkbox" class="accent-violet-600" checked> Als Gruppe (Bohrungen ausschneiden)
-                    </label>
-                    <button id="btnAiGenerate" class="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-2 rounded-lg shadow cursor-pointer">✨ Erzeugen</button>
-                    <p id="aiStatusLine" class="text-[10px] text-slate-500 dark:text-slate-400"></p>
-                    <p id="aiNote" class="hidden text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 rounded-lg p-2 border border-slate-200 dark:border-slate-700"></p>
-                </div>
             </div>
 
             <!-- FAVORITEN (Ordner Favoriten/ auf dem Server) -->
@@ -4399,7 +4399,7 @@
             try { aiState = await apiJson('api.php?action=ai_settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: aiProviderSelect.value }) }); aiRenderCard(); }
             catch (err) { showToast('Konnte Anbieter nicht speichern: ' + err.message); }
         });
-        document.getElementById('tabTools').addEventListener('click', () => aiLoadStatus());
+        document.getElementById('tabGenerators').addEventListener('click', () => aiLoadStatus());
 
         // ---- Einstellungsdialog ----
         function aiRenderSettings() {
