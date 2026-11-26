@@ -298,6 +298,7 @@
            damit schnelle Schritte nicht aufblitzen; Drehen und Einblenden laufen auch bei blockiertem Hauptthread. */
         #busyOverlay { position: fixed; inset: 0; z-index: 85; display: none; cursor: progress; }
         #busyOverlay.on { display: block; }
+        #busyText { white-space: pre-line; }
         #busyBadge {
             position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
             display: flex; align-items: center; gap: 10px; padding: 12px 18px 12px 14px; border-radius: 16px;
@@ -1344,6 +1345,9 @@
                         <button class="ai-loadmodels shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer" title="Installierte Modelle abfragen (speichert vorher die Adresse)">Modelle laden</button>
                         <button class="ai-savemodel shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
                     </div>
+                    <label class="flex items-start gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Denkmodelle wie Qwen3 überlegen vor der Antwort – oft genauer, auf einer Mittelklasse-GPU aber leicht mehrere Minuten langsamer">
+                        <input type="checkbox" class="ai-think mt-0.5 accent-violet-600"> <span>Nachdenken erlauben (Qwen3 &amp; Co.) – evtl. genauer, aber deutlich langsamer</span>
+                    </label>
                     <p class="ai-month text-[10px] text-slate-500 dark:text-slate-400"></p>
                 </section>
                 <section class="rounded-xl border border-emerald-300/60 dark:border-emerald-600/40 p-3 flex flex-col gap-2" data-ai-provider="openwebui" data-ai-local>
@@ -4407,6 +4411,8 @@
                 const p = sec.dataset.aiProvider, ps = aiState.providers[p];
                 if (!ps) return;
                 const ks = sec.querySelector('.ai-keystate');
+                const think = sec.querySelector('.ai-think');
+                if (think) think.checked = !!ps.think;
                 if (ps.local) {
                     ks.textContent = ps.configured ? '✅ eingerichtet' + (ps.hasKey ? ` · Schlüssel ${ps.keyHint}` : '') : (p === 'openwebui' && ps.url ? '— API-Schlüssel fehlt' : '— Adresse fehlt');
                     const url = sec.querySelector('.ai-url');
@@ -4464,6 +4470,8 @@
                 if (ok) aiSave({ provider: p, removeKey: true }, `${AI_NAMES[p]}: Schlüssel entfernt.`);
             });
             const urlInput = sec.querySelector('.ai-url');
+            const thinkBox = sec.querySelector('.ai-think');
+            if (thinkBox) thinkBox.addEventListener('change', () => aiSave({ provider: p, think: thinkBox.checked }, thinkBox.checked ? 'Nachdenken erlaubt – Anfragen dauern länger.' : 'Nachdenken aus – schnellere Antworten.'));
             sec.querySelector('.ai-savemodel').addEventListener('click', () => {
                 const num = (el) => el.value === '' ? null : parseFloat(el.value);
                 const body = { provider: p, model: sec.querySelector('.ai-model').value.trim() };
@@ -4566,6 +4574,29 @@
             saveState();
             return meshes;
         }
+        // Läuft die KI als Hintergrundauftrag auf dem Server, regelmäßig nach dem Stand fragen (kein Zeitlimit
+        // durch einen vorgeschalteten Proxy); Fortschritt in der Ladeanzeige zeigen
+        async function aiWaitForJob(job, label) {
+            const t0 = Date.now();
+            let netErrors = 0;
+            while (Date.now() - t0 < 25 * 60 * 1000) {
+                await new Promise(r => setTimeout(r, 1500));
+                let st;
+                try { st = await apiJson('api.php?action=ai_job&id=' + job + '&t=' + Date.now()); netErrors = 0; }
+                catch (err) {
+                    if (/^HTTP 404/.test(err.message) || ++netErrors > 8) throw err;
+                    continue;                                   // kurzer Netzaussetzer: weiter versuchen
+                }
+                if (st.status === 'done') return st.result;
+                if (st.status === 'error') throw new Error(st.error || 'Unbekannter Fehler');
+                const secs = st.elapsed ?? Math.round((Date.now() - t0) / 1000);
+                const time = secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`;
+                const prog = st.tokens ? ` · ${st.tokens.toLocaleString('de-DE')} Tokens` : st.thinking ? ` · ${st.thinking.toLocaleString('de-DE')} Denk-Tokens` : '';
+                busyText.textContent = `${label}\n${st.phase ? st.phase.charAt(0).toUpperCase() + st.phase.slice(1) : 'Läuft'}${prog} · ${time}`;
+            }
+            throw new Error('Keine Antwort nach 25 Minuten – bitte ein kleineres Modell wählen.');
+        }
+
         document.getElementById('btnAiGenerate').addEventListener('click', async () => {
             const prompt = document.getElementById('aiPrompt').value.trim();
             if (!prompt) { showToast('Bitte beschreiben, was erstellt werden soll.'); return; }
@@ -4577,8 +4608,11 @@
             btn.disabled = true;
             let res;
             try {
-                res = await runBusy(`${AI_NAMES[provider]} entwirft das Objekt … (kann bis zu einer Minute dauern)`, () =>
-                    apiJson('api.php?action=ai_generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+                const label = `${AI_NAMES[provider]} entwirft das Objekt …`;
+                res = await runBusy(label, async () => {
+                    const start = await apiJson('api.php?action=ai_generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                    return start && start.job ? aiWaitForJob(start.job, label) : start;
+                });
             } catch (err) {
                 showToast('KI: ' + err.message.replace(/^HTTP \d+: /, ''));
                 btn.disabled = false; aiLoadStatus();

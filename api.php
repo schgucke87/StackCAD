@@ -23,7 +23,8 @@
  *   GET  api.php?action=ai_status                          -> Anbieter, Schlüssel vorhanden (…1234), Modell, Verbrauch, Tageslimit
  *   POST api.php?action=ai_settings   Body: {provider, apiKey?, removeKey?, model?, priceIn?, priceOut?, dailyLimit?, active?}
  *   GET  api.php?action=ai_models&provider=openai|gemini|ollama|openwebui -> verfügbare Modelle beim Anbieter
- *   POST api.php?action=ai_generate   Body: {provider, prompt, context?} -> {plan: {name, note, parts[]}, usage}
+ *   POST api.php?action=ai_generate   Body: {provider, prompt, context?} -> 202 {job} (PHP-FPM, Hintergrund) bzw. {plan, usage}
+ *   GET  api.php?action=ai_job&id=<job>                    -> {status: running|done|error, tokens, phase, elapsed, result|error}
  *
  * Generator-Plugins (JavaScript-Module im Ordner Generatoren/, nur lesend):
  *   GET  api.php?action=gen_list                           -> [{filename, mtime}, ...]
@@ -549,7 +550,11 @@ switch ($action) {
     case 'ai_settings':
     case 'ai_models':
     case 'ai_generate':
+    case 'ai_job':
         require_once __DIR__ . '/lib/stackcad-ai.php';
+        if ($action === 'ai_job') {
+            respond(200, aiJobStatus((string)($_GET['id'] ?? '')));
+        }
         if ($action === 'ai_status') {
             respond(200, aiStatus());
         }

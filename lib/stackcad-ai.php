@@ -16,6 +16,7 @@ const AI_DATA_DIR      = __DIR__ . '/../data';
 const AI_SETTINGS_FILE = AI_DATA_DIR . '/ai-settings.json';
 const AI_USAGE_FILE    = AI_DATA_DIR . '/ai-usage.json';
 const AI_FX_FILE       = AI_DATA_DIR . '/fx-usd-eur.json';
+const AI_JOB_DIR       = AI_DATA_DIR . '/jobs';            // laufende KI-Aufträge (Hintergrund, Abfrage per ai_job)
 const AI_ECB_URL       = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 const AI_PROVIDERS     = ['openai', 'gemini', 'ollama', 'openwebui'];
 const AI_LOCAL         = ['ollama', 'openwebui'];          // eigener Server: Adresse statt Cloud, kostenlos, kein Tageslimit
@@ -65,7 +66,7 @@ function aiSettings(): array
 {
     $default = ['dailyLimit' => 50, 'active' => 'openai', 'usdEur' => null, 'providers' => []];
     foreach (AI_PROVIDERS as $p) {
-        $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null, 'url' => AI_DEFAULT_URLS[$p] ?? ''];
+        $default['providers'][$p] = ['key' => '', 'model' => AI_DEFAULT_MODELS[$p], 'priceIn' => null, 'priceOut' => null, 'url' => AI_DEFAULT_URLS[$p] ?? '', 'think' => false];
     }
     $s = aiReadJson(AI_SETTINGS_FILE, $default);
     // Nicht (mehr) unterstützte Anbieter aus älteren Einstellungen ignorieren (z. B. früher hinterlegtes Claude)
@@ -173,6 +174,7 @@ function aiStatus(): array
             'local'      => in_array($p, AI_LOCAL, true),
             'configured' => aiConfigured($s, $p),
             'url'        => (string)($ps['url'] ?? ''),
+            'think'      => !empty($ps['think']),
             'hasKey'   => $key !== '',
             'keyHint'  => $key !== '' ? '…' . substr($key, -4) : '',
             'fromEnv'  => $key !== '' && (string)$ps['key'] === '',
@@ -210,6 +212,9 @@ function aiSaveSettings(array $req): array
         }
         if (isset($req['model']) && is_string($req['model'])) {
             $s['providers'][$p]['model'] = substr(trim($req['model']), 0, 120);
+        }
+        if (array_key_exists('think', $req) && $p === 'ollama') {
+            $s['providers'][$p]['think'] = !empty($req['think']);
         }
         if (isset($req['url']) && is_string($req['url']) && in_array($p, AI_LOCAL, true)) {
             $url = rtrim(trim($req['url']), '/');
@@ -563,31 +568,99 @@ function aiSchemaHint(): string
     return "\n\nAntworte nur mit JSON nach diesem Schema (keine Erklärung außerhalb):\n" . json_encode(aiSchema(), JSON_UNESCAPED_UNICODE);
 }
 
-/** Ollama (lokal): /api/chat mit JSON-Schema im Feld „format“ – das Modell kann dann nur gültiges JSON erzeugen */
-function aiCallOllama(string $base, string $key, string $model, string $userText): array
+/**
+ * Ollama (lokal): /api/chat mit JSON-Schema im Feld „format“ – das Modell kann dann nur gültiges JSON erzeugen.
+ * Die Antwort wird gestreamt gelesen, damit der Fortschritt (Tokens) angezeigt werden kann. „Nachdenken“
+ * (Qwen3 & Co.) ist standardmäßig aus: es kostet auf einer Mittelklasse-GPU leicht mehrere Minuten.
+ */
+function aiCallOllama(string $base, string $key, string $model, string $userText, bool $think = false, ?callable $progress = null, bool $sendThink = true): array
 {
-    $headers = $key !== '' ? ['Authorization' => 'Bearer ' . $key] : [];
-    [$status, $data, $raw] = aiHttp('POST', $base . '/api/chat', $headers, [
+    $body = [
         'model' => $model,
-        'stream' => false,
+        'stream' => true,
         'format' => aiSchema(),
-        'options' => ['num_ctx' => AI_LOCAL_CTX, 'num_predict' => 6000, 'temperature' => 0.2],
+        'options' => ['num_ctx' => AI_LOCAL_CTX, 'num_predict' => $think ? 12000 : 6000, 'temperature' => 0.2],
         'messages' => [
             ['role' => 'system', 'content' => aiSystemPrompt()],
             ['role' => 'user', 'content' => $userText],
         ],
-    ], 300);
-    if ($status !== 200 || !$data) {
+    ];
+    if ($sendThink) {
+        $body['think'] = $think;
+    }
+    $content = ''; $thinking = 0; $tokens = 0; $final = null; $buf = ''; $raw = ''; $lastReport = 0.0;
+    $ch = curl_init($base . '/api/chat');
+    $h = ['Content-Type: application/json'];
+    if ($key !== '') {
+        $h[] = 'Authorization: Bearer ' . $key;
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => $h,
+        CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_TIMEOUT => 1200,                 // Obergrenze insgesamt
+        CURLOPT_LOW_SPEED_LIMIT => 1,            // abbrechen, wenn 4 Minuten lang gar nichts kommt (z. B. Modell hängt)
+        CURLOPT_LOW_SPEED_TIME => 240,
+        CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$content, &$thinking, &$tokens, &$final, &$buf, &$raw, &$lastReport, $progress) {
+            $buf .= $chunk;
+            if (strlen($raw) < 2000) {
+                $raw .= $chunk;
+            }
+            while (($nl = strpos($buf, "\n")) !== false) {
+                $line = substr($buf, 0, $nl);
+                $buf = substr($buf, $nl + 1);
+                $d = json_decode($line, true);
+                if (!is_array($d)) {
+                    continue;
+                }
+                if (!empty($d['message']['thinking'])) {
+                    $thinking++;
+                }
+                if (isset($d['message']['content']) && $d['message']['content'] !== '') {
+                    $content .= $d['message']['content'];
+                    $tokens++;
+                }
+                if (!empty($d['done'])) {
+                    $final = $d;
+                }
+            }
+            if ($progress && microtime(true) - $lastReport > 1.5) {
+                $lastReport = microtime(true);
+                $progress(['tokens' => $tokens, 'thinking' => $thinking, 'phase' => $tokens ? 'schreibt den Bauplan' : ($thinking ? 'denkt nach' : 'lädt das Modell')]);
+            }
+            return strlen($chunk);
+        },
+    ]);
+    $ok = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $err = curl_error($ch);
+    $errno = curl_errno($ch);
+    curl_close($ch);
+    if ($status !== 200) {
+        $data = json_decode(trim($raw), true);
+        $msg = is_array($data) ? (string)($data['error'] ?? '') : '';
+        if ($sendThink && stripos($msg, 'think') !== false) {      // ältere Ollama-Version / Modell ohne Denkmodus
+            return aiCallOllama($base, $key, $model, $userText, false, $progress, false);
+        }
         if ($status === 404) {
             throw new RuntimeException("Ollama: Modell „{$model}“ nicht gefunden – mit „ollama pull {$model}“ laden oder „Modelle laden“ verwenden.");
         }
-        throw aiHttpError('Ollama', $status, $data, $raw);
+        if ($ok === false && $status === 0) {
+            throw new RuntimeException('Anbieter nicht erreichbar (Adresse und Port prüfen – muss vom Webserver aus erreichbar sein): ' . $err);
+        }
+        throw aiHttpError('Ollama', $status, is_array($data) ? $data : null, $raw);
     }
-    if (($data['done_reason'] ?? '') === 'length') {
+    if ($ok === false) {
+        throw new RuntimeException($errno === CURLE_OPERATION_TIMEDOUT
+            ? 'Ollama hat zu lange gebraucht. Tipp: kleineres Modell wählen oder „Nachdenken“ ausschalten.'
+            : 'Ollama: Verbindung abgebrochen – ' . $err);
+    }
+    if (($final['done_reason'] ?? '') === 'length') {
         throw new RuntimeException('Die Antwort war zu lang (zu viele Teile). Bitte den Wunsch vereinfachen.');
     }
-    return ['plan' => aiJsonFromText((string)($data['message']['content'] ?? '')),
-        'in' => (int)($data['prompt_eval_count'] ?? 0), 'out' => (int)($data['eval_count'] ?? 0), 'model' => (string)($data['model'] ?? $model)];
+    return ['plan' => aiJsonFromText($content),
+        'in' => (int)($final['prompt_eval_count'] ?? 0), 'out' => (int)($final['eval_count'] ?? $tokens), 'model' => (string)($final['model'] ?? $model)];
 }
 
 /**
@@ -725,26 +798,97 @@ function aiGenerate(array $req): array
         respond(400, ['error' => 'Bitte im KI-Einstellungsdialog ein Modell wählen („Modelle laden“).']);
     }
     aiCountRequest($s, !$local);   // lokale Anbieter kosten nichts -> zählen, aber kein Tageslimit
-    @set_time_limit(300);
     $userText = aiUserText($prompt, is_array($req['context'] ?? null) ? $req['context'] : []);
+    $run = fn(?callable $progress) => aiRunGeneration($s, $provider, $key, $model, $userText, $progress);
+
+    // Als Hintergrundauftrag: sofort antworten, der Browser fragt den Stand per ai_job ab. So bricht kein
+    // vorgeschalteter Reverse-Proxy (oft 60 s Zeitlimit) lange KI-Antworten ab. Nur mit PHP-FPM möglich.
+    if (function_exists('fastcgi_finish_request')) {
+        $job = bin2hex(random_bytes(8));
+        aiJobWrite($job, ['status' => 'running', 'provider' => $provider, 'started' => time(), 'tokens' => 0, 'phase' => 'startet']);
+        http_response_code(202);
+        echo json_encode(['job' => $job], JSON_UNESCAPED_UNICODE);
+        ignore_user_abort(true);
+        fastcgi_finish_request();
+        @set_time_limit(1500);
+        try {
+            $result = $run(function (array $p) use ($job, $provider) {
+                aiJobWrite($job, ['status' => 'running', 'provider' => $provider] + $p + ['started' => aiJobRead($job)['started'] ?? time()]);
+            });
+            aiJobWrite($job, ['status' => 'done', 'result' => $result]);
+        } catch (\Throwable $e) {
+            aiJobWrite($job, ['status' => 'error', 'error' => $e instanceof RuntimeException ? $e->getMessage() : aiShortError($e)]);
+        }
+        exit;
+    }
+    @set_time_limit(900);
     try {
-        $r = match ($provider) {
-            'openai' => aiCallOpenAI($key, $model, $userText),
-            'gemini' => aiCallGemini($key, $model, $userText),
-            'ollama' => aiCallOllama(aiBaseUrl($s, 'ollama'), $key, $model, $userText),
-            'openwebui' => aiCallOpenAICompatible('Open WebUI', aiBaseUrl($s, 'openwebui') . '/api/chat/completions', $key, $model, $userText),
-        };
+        return $run(null);
     } catch (\Throwable $e) {
         respond(502, ['error' => $e instanceof RuntimeException ? $e->getMessage() : aiShortError($e)]);
     }
+}
+
+function aiRunGeneration(array $s, string $provider, string $key, string $model, string $userText, ?callable $progress): array
+{
+    $local = in_array($provider, AI_LOCAL, true);
+    $r = match ($provider) {
+        'openai' => aiCallOpenAI($key, $model, $userText),
+        'gemini' => aiCallGemini($key, $model, $userText),
+        'ollama' => aiCallOllama(aiBaseUrl($s, 'ollama'), $key, $model, $userText, !empty($s['providers']['ollama']['think']), $progress),
+        'openwebui' => aiCallOpenAICompatible('Open WebUI', aiBaseUrl($s, 'openwebui') . '/api/chat/completions', $key, $model, $userText),
+    };
     $prices = $local ? [0.0, 0.0] : aiPrices($s, $provider, $model);
     $cost = $prices ? ($r['in'] * $prices[0] + $r['out'] * $prices[1]) / 1e6 : null;
     aiRecordUsage($provider, $r['in'], $r['out'], $cost);
-    try {
-        $plan = aiCleanPlan($r['plan']);
-    } catch (RuntimeException $e) {
-        respond(502, ['error' => $e->getMessage()]);
-    }
+    $plan = aiCleanPlan($r['plan']);     // wirft RuntimeException mit verständlicher Meldung
     return ['success' => true, 'provider' => $provider, 'model' => $r['model'], 'plan' => $plan,
         'usage' => ['inputTokens' => $r['in'], 'outputTokens' => $r['out'], 'cost' => $cost], 'fx' => aiFx($s)];
+}
+
+// ---- Hintergrundaufträge (eine kleine JSON-Datei je Auftrag in data/jobs) ----
+function aiJobFile(string $job): string
+{
+    return AI_JOB_DIR . '/' . $job . '.json';
+}
+function aiJobRead(string $job): ?array
+{
+    $d = is_file(aiJobFile($job)) ? json_decode((string)@file_get_contents(aiJobFile($job)), true) : null;
+    return is_array($d) ? $d : null;
+}
+function aiJobWrite(string $job, array $data): void
+{
+    if (!is_dir(AI_JOB_DIR)) {
+        aiEnsureDataDir();
+        @mkdir(AI_JOB_DIR, 0770, true);
+    }
+    $data['updated'] = time();
+    $tmp = aiJobFile($job) . '.tmp';
+    if (@file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_UNICODE)) !== false) {
+        @rename($tmp, aiJobFile($job));
+    }
+}
+/** Stand eines Auftrags; fertige Aufträge werden nach dem Abholen gelöscht, verwaiste nach 2 Stunden */
+function aiJobStatus(string $job): array
+{
+    if (!preg_match('/^[a-f0-9]{16}$/', $job)) {
+        respond(400, ['error' => 'Ungültiger Auftrag']);
+    }
+    foreach (glob(AI_JOB_DIR . '/*.json') ?: [] as $f) {
+        if (@filemtime($f) < time() - 7200) {
+            @unlink($f);
+        }
+    }
+    $d = aiJobRead($job);
+    if ($d === null) {
+        respond(404, ['error' => 'Auftrag nicht gefunden (abgelaufen oder Server neu gestartet)']);
+    }
+    if (in_array($d['status'] ?? '', ['done', 'error'], true)) {
+        @unlink(aiJobFile($job));
+    } elseif (($d['updated'] ?? 0) < time() - 1500) {
+        @unlink(aiJobFile($job));
+        respond(200, ['status' => 'error', 'error' => 'Der KI-Auftrag wurde auf dem Server abgebrochen (Zeitlimit).']);
+    }
+    $d['elapsed'] = time() - (int)($d['started'] ?? time());
+    return $d;
 }

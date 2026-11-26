@@ -114,7 +114,10 @@ bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrunge
 - **Lokal einrichten:** Ollama: Adresse `http://<Server-IP>:11434` (ohne Schlüssel). Open WebUI: Adresse
   `http://<Server-IP>:<Port>` und einen API-Schlüssel aus Open WebUI (Einstellungen → Konto → API-Schlüssel).
   Die Adresse muss vom **Webserver** aus erreichbar sein – bei getrennten Docker-Containern die IP des Hosts
-  statt `localhost` verwenden. Kleine lokale Modelle (8–14 B) liefern bei einfachen Objekten brauchbare
+  statt `localhost` verwenden. Bei Ollama ist „Nachdenken“ (Denkmodelle wie Qwen3) standardmäßig aus – es macht
+  Antworten auf einer Mittelklasse-GPU oft mehrere Minuten langsamer; im Dialog ⚙️ einschaltbar.
+- **Lange Antworten:** Mit PHP-FPM läuft die KI als Hintergrundauftrag (die App fragt alle 1,5 s nach dem Stand
+  und zeigt den Fortschritt). Ein vorgeschalteter Reverse-Proxy mit kurzem Zeitlimit bricht dadurch nichts ab. Kleine lokale Modelle (8–14 B) liefern bei einfachen Objekten brauchbare
   Ergebnisse, bei komplexen Konstruktionen deutlich schwächere als die großen Cloud-Modelle.
 - **Schlüssel** liegen in `data/ai-settings.json` auf dem Server und werden nie an den Browser geschickt.
   Alternativ als Umgebungsvariable `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_API_KEY` bzw. `OPENWEBUI_API_KEY`.

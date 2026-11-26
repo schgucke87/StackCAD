@@ -10,7 +10,7 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v32';
+const VERSION = 'stackcad-v33';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
