@@ -132,3 +132,8 @@ bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrunge
 
 - `api.php` hat keine Anmeldung. Öffentlich nur hinter einem Zugriffsschutz betreiben.
 - Das CSS ist fest gebaut (`css/stackcad.css`), es wird kein Tailwind-Skript im Browser ausgeführt.
+
+## Lizenz
+
+StackCAD steht unter der [MIT-Lizenz](LICENSE). Die mitgelieferten Bibliotheken in `vendor/` behalten ihre
+eigenen Lizenzen (siehe Abschnitt „Abhängigkeiten“).
