@@ -25,7 +25,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Öffnen**    | Öffnet die Projektliste vom Server (`projects/`), ohne Server die Datei-Auswahl. Der Pfeil ▾ bietet zusätzlich „Datei vom Computer“ (`.stackcad`, ältere `.json`) – ersetzt die Szene |
 | **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Relief) |
-| **Export ▾**   | STL der Auswahl oder der ganzen Szene (ohne Bohrungen) |
+| **Export ▾**   | Auswahl oder ganze Szene (ohne Bohrungen) als **STL** (Slicer), **OBJ** (ZIP mit .obj + .mtl, mit Farben) oder **GLB** (glTF, mit Farben und Teilen, in Metern) – Format oben im Menü wählen |
 
 **Achsen beim Import/Export:** STL- und OBJ-Dateien werden wie in CAD-Programmen und Slicern üblich mit
 **Z nach oben** gelesen und geschrieben (StackCAD selbst arbeitet intern mit Y nach oben und rechnet um).
@@ -99,6 +99,9 @@ Alle Bibliotheken liegen auf dem eigenen Server – StackCAD lädt **nichts von 
 Die Lizenztexte liegen jeweils daneben (`LICENSE*.txt`, `NOTICE.txt`); in der App unter
 „Tipps zur Steuerung“ → **ℹ️ Über StackCAD & Lizenzen**.
 
+**Version:** Die Programmversion steht neben dem Logo (und im Hilfe-Fenster) und ist zugleich die Cache-Version
+des Service Workers. Nach Änderungen `sh tools/version.sh` ausführen – das zählt beide Stellen gemeinsam hoch.
+
 **CSS neu bauen:** `css/stackcad.css` enthält nur die Tailwind-Klassen, die StackCAD verwendet.
 Werden in `index.html` neue Klassen eingesetzt, einmal `sh tools/build-css.sh` ausführen (braucht Node.js).
 
@@ -106,7 +109,9 @@ Werden in `index.html` neue Klassen eingesetzt, einmal `sh tools/build-css.sh` a
 
 Objekte per Text beschreiben, z. B. *„Handyhalter, 75 mm breit, 15° geneigt, mit Kabelloch“*. Die KI liefert
 einen Bauplan aus StackCAD-Grundformen (Quader, Zylinder, Keil … und Bohrungen); StackCAD baut daraus normale,
-bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrungen.
+bearbeitbare Objekte, auf Wunsch zu einer Gruppe zusammengefasst. Die KI ordnet Teile Untergruppen zu;
+nur Untergruppen mit Bohrungen werden verschmolzen (Bohrungen ausgeschnitten), alles andere bleibt als eigene
+Teile erhalten – so geht beim Zusammenfügen nichts verloren. Koordinaten wie in der 3D-Ansicht (Y oben, vorne +Z).
 
 - **Anbieter:** ChatGPT (OpenAI) oder Gemini (Google) in der Cloud, oder **lokal** über **Ollama** bzw. **Open WebUI**
   auf dem eigenen Server (z. B. Unraid mit Grafikkarte) – kostenlos, nichts verlässt das eigene Netz, kein Tageslimit.
@@ -119,12 +124,19 @@ bearbeitbare Objekte, auf Wunsch gleich als Gruppe mit ausgeschnittenen Bohrunge
 - **Lange Antworten:** Mit PHP-FPM läuft die KI als Hintergrundauftrag (die App fragt alle 1,5 s nach dem Stand
   und zeigt den Fortschritt). Ein vorgeschalteter Reverse-Proxy mit kurzem Zeitlimit bricht dadurch nichts ab. Kleine lokale Modelle (8–14 B) liefern bei einfachen Objekten brauchbare
   Ergebnisse, bei komplexen Konstruktionen deutlich schwächere als die großen Cloud-Modelle.
+- **Zeitlimit:** In den KI-Einstellungen einstellbar (1–120 Minuten je Erzeugung, Voreinstellung 30). Gilt für alle
+  Anbieter. Läuft PHP-FPM mit `request_terminate_timeout`, muss dieser Wert mindestens so groß sein.
 - **Schlüssel** liegen in `data/ai-settings.json` auf dem Server und werden nie an den Browser geschickt.
   Alternativ als Umgebungsvariable `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_API_KEY` bzw. `OPENWEBUI_API_KEY`.
 - **Kosten:** Preise selbst eintragen (US-Dollar je 1 Mio. Tokens, siehe Preisseite des Anbieters). Der Dialog zeigt den Verbrauch des laufenden Monats **in Euro** – umgerechnet mit dem
   Tageskurs der EZB (vom Server einmal täglich abgerufen) oder einem fest eingetragenen Kurs; ist beides nicht
   vorhanden, in Dollar. Das **Tageslimit** (Anfragen pro Tag, Voreinstellung 50) schützt vor Überraschungen.
-- **Datenschutz:** Prompt und – falls angehakt – Maße der markierten Objekte gehen an den gewählten Anbieter.
+- **Fotos als Vorlage:** Bis zu 4 Fotos (z. B. Vorderansicht, Seite, Detail) über „📷 Fotos anhängen“, per Einfügen
+  (Strg+V) oder Hineinziehen. Jedes Bild wird im Browser auf höchstens 1536 px verkleinert; die KI kombiniert die
+  Ansichten zu einem Modell, im Wunsch kann man sich auf „Foto 2“ usw. beziehen. Lokal kostet jedes Foto Antwortlänge. Lokal braucht es ein Modell mit Bildverständnis (z. B. `gemma3`,
+  `qwen2.5vl`, `llava`) – reine Textmodelle wie `qwen3` melden sonst einen Hinweis.
+- **Datenschutz:** Prompt, angehängte Fotos und – falls angehakt – Maße der markierten Objekte gehen an den
+  gewählten Anbieter (bei Ollama/Open WebUI nur an den eigenen Server).
 - **nginx:** `server/nginx-php-fpm/conf/nginx/nginx-site.conf` sperrt `data/` und `lib/`. Bei eigener
   Konfiguration diese beiden Ordner unbedingt sperren. PHP braucht Schreibrechte, um `data/` anzulegen.
 

@@ -568,7 +568,7 @@ switch ($action) {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             respond(405, ['error' => 'POST erforderlich']);
         }
-        $req = json_decode((string)file_get_contents('php://input', false, null, 0, 200000), true);
+        $req = json_decode((string)file_get_contents('php://input', false, null, 0, 24 * 1024 * 1024), true);   // mit bis zu 4 Fotos
         if (!is_array($req)) {
             respond(400, ['error' => 'Ungültige Anfrage']);
         }

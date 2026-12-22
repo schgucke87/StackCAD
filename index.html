@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=58c7632787">
+    <link rel="stylesheet" href="css/stackcad.css?v=57081ef3d9">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -228,6 +228,7 @@
         body.phone .phone-only { display: flex !important; }
         body.phone #toggleDarkModeBtn { display: none !important; }
         body.compact header .font-black > span:last-child { display: none !important; }
+        body.compact:not(.phone) #appVersionCompact { display: inline !important; }   /* Tablet: Version neben dem Logo-Symbol */
         body.compact #touchHint { display: none; }
 
         /* ===== Startbildschirm & Ladeanzeige (reines CSS, wirkt auch bevor Tailwind geladen ist) ===== */
@@ -299,6 +300,17 @@
         #busyOverlay { position: fixed; inset: 0; z-index: 85; display: none; cursor: progress; }
         #busyOverlay.on { display: block; }
         #busyText { white-space: pre-line; }
+        .cp-hue { -webkit-appearance: none; appearance: none; height: 12px; border-radius: 6px; cursor: pointer;
+            background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+        .cp-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #334155; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+        .cp-hue::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #334155; }
+        #rotLabel { position: fixed; z-index: 45; pointer-events: none; display: none; flex-direction: column; gap: 1px;
+            padding: 5px 9px; border-radius: 9px; background: rgba(15, 23, 42, .88); color: #fff; font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+            box-shadow: 0 4px 14px rgba(0,0,0,.35); border: 1px solid rgba(148, 163, 184, .35); white-space: nowrap; }
+        #rotLabel.on { display: flex; }
+        #rotLabel b { font-size: 14px; color: #fde047; }
+        #rotLabel span { color: #cbd5e1; font-size: 11px; }
+        #rotLabel .sub { color: #94a3b8; font-size: 10px; }
         #busyBadge {
             position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
             display: flex; align-items: center; gap: 10px; padding: 12px 18px 12px 14px; border-radius: 16px;
@@ -480,7 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v50</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v50</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -562,9 +575,15 @@
             <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild als Relief</span><span class="menu-sub">.png / .jpg – dunkel = hoch</span></span></button>
     </div>
     <div id="menuExport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
-            <div class="menu-title">Für den 3D-Druck</div>
-            <button class="menu-item" data-action="export-selection" data-needs-selection><span class="menu-icon">📦</span><span><span class="font-semibold">Auswahl als STL</span><span class="menu-sub">Nur die ausgewählten Objekte</span></span></button>
-            <button class="menu-item" data-action="export-scene" data-needs-objects><span class="menu-icon">🧱</span><span><span class="font-semibold">Ganze Szene als STL</span><span class="menu-sub">Alle sichtbaren Objekte ohne Bohrungen</span></span></button>
+            <div class="menu-title">Exportieren</div>
+            <div id="exportFormatRow" class="flex gap-1 p-1 mb-1 rounded-lg bg-slate-100 dark:bg-slate-800" role="radiogroup" aria-label="Dateiformat">
+                <button type="button" data-format="stl" class="export-fmt flex-1 py-1 rounded-md font-semibold cursor-pointer" title="Für Slicer und 3D-Druck (ohne Farben)">STL</button>
+                <button type="button" data-format="obj" class="export-fmt flex-1 py-1 rounded-md font-semibold cursor-pointer" title="Mit Farben (.obj + .mtl als ZIP), für CAD und Slicer mit Mehrfarbdruck">OBJ</button>
+                <button type="button" data-format="glb" class="export-fmt flex-1 py-1 rounded-md font-semibold cursor-pointer" title="Mit Farben und Teilen, für 3D-Viewer, Web und AR (glTF-Standard, Meter)">GLB</button>
+            </div>
+            <button class="menu-item" data-action="export-selection" data-needs-selection><span class="menu-icon">📦</span><span><span class="font-semibold">Auswahl als <span class="export-fmt-label">STL</span></span><span class="menu-sub">Nur die ausgewählten Objekte</span></span></button>
+            <button class="menu-item" data-action="export-scene" data-needs-objects><span class="menu-icon">🧱</span><span><span class="font-semibold">Ganze Szene als <span class="export-fmt-label">STL</span></span><span class="menu-sub">Alle sichtbaren Objekte ohne Bohrungen</span></span></button>
+            <p id="exportFormatHint" class="px-2 pt-1 text-[10px] text-slate-500 dark:text-slate-400"></p>
     </div>
 
     <!-- MODAL: AUF SERVER SPEICHERN UNTER -->
@@ -808,11 +827,13 @@
         <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">Winkel:</span>
             <select id="rotationSnapSelect" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
-                <option value="22.5">22.5°</option>
-                <option value="45">45°</option>
                 <option value="90">90°</option>
-                <option value="5">5°</option>
-                <option value="1">1°</option>
+                <option value="45">45°</option>
+                <option value="22.5" selected>22.5°</option>
+                <option value="11.25">11.25°</option>
+                <option value="5.625">5.625°</option>
+                <option value="2.8125">2.8125°</option>
+                <option value="1.40625">1.40625°</option>
                 <option value="0">Frei</option>
             </select>
         </div>
@@ -955,11 +976,28 @@
             <div class="flex flex-col gap-2.5 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Farbe</span>
-                    <input type="color" id="objectColorInput" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0 p-0 shadow-xs" value="#0066f5" title="Eigene Farbe mischen">
+                    <input type="color" id="objectColorInput" class="hidden" value="#0066f5">
+                    <button id="btnColorPicker" class="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 hover:border-blue-500 cursor-pointer text-[11px] font-semibold text-slate-600 dark:text-slate-300" title="Eigene Farbe mischen">
+                        <span id="colorCurrentSwatch" class="w-6 h-6 rounded-md border border-black/20 dark:border-white/20 shadow-xs" style="background:#0066f5"></span>
+                        <span>🎨 Mischen</span>
+                    </button>
+                </div>
+
+                <!-- Farbwähler (aufklappbar) -->
+                <div id="colorPickerPanel" class="hidden flex-col gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div id="cpSV" class="relative h-28 rounded-lg cursor-crosshair select-none touch-none" title="Sättigung und Helligkeit">
+                        <div id="cpSVKnob" class="absolute w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full border-2 border-white shadow pointer-events-none"></div>
+                    </div>
+                    <input id="cpHue" type="range" min="0" max="360" step="1" value="210" class="cp-hue w-full" title="Farbton">
+                    <div class="flex items-center gap-1.5">
+                        <input id="cpHex" maxlength="7" spellcheck="false" class="w-[5.5rem] px-2 py-1 font-mono text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Farbe als Hex-Wert, z. B. #ff8800">
+                        <button id="cpFromObject" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-blue-500 cursor-pointer text-[11px]" title="Danach auf ein Objekt klicken: dessen Farbe wird übernommen">🎯 Vom Objekt</button>
+                        <button id="cpEyedropper" class="hidden px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-blue-500 cursor-pointer text-[11px]" title="Farbe irgendwo vom Bildschirm aufnehmen">💧 Pipette</button>
+                    </div>
                 </div>
 
                 <!-- Standard Colors -->
-                <div id="standardColorsGrid" class="grid grid-cols-7 gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                <div id="standardColorsGrid" class="grid grid-cols-10 gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
                     <!-- Wird durch JS befüllt -->
                 </div>
 
@@ -1141,15 +1179,23 @@
                     </div>
                     <select id="aiProviderSelect" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500" title="Welche KI soll das Objekt entwerfen?"></select>
                     <textarea id="aiPrompt" rows="4" maxlength="4000" class="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-y" placeholder="z. B. Handyhalter, 75 mm breit, 15° geneigt, mit Kabelloch unten"></textarea>
+                    <div class="flex items-center gap-2">
+                        <label id="aiImageAdd" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-violet-500 cursor-pointer text-slate-700 dark:text-slate-200" title="Bis zu 4 Fotos als Vorlage anhängen (z. B. Vorderansicht, Seite, Detail) – auch per Einfügen (Strg+V) oder Hineinziehen">
+                            <input id="aiImageInput" type="file" accept="image/*" multiple class="hidden"><span id="aiImageAddText">📷 Fotos anhängen</span>
+                        </label>
+                        <span id="aiImageInfo" class="text-[10px] text-slate-500 dark:text-slate-400 min-w-0"></span>
+                    </div>
+                    <div id="aiImageList" class="hidden flex flex-wrap gap-2 pt-1"></div>
                     <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Maße und Lage der markierten Objekte mitschicken, damit die KI passend dazu konstruiert">
                         <input id="aiUseSelection" type="checkbox" class="accent-violet-600"> Auswahl als Bezug mitsenden
                     </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Teile zu einer Gruppe verbinden; Bohrungen werden dabei ausgeschnitten">
-                        <input id="aiAsGroup" type="checkbox" class="accent-violet-600" checked> Als Gruppe (Bohrungen ausschneiden)
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-300" title="Alle Teile zu einer Gruppe zusammenfassen (aufklappbar). Bohrungen werden immer in ihrer Teilgruppe ausgeschnitten.">
+                        <input id="aiAsGroup" type="checkbox" class="accent-violet-600" checked> Als Gruppe zusammenfassen
                     </label>
                     <button id="btnAiGenerate" class="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-2 rounded-lg shadow cursor-pointer">✨ Erzeugen</button>
                     <p id="aiStatusLine" class="text-[10px] text-slate-500 dark:text-slate-400"></p>
                     <p id="aiNote" class="hidden text-[11px] text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 rounded-lg p-2 border border-slate-200 dark:border-slate-700"></p>
+                    <button id="btnAiShowPlan" class="hidden self-start text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:underline cursor-pointer" title="Die unveränderte Antwort der KI anzeigen – zur Fehlersuche">🔍 Bauplan ansehen</button>
                 </div>
                 <div id="generatorsGallery" class="grid grid-cols-2 gap-2 text-xs">
                     <!-- Wird beim ersten Öffnen des Reiters geladen -->
@@ -1379,6 +1425,19 @@
                 <span class="text-slate-500">Anfragen pro Tag (0 = kein Limit)</span>
                 <button id="btnAiSaveLimit" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
             </div>
+            <div class="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3" title="So lange darf eine KI-Erzeugung höchstens dauern. Lokale Modelle (Ollama, Open WebUI) brauchen auf schwächeren Grafikkarten oft länger – vor allem mit Foto oder „Nachdenken“.">
+                <span class="font-semibold">Zeitlimit</span>
+                <input id="aiTimeoutMin" type="number" min="1" max="120" step="1" class="!w-20 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                <span class="text-slate-500">Minuten je Erzeugung (1–120)</span>
+                <button id="btnAiSaveTimeout" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3" title="Höchstzahl an Tokens, die ein lokales Modell (Ollama, Open WebUI) für Nachdenken + Bauplan verwenden darf. Mehr = größere Objekte möglich, braucht aber mehr Grafikspeicher und Zeit.">
+                <span class="font-semibold">Antwortlänge (lokal)</span>
+                <input id="aiLocalOut" type="number" min="2000" max="32000" step="1000" class="!w-24 shrink-0 w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                <span class="text-slate-500">Tokens</span>
+                <button id="btnAiSaveLocalOut" class="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer">Übernehmen</button>
+                <p class="w-full text-[10px] text-slate-500 dark:text-slate-400">2000–32000, gilt für Nachdenken + Bauplan. Grob: 1000 Tokens je ~12 Teile. Denkmodelle brauchen deutlich mehr. Auf 12 GB Grafikspeicher mit einem 9–14B-Modell sind etwa 16000 gut machbar, darüber wird es langsamer.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                 <span class="font-semibold">Kurs</span>
                 <span class="text-slate-500">1 $ =</span>
@@ -1388,6 +1447,22 @@
                 <p id="aiFxInfo" class="w-full text-[10px] text-slate-500 dark:text-slate-400"></p>
             </div>
             <p id="aiSettingsMsg" class="text-[11px] min-h-[1em]"></p>
+        </div>
+    </div>
+
+    <!-- KI: BAUPLAN ANSEHEN -->
+    <div id="aiPlanModal" class="fixed inset-0 z-[65] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-5 w-full max-w-2xl max-h-[85vh] flex flex-col gap-3 text-xs text-slate-700 dark:text-slate-300">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">🔍 Bauplan der KI</h3>
+                <button id="btnCloseAiPlan" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+            </div>
+            <p id="aiPlanInfo" class="text-slate-500 dark:text-slate-400"></p>
+            <pre id="aiPlanJson" class="flex-1 min-h-0 overflow-auto p-3 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[10.5px] leading-snug whitespace-pre select-text"></pre>
+            <div class="flex justify-end gap-2">
+                <button id="btnAiPlanCopy" class="px-3 py-1.5 font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-lg cursor-pointer">📋 Kopieren</button>
+                <button id="btnAiPlanDownload" class="px-3 py-1.5 font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg cursor-pointer">⬇️ Als Datei</button>
+            </div>
         </div>
     </div>
 
@@ -1407,7 +1482,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v50</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -1543,10 +1618,12 @@
         const perspectiveCamera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000);
         perspectiveCamera.position.set(160, 200, 220);
 
+        // Ortho-Kamera: Abstand spielt für das Bild keine Rolle (gezoomt wird über zoom), daher Sichtbereich
+        // nach vorne UND hinten – sonst schneidet die vordere Ebene große Objekte (z. B. 60 cm hoch) ab.
         const orthographicCamera = new THREE.OrthographicCamera(
             frustumSize * aspect / -2, frustumSize * aspect / 2,
             frustumSize / 2, frustumSize / -2,
-            0.1, 5000
+            -20000, 20000
         );
         orthographicCamera.position.set(160, 200, 220);
 
@@ -1607,10 +1684,14 @@
         scene.add(ambientLight);
 
         const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-        dirLight.position.set(120, 250, 150);
+        // Gerichtetes Licht: nur die Richtung zählt. Weit weg aufstellen (3 m), damit auch hohe Objekte
+        // vollständig im Schattenbereich liegen und das Licht nie „im“ Objekt steht.
+        const KEY_LIGHT_DIST = 3000;
+        const placeKeyLight = (x, y, z) => dirLight.position.set(x, y, z).setLength(KEY_LIGHT_DIST);
+        placeKeyLight(120, 250, 150);
         dirLight.shadow.mapSize.set(IS_COARSE ? 1024 : 2048, IS_COARSE ? 1024 : 2048);
         dirLight.shadow.camera.near = 1;
-        dirLight.shadow.camera.far = 1200;
+        dirLight.shadow.camera.far = KEY_LIGHT_DIST * 2;
         dirLight.shadow.bias = -0.0004;
         dirLight.shadow.normalBias = 0.4;
         dirLight.shadow.radius = 4;
@@ -1648,7 +1729,7 @@
                 hemisphereLight.visible = true;
                 dirLight.color.setHex(0xffe9cf);
                 dirLight.intensity = 2.2;
-                dirLight.position.set(-110, 260, 150);
+                placeKeyLight(-110, 260, 150);
                 dirLight.castShadow = SHADOWS_OK;
                 backLight.visible = true;
                 backLight.color.setHex(0xd6e2ff);
@@ -1665,7 +1746,7 @@
                 ambientLight.intensity = 0.4;
                 dirLight.color.setHex(0xffffff);
                 dirLight.intensity = 1.2;
-                dirLight.position.set(120, 250, 150);
+                placeKeyLight(120, 250, 150);
                 dirLight.castShadow = false;
                 hemisphereLight.visible = false;
                 backLight.visible = true;
@@ -2293,9 +2374,18 @@
         const projectColorsGrid = document.getElementById('projectColorsGrid');
         const objectColorInput = document.getElementById('objectColorInput');
 
+        // 10 Farbtöne in je drei Helligkeiten (hell, kräftig, dunkel) und eine Reihe Neutral-/Materialtöne
+        const COLOR_HUES = [
+            ['Rot', '#fca5a5', '#ef4444', '#b91c1c'], ['Orange', '#fdba74', '#f97316', '#c2410c'], ['Gelb', '#fde047', '#eab308', '#a16207'],
+            ['Limette', '#bef264', '#84cc16', '#4d7c0f'], ['Grün', '#86efac', '#22c55e', '#15803d'], ['Türkis', '#5eead4', '#14b8a6', '#0f766e'],
+            ['Himmelblau', '#7dd3fc', '#0ea5e9', '#0369a1'], ['Blau', '#93c5fd', '#3b82f6', '#1d4ed8'], ['Violett', '#c4b5fd', '#8b5cf6', '#6d28d9'],
+            ['Pink', '#f9a8d4', '#ec4899', '#be185d'],
+        ];
+        const COLOR_NEUTRALS = [['Weiß', '#ffffff'], ['Hellgrau', '#e5e7eb'], ['Grau', '#9ca3af'], ['Mittelgrau', '#6b7280'], ['Dunkelgrau', '#374151'],
+            ['Anthrazit', '#111827'], ['Schwarz', '#000000'], ['Holz hell', '#c49a6c'], ['Holz dunkel', '#8b5a2b'], ['Gold', '#d4af37']];
         const standardColors = [
-            '#ef4444', '#f97316', '#eab308', '#22c55e', '#10b981', '#06b6d4', '#3b82f6', 
-            '#6366f1', '#8b5cf6', '#d946ef', '#f43f5e', '#ffffff', '#94a3b8', '#334155'
+            ...[1, 2, 3].flatMap(i => COLOR_HUES.map(h => [`${h[0]} ${['hell', '', 'dunkel'][i - 1]}`.trim(), h[i]])),
+            ...COLOR_NEUTRALS,
         ];
 
         // Einfarbig färben (eine bunte Gruppe wird dabei komplett umgefärbt)
@@ -2322,11 +2412,11 @@
             if (typeof saveState === 'function') saveState();
         }
 
-        function createColorSwatch(color, container, onClick) {
+        function createColorSwatch(color, container, onClick, name) {
             const btn = document.createElement('button');
             btn.className = 'w-[18px] h-[18px] rounded-md hover:scale-125 transition-transform cursor-pointer border border-black/20 dark:border-white/20 shadow-sm flex-shrink-0';
             btn.style.backgroundColor = color;
-            btn.title = color;
+            btn.title = name ? `${name} (${color})` : color;
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 onClick(color);
@@ -2335,8 +2425,8 @@
         }
 
         if (standardColorsGrid) {
-            standardColors.forEach(color => {
-                createColorSwatch(color, standardColorsGrid, applyColorToSelection);
+            standardColors.forEach(([name, color]) => {
+                createColorSwatch(color, standardColorsGrid, applyColorToSelection, name);
             });
         }
 
@@ -2375,6 +2465,114 @@
             if (typeof saveState === 'function') saveState();
         });
 
+
+        // ---------- Farbwähler: Farbfläche (Sättigung/Helligkeit), Farbton, Hex, „Vom Objekt“, Pipette ----------
+        const cpPanel = document.getElementById('colorPickerPanel');
+        const cpSV = document.getElementById('cpSV'), cpKnob = document.getElementById('cpSVKnob');
+        const cpHue = document.getElementById('cpHue'), cpHex = document.getElementById('cpHex');
+        const colorSwatchEl = document.getElementById('colorCurrentSwatch');
+        let cpHSV = { h: 210, s: 1, v: 0.96 };
+        const hsvToHex = ({ h, s, v }) => {
+            const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+            return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+        };
+        const hexToHsv = (hex) => {
+            const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+            const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+            let h = 0;
+            if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            return { h: d ? (h * 60 + 360) % 360 : cpHSV.h, s: max ? d / max : 0, v: max };
+        };
+        function cpRender() {
+            cpSV.style.background = `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${cpHSV.h}, 100%, 50%))`;
+            cpKnob.style.left = (cpHSV.s * 100) + '%';
+            cpKnob.style.top = ((1 - cpHSV.v) * 100) + '%';
+            cpHue.value = Math.round(cpHSV.h);
+        }
+        // Anzeige aktualisieren, wann immer der (unsichtbare) Farbwert gesetzt wird – z. B. bei neuer Auswahl
+        const colorValueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        Object.defineProperty(objectColorInput, 'value', {
+            get() { return colorValueDesc.get.call(this); },
+            set(v) {
+                colorValueDesc.set.call(this, v);
+                colorSwatchEl.style.background = v;
+                if (document.activeElement !== cpHex) cpHex.value = v;
+                if (!cpDragging) { cpHSV = hexToHsv(v); cpRender(); }
+            }
+        });
+        let cpDragging = false;
+        // Live einfärben (ohne Verlaufseintrag), am Ende einmal übernehmen
+        function cpLive(hex) {
+            const targets = colorTargets();
+            colorValueDesc.set.call(objectColorInput, hex);
+            colorSwatchEl.style.background = hex;
+            if (document.activeElement !== cpHex) cpHex.value = hex;
+            targets.forEach(o => { setUniformColor(o, parseInt(hex.slice(1), 16)); refreshEdges(o); });
+        }
+        function cpCommit() {
+            if (!colorTargets().length) return;
+            applyColorToSelection(objectColorInput.value);
+        }
+        document.getElementById('btnColorPicker').addEventListener('click', () => {
+            const open = cpPanel.classList.toggle('hidden') === false;
+            cpPanel.classList.toggle('flex', open);
+            if (open) { cpHSV = hexToHsv(objectColorInput.value); cpHex.value = objectColorInput.value; cpRender(); }
+        });
+        const cpFromEvent = (e) => {
+            const r = cpSV.getBoundingClientRect();
+            cpHSV.s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+            cpHSV.v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+            cpRender(); cpLive(hsvToHex(cpHSV));
+        };
+        cpSV.addEventListener('pointerdown', (e) => { cpDragging = true; cpSV.setPointerCapture(e.pointerId); cpFromEvent(e); });
+        cpSV.addEventListener('pointermove', (e) => { if (cpDragging) cpFromEvent(e); });
+        const cpEnd = () => { if (!cpDragging) return; cpDragging = false; cpCommit(); };
+        cpSV.addEventListener('pointerup', cpEnd); cpSV.addEventListener('pointercancel', cpEnd);
+        cpHue.addEventListener('input', () => { cpDragging = true; cpHSV.h = +cpHue.value; cpRender(); cpLive(hsvToHex(cpHSV)); });
+        cpHue.addEventListener('change', () => { cpDragging = false; cpCommit(); });
+        cpHex.addEventListener('input', () => {
+            let v = cpHex.value.trim(); if (!v.startsWith('#')) v = '#' + v;
+            if (/^#[0-9a-f]{6}$/i.test(v)) { cpHSV = hexToHsv(v.toLowerCase()); cpRender(); cpLive(v.toLowerCase()); }
+        });
+        cpHex.addEventListener('change', cpCommit);
+        cpHex.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { cpHex.blur(); } });
+        // Pipette (EyeDropper – nur Chrome/Edge): Farbe von irgendwo auf dem Bildschirm
+        const cpEye = document.getElementById('cpEyedropper');
+        if ('EyeDropper' in window) {
+            cpEye.classList.remove('hidden');
+            cpEye.addEventListener('click', async () => {
+                try { const r = await new window.EyeDropper().open(); cpHSV = hexToHsv(r.sRGBHex.toLowerCase()); cpRender(); cpLive(r.sRGBHex.toLowerCase()); cpCommit(); }
+                catch (e) { /* abgebrochen */ }
+            });
+        }
+        // „Vom Objekt“: nächster Klick in die 3D-Ansicht übernimmt die Farbe des getroffenen Objekts
+        let cpPickMode = false;
+        const cpFromObjBtn = document.getElementById('cpFromObject');
+        cpFromObjBtn.addEventListener('click', () => {
+            cpPickMode = !cpPickMode;
+            cpFromObjBtn.classList.toggle('!bg-blue-600', cpPickMode); cpFromObjBtn.classList.toggle('!text-white', cpPickMode);
+            renderer.domElement.style.cursor = cpPickMode ? 'crosshair' : '';
+            if (cpPickMode) showToast('Auf ein Objekt klicken, um seine Farbe zu übernehmen (Esc bricht ab).');
+        });
+        const cpStopPick = () => { cpPickMode = false; cpFromObjBtn.classList.remove('!bg-blue-600', '!text-white'); renderer.domElement.style.cursor = ''; };
+        window.addEventListener('keydown', (e) => { if (cpPickMode && e.key === 'Escape') cpStopPick(); });
+        window.addEventListener('pointerdown', (e) => {
+            if (!cpPickMode || e.target !== renderer.domElement || e.button !== 0) return;
+            e.stopImmediatePropagation(); e.preventDefault();
+            const m = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+            raycaster.setFromCamera(m, activeCamera);
+            const hit = raycaster.intersectObjects(interactableObjects.filter(o => o.visible && !o.userData.isHole), false)[0];
+            cpStopPick();
+            if (!hit) { showToast('Kein Objekt getroffen.'); return; }
+            const o = hit.object, col = o.geometry.attributes.color;
+            let hex;
+            if (o.userData.multiColor && col && hit.face) {          // mehrfarbig: Farbe an der Klickstelle
+                const c = new THREE.Color().fromBufferAttribute(col, hit.face.a);
+                hex = '#' + c.getHexString();
+            } else hex = '#' + (o.userData.baseColor ?? 0x0066f5).toString(16).padStart(6, '0');
+            cpHSV = hexToHsv(hex); cpRender(); cpLive(hex); cpCommit();
+            showToast(`Farbe ${hex} übernommen.`);
+        }, true);
 
         // ---------- Miniaturansichten in der Objektliste ----------
         // Ein gemeinsamer kleiner Renderer; jede Miniatur wird zwischengespeichert und nur neu
@@ -3270,8 +3468,50 @@
             });
         });
 
+        // ---- Winkelanzeige beim Drehen: Schild am Mauszeiger mit Drehwinkel (gerastert) und Gesamtdrehung ----
+        const rotLabel = document.createElement('div');
+        rotLabel.id = 'rotLabel';
+        rotLabel.setAttribute('aria-live', 'polite');
+        document.body.appendChild(rotLabel);
+        const lastPointer = { x: 0, y: 0 };
+        window.addEventListener('pointermove', (e) => { lastPointer.x = e.clientX; lastPointer.y = e.clientY; }, true);
+        window.addEventListener('pointerdown', (e) => { lastPointer.x = e.clientX; lastPointer.y = e.clientY; }, true);
+        const fmtDeg = (v) => {
+            const r = Math.round(v * 1e4) / 1e4;                       // bis 1,40625° exakt, sonst sinnvoll gerundet
+            return (Math.abs(r) < 1e-9 ? 0 : r).toLocaleString('de-DE', { maximumFractionDigits: Math.abs(r) < 10 ? 4 : 2 });
+        };
+        const ROT_AXIS_NAMES = { X: 'um X', Y: 'um Y', Z: 'um Z', E: 'um die Blickachse', XYZE: 'frei' };
+        function updateRotLabel() {
+            if (transformControl.mode !== 'rotate' || !transformControl.dragging) { rotLabel.classList.remove('on'); return; }
+            const a = THREE.MathUtils.radToDeg(transformControl.rotationAngle || 0);
+            const axis = ROT_AXIS_NAMES[transformControl.axis] || transformControl.axis || '';
+            let html = `<b>↻ ${axis}: ${a > 0 ? '+' : ''}${fmtDeg(a)}°</b>`;
+            if (selectedObjects.length === 1) {
+                const r = selectedObjects[0].rotation;
+                const wrap = (d) => { d %= 360; if (d > 180) d -= 360; if (d <= -180) d += 360; return Math.abs(d) < 1e-6 ? 0 : d; };
+                const deg = THREE.MathUtils.radToDeg;
+                // Jede Drehung hat zwei gleichwertige XYZ-Schreibweisen – die mit den kleineren Winkeln anzeigen
+                // (statt z. B. „X 180° · Y −51° · Z 180°“ für eine reine Drehung von −129° um Y)
+                const a1 = [wrap(deg(r.x)), wrap(deg(r.y)), wrap(deg(r.z))];
+                const a2 = [wrap(deg(r.x) + 180), wrap(180 - deg(r.y)), wrap(deg(r.z) + 180)];
+                const cost = (a) => Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]);
+                const e = cost(a2) + 1e-6 < cost(a1) ? a2 : a1;
+                html += `<span>Gesamt X ${fmtDeg(e[0])}° · Y ${fmtDeg(e[1])}° · Z ${fmtDeg(e[2])}°</span>`;
+            } else if (selectedObjects.length > 1) {
+                html += `<span>${selectedObjects.length} Objekte um die gemeinsame Mitte</span>`;
+            }
+            const snap = transformControl.rotationSnap;
+            html += `<span class="sub">Raster: ${snap ? fmtDeg(THREE.MathUtils.radToDeg(snap)) + '°' : 'frei'}</span>`;
+            rotLabel.innerHTML = html;
+            rotLabel.style.left = Math.min(window.innerWidth - rotLabel.offsetWidth - 8, lastPointer.x + 18) + 'px';
+            rotLabel.style.top = Math.max(8, lastPointer.y - rotLabel.offsetHeight - 14) + 'px';
+            rotLabel.classList.add('on');
+        }
+        transformControl.addEventListener('objectChange', updateRotLabel);
+
         transformControl.addEventListener('dragging-changed', (event) => {
             controls.enabled = !event.value;
+            if (!event.value) rotLabel.classList.remove('on');
             if (!event.value) {
                 if (transformControl.object === gizmoPivot && selectedObjects.length > 1) {
                     // Verschiebung gemeinsam am Raster ausrichten, damit die Abstände untereinander bleiben
@@ -3731,8 +3971,8 @@
                 case 'import-model': importModelInput.click(); break;
                 case 'import-svg': document.getElementById('importSvgInput').click(); break;
                 case 'import-image': document.getElementById('importImageInput').click(); break;
-                case 'export-selection': exportSTL(selectedObjects, ''); break;
-                case 'export-scene': exportSTL(interactableObjects.filter(o => o.visible && !o.userData.isHole), ''); break;
+                case 'export-selection': exportModel(selectedObjects, ''); break;
+                case 'export-scene': exportModel(interactableObjects.filter(o => o.visible && !o.userData.isHole), ''); break;
             }
         }
 
@@ -3944,6 +4184,196 @@
             edgeHandles.visible = true;
             dimensionGroup.visible = true;
             attachGizmo();
+        }
+
+        // =========================================================================
+        // EXPORT: STL (Slicer), OBJ + MTL als ZIP (mit Farben), GLB (glTF-Standard, mit Farben und Teilen)
+        // =========================================================================
+        const EXPORT_FORMAT_KEY = 'stackcad.exportFormat';
+        const EXPORT_HINTS = {
+            stl: 'STL: nur Form, ohne Farben – Z nach oben, Millimeter.',
+            obj: 'OBJ + MTL als ZIP: mit Farben je Objekt – Z nach oben, Millimeter.',
+            glb: 'GLB: mit Farben und Teilen – glTF-Standard (Y oben, Meter).',
+        };
+        let exportFormat = 'stl';
+        try { const f = localStorage.getItem(EXPORT_FORMAT_KEY); if (EXPORT_HINTS[f]) exportFormat = f; } catch (e) {}
+        function setExportFormat(f) {
+            exportFormat = f;
+            try { localStorage.setItem(EXPORT_FORMAT_KEY, f); } catch (e) {}
+            document.querySelectorAll('#exportFormatRow .export-fmt').forEach(b => {
+                const on = b.dataset.format === f;
+                b.classList.toggle('bg-blue-600', on); b.classList.toggle('text-white', on); b.classList.toggle('shadow', on);
+                b.classList.toggle('text-slate-600', !on); b.classList.toggle('dark:text-slate-300', !on);
+                b.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            document.querySelectorAll('.export-fmt-label').forEach(el => { el.textContent = f.toUpperCase(); });
+            document.getElementById('exportFormatHint').textContent = EXPORT_HINTS[f];
+        }
+        document.querySelectorAll('#exportFormatRow .export-fmt').forEach(b => b.addEventListener('click', () => setExportFormat(b.dataset.format)));
+        setExportFormat(exportFormat);
+
+        function exportModel(objs, suffix) {
+            if (exportFormat === 'stl') return exportSTL(objs, suffix);
+            const list = (objs || []).filter(o => o && o.geometry && !o.userData.isHole);
+            if (!list.length) { showToast('Keine Festkörper zum Exportieren (Bohrungen werden nicht exportiert).'); return; }
+            const base = downloadName((projectNameInput.value || 'StackCAD_Export') + suffix, '');
+            runBusy(`Export als ${exportFormat.toUpperCase()} …`, async () => {
+                try {
+                    const items = exportItems(list, exportFormat === 'obj');
+                    if (exportFormat === 'obj') {
+                        const { obj, mtl } = buildOBJ(items, base + '.mtl');
+                        const enc = new TextEncoder();
+                        downloadBlob(makeZip([{ name: base + '.obj', data: enc.encode(obj) }, { name: base + '.mtl', data: enc.encode(mtl) }]), base + '.zip');
+                    } else {
+                        downloadBlob(new Blob([buildGLB(items, base)], { type: 'model/gltf-binary' }), base + '.glb');
+                    }
+                } catch (err) {
+                    console.error('Export fehlgeschlagen:', err);
+                    showToast('Export fehlgeschlagen: ' + err.message);
+                }
+            });
+        }
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.style.display = 'none'; link.href = url; link.download = filename;
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        // Je Objekt: Geometrie in Weltkoordinaten (ohne Index), Normalen, Farbe(n) als lineare RGB-Werte
+        const _yUpToZUp = new THREE.Matrix4().makeRotationX(Math.PI / 2);   // wie beim STL-Export: vorne = −Y
+        function exportItems(objs, zUp) {
+            return objs.map((o, i) => {
+                o.updateMatrixWorld();
+                const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', src.attributes.position.clone());
+                const multi = !!(o.userData.multiColor && src.attributes.color);
+                if (multi) g.setAttribute('color', src.attributes.color.clone());
+                g.applyMatrix4(o.matrixWorld);
+                if (zUp) g.applyMatrix4(_yUpToZUp);
+                g.computeVertexNormals();
+                const col = new THREE.Color(o.userData.baseColor ?? 0x0066f5);   // linear
+                return { name: o.userData.name || `Objekt ${i + 1}`, geometry: g, multi, color: [col.r, col.g, col.b] };
+            });
+        }
+        const linToSrgb = (x) => x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+        const hex2 = (x) => Math.max(0, Math.min(255, Math.round(linToSrgb(x) * 255))).toString(16).padStart(2, '0');
+
+        // ---- OBJ + MTL (Farben als sRGB in Kd, je Farbe ein Material – wie Tinkercad) ----
+        function buildOBJ(items, mtlName) {
+            const out = ['# StackCAD – Export (Millimeter, Z nach oben)', `mtllib ${mtlName}`];
+            const mats = new Map();     // Hex -> [r, g, b]
+            let vBase = 1;
+            const f6 = (n) => (Math.round(n * 1e4) / 1e4).toString();
+            items.forEach(it => {
+                const p = it.geometry.attributes.position, n = it.geometry.attributes.normal, c = it.geometry.attributes.color;
+                out.push(`o ${it.name.replace(/\s+/g, '_')}`);
+                for (let i = 0; i < p.count; i++) out.push(`v ${f6(p.getX(i))} ${f6(p.getY(i))} ${f6(p.getZ(i))}`);
+                for (let i = 0; i < n.count; i++) out.push(`vn ${f6(n.getX(i))} ${f6(n.getY(i))} ${f6(n.getZ(i))}`);
+                // Dreiecke nach Farbe sortiert ausgeben (mehrfarbige Gruppen: Farbe des ersten Punkts je Dreieck)
+                const byColor = new Map();
+                for (let t = 0; t < p.count; t += 3) {
+                    const rgb = it.multi ? [c.getX(t), c.getY(t), c.getZ(t)] : it.color;
+                    const key = hex2(rgb[0]) + hex2(rgb[1]) + hex2(rgb[2]);
+                    if (!mats.has(key)) mats.set(key, key);
+                    if (!byColor.has(key)) byColor.set(key, []);
+                    byColor.get(key).push(t);
+                }
+                byColor.forEach((tris, key) => {
+                    out.push(`usemtl color_${key}`);
+                    tris.forEach(t => { const a = vBase + t; out.push(`f ${a}//${a} ${a + 1}//${a + 1} ${a + 2}//${a + 2}`); });
+                });
+                vBase += p.count;
+            });
+            const mtl = ['# StackCAD – Farben'];
+            mats.forEach(key => {
+                const [r, g, b] = [0, 2, 4].map(i => (parseInt(key.slice(i, i + 2), 16) / 255).toFixed(4));
+                mtl.push('', `newmtl color_${key}`, 'Ka 0 0 0', `Kd ${r} ${g} ${b}`, 'Ks 0 0 0', 'd 1', 'illum 1');
+            });
+            return { obj: out.join('\n') + '\n', mtl: mtl.join('\n') + '\n' };
+        }
+
+        // ---- ZIP ohne Komprimierung (zwei kleine Textdateien; jeder Entpacker kann das) ----
+        const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+        const crc32 = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC_TABLE[(c ^ d[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+        function makeZip(files) {
+            const enc = new TextEncoder(), parts = [], central = [];
+            let offset = 0;
+            const now = new Date();
+            const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+            const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+            files.forEach(f => {
+                const name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+                const lh = new DataView(new ArrayBuffer(30));
+                lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+                lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+                lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+                parts.push(new Uint8Array(lh.buffer), name, f.data);
+                const ch = new DataView(new ArrayBuffer(46));
+                ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+                ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+                ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, name.length, true);
+                ch.setUint32(42, offset, true);
+                central.push(new Uint8Array(ch.buffer), name);
+                offset += 30 + name.length + size;
+            });
+            const cdSize = central.reduce((n, a) => n + a.length, 0);
+            const end = new DataView(new ArrayBuffer(22));
+            end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+            end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+            return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+        }
+
+        // ---- GLB (glTF 2.0 binär): ein Knoten je Objekt, Y oben, Meter (Wurzelknoten skaliert 0,001) ----
+        function buildGLB(items, sceneName) {
+            const json = {
+                asset: { version: '2.0', generator: 'StackCAD' },
+                scene: 0, scenes: [{ name: sceneName, nodes: [0] }],
+                nodes: [{ name: sceneName, scale: [0.001, 0.001, 0.001], children: [] }],     // Millimeter -> Meter
+                meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [],
+            };
+            const chunks = []; let byteLength = 0;
+            const addView = (arr, target) => {
+                const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+                chunks.push(bytes); const pad = (4 - (bytes.length % 4)) % 4; if (pad) chunks.push(new Uint8Array(pad));
+                json.bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target });
+                byteLength += bytes.length + pad;
+                return json.bufferViews.length - 1;
+            };
+            const addAccessor = (arr, extra) => {
+                json.accessors.push({ bufferView: addView(arr, 34962), componentType: 5126, count: arr.length / 3, type: 'VEC3', ...extra });
+                return json.accessors.length - 1;
+            };
+            items.forEach(it => {
+                const pos = new Float32Array(it.geometry.attributes.position.array);
+                const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+                for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], pos[i + k]); max[k] = Math.max(max[k], pos[i + k]); }
+                const attributes = {
+                    POSITION: addAccessor(pos, { min, max }),
+                    NORMAL: addAccessor(new Float32Array(it.geometry.attributes.normal.array)),
+                };
+                if (it.multi) attributes.COLOR_0 = addAccessor(new Float32Array(it.geometry.attributes.color.array));   // linear, wie glTF verlangt
+                json.materials.push({ name: it.name, doubleSided: false,
+                    pbrMetallicRoughness: { baseColorFactor: it.multi ? [1, 1, 1, 1] : [...it.color, 1], metallicFactor: 0, roughnessFactor: 0.6 } });
+                json.meshes.push({ name: it.name, primitives: [{ attributes, material: json.materials.length - 1, mode: 4 }] });
+                json.nodes.push({ name: it.name, mesh: json.meshes.length - 1 });
+                json.nodes[0].children.push(json.nodes.length - 1);
+            });
+            json.buffers.push({ byteLength });
+            const enc = new TextEncoder();
+            let jsonBytes = enc.encode(JSON.stringify(json));
+            const jpad = (4 - (jsonBytes.length % 4)) % 4;
+            if (jpad) { const t = new Uint8Array(jsonBytes.length + jpad); t.set(jsonBytes); t.fill(0x20, jsonBytes.length); jsonBytes = t; }
+            const total = 12 + 8 + jsonBytes.length + 8 + byteLength;
+            const out = new Uint8Array(total), dv = new DataView(out.buffer);
+            dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+            dv.setUint32(12, jsonBytes.length, true); dv.setUint32(16, 0x4e4f534a, true); out.set(jsonBytes, 20);
+            let o = 20 + jsonBytes.length;
+            dv.setUint32(o, byteLength, true); dv.setUint32(o + 4, 0x004e4942, true); o += 8;
+            chunks.forEach(c => { out.set(c, o); o += c.length; });
+            return out;
         }
 
         if (importJSONInput) {
@@ -4215,6 +4645,10 @@
             const scene = json.scenes ? json.scenes[json.scene || 0] : null;
             (scene ? scene.nodes : json.nodes.map((_, i) => i)).forEach(ni => visit(ni, m));
             if (!V.length) throw new Error('Die GLB-Datei enthält keine Dreiecksnetze');
+            // glTF rechnet in Metern (Tinkercad schreibt Millimeter): sehr kleine Modelle in Millimeter umrechnen
+            let ext = 0;
+            for (let k = 0; k < 3; k++) { let lo = Infinity, hi = -Infinity; for (let i = k; i < V.length; i += 3) { if (V[i] < lo) lo = V[i]; if (V[i] > hi) hi = V[i]; } ext = Math.max(ext, hi - lo); }
+            if (ext > 0 && ext < 5) for (let i = 0; i < V.length; i++) V[i] *= 1000;
             return { ...splitIntoComps(V, byMat), materialsMap: materials };
         }
 
@@ -4443,6 +4877,8 @@
                     : 'Dieser Monat: noch keine Anfragen' + (!known && !(ps.priceIn ?? '') ? ' · Preise eintragen, um Kosten zu sehen' : '');
             });
             document.getElementById('aiDailyLimit').value = aiState.dailyLimit;
+            document.getElementById('aiTimeoutMin').value = aiState.timeoutMin ?? 30;
+            document.getElementById('aiLocalOut').value = aiState.localOut ?? 10000;
             document.getElementById('aiUsdEur').value = aiState.usdEur ?? '';
             const fx = aiState.fx;
             document.getElementById('aiFxInfo').textContent = !fx
@@ -4500,6 +4936,14 @@
             const v = document.getElementById('aiUsdEur').value;
             aiSave({ usdEur: v === '' ? null : parseFloat(v) }, v === '' ? 'Automatischer EZB-Kurs aktiv.' : 'Fester Kurs übernommen.');
         });
+        document.getElementById('btnAiSaveLocalOut').addEventListener('click', () => {
+            const v = Math.max(2000, Math.min(32000, parseInt(document.getElementById('aiLocalOut').value || '10000', 10) || 10000));
+            aiSave({ localOut: v }, `Antwortlänge lokal: ${v.toLocaleString('de-DE')} Tokens.`);
+        });
+        document.getElementById('btnAiSaveTimeout').addEventListener('click', () => {
+            const v = Math.max(1, Math.min(120, parseInt(document.getElementById('aiTimeoutMin').value || '30', 10) || 30));
+            aiSave({ timeoutMin: v }, `Zeitlimit: ${v} Minuten je Erzeugung.`);
+        });
         document.getElementById('btnAiSaveLimit').addEventListener('click', () =>
             aiSave({ dailyLimit: parseInt(document.getElementById('aiDailyLimit').value || '0', 10) }, 'Tageslimit übernommen.'));
         const toggleAiSettings = (show) => { aiSettingsModal.classList.toggle('hidden', !show); aiSettingsModal.classList.toggle('flex', show); if (show) { aiMsg(''); aiLoadStatus().then(() => aiState && aiRenderSettings()); } };
@@ -4508,16 +4952,13 @@
         aiSettingsModal.addEventListener('click', (e) => { if (e.target === aiSettingsModal) toggleAiSettings(false); });
 
         // ---- Erzeugen ----
-        // KI-Koordinaten wie im CAD üblich: X rechts, Y nach hinten, Z nach oben.
-        // StackCAD: X rechts, Y nach oben, Z nach vorne  ->  (x, y, z)_KI = (x, -z, y)_StackCAD
-        const AI_BASIS = new THREE.Matrix4().set(1, 0, 0, 0,  0, 0, 1, 0,  0, -1, 0, 0,  0, 0, 0, 1);   // KI -> StackCAD
-        const AI_BASIS_INV = AI_BASIS.clone().invert();
+        // KI-Koordinaten = StackCAD-Koordinaten (wie in vis-3d): X rechts, Y oben, Z nach vorne – keine Umrechnung
         function aiSelectionContext() {
             return selectedObjects.slice(0, 50).map(o => {
                 const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
                 const r = (v) => Math.round(v * 100) / 100;
                 return { name: o.userData.name || 'Objekt', shape: o.userData.shapeType || '', hole: !!o.userData.isHole,
-                    size: { x: r(sz.x), y: r(sz.z), z: r(sz.y) }, center: { x: r(c.x), y: r(-c.z), z: r(c.y) } };
+                    size: { x: r(sz.x), y: r(sz.y), z: r(sz.z) }, center: { x: r(c.x), y: r(c.y), z: r(c.z) } };
             });
         }
         function aiShapeGeometry(part) {
@@ -4526,24 +4967,22 @@
             return def ? def.make() : new THREE.BoxGeometry(20, 20, 20);
         }
         function buildAiPlan(plan, { keepPosition, asGroup }) {
+            const d = THREE.MathUtils.degToRad;
             const meshes = plan.parts.map(part => {
                 const geo = aiShapeGeometry(part);
                 geo.computeBoundingBox();
                 const c = geo.boundingBox.getCenter(new THREE.Vector3());
                 geo.translate(-c.x, -c.y, -c.z);
-                const base = geo.boundingBox.getSize(new THREE.Vector3());    // StackCAD-Achsen: x Breite, y Höhe, z Tiefe
+                const base = geo.boundingBox.getSize(new THREE.Vector3());
                 const material = getDefaultMaterial();
                 const mesh = new THREE.Mesh(geo, material);
                 const color = parseInt(part.color.slice(1), 16);
-                Object.assign(mesh.userData, { baseColor: color, isHole: false, shapeType: part.shape === 'polygon' ? 'polygon' : part.shape,
+                Object.assign(mesh.userData, { baseColor: color, isHole: false, shapeType: part.shape,
                     bevelMode: 'none', bevelRadius: 2.5, bevelSegments: 6, activeEdges: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], name: part.name });
-                // Lage: Drehung im KI-System, in StackCAD-Achsen umgerechnet; Größe über die Skalierung
-                const d = THREE.MathUtils.degToRad;
-                const rot = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(d(part.rotation.x), d(part.rotation.y), d(part.rotation.z), 'XYZ'));
-                const rotS = AI_BASIS.clone().multiply(rot).multiply(AI_BASIS_INV);
-                mesh.quaternion.setFromRotationMatrix(rotS);
-                mesh.scale.set(part.size.x / (base.x || 1), part.size.z / (base.y || 1), part.size.y / (base.z || 1));
-                mesh.position.set(part.position.x, part.position.z, -part.position.y);
+                // Größe über die Skalierung (jede Form füllt ihren Quader), Lage und Drehung direkt übernommen
+                mesh.scale.set(part.width / (base.x || 1), part.height / (base.y || 1), part.depth / (base.z || 1));
+                mesh.rotation.set(d(part.rotX), d(part.rotY), d(part.rotZ), 'XYZ');
+                mesh.position.set(part.x, part.y, part.z);
                 material.color.setHex(color);
                 if (part.hole) {
                     mesh.userData.isHole = true;
@@ -4553,33 +4992,160 @@
                 mesh.updateMatrixWorld();
                 return mesh;
             });
-            // Ohne Bezug: mittig auf die Bauplatte stellen
+            // Bohrungen wirken nur innerhalb ihrer group; Bohrungen ohne group würden nichts schneiden -> weglassen
+            const keep = meshes.filter((m, i) => !plan.parts[i].hole || plan.parts[i].group);
+            // Ohne Bezug: auf die Bauplatte stellen (tiefster Punkt y = 0) und mittig ausrichten
             if (!keepPosition) {
                 const all = new THREE.Box3();
-                meshes.filter(m => !m.userData.isHole).forEach(m => all.expandByObject(m));
+                keep.filter(m => !m.userData.isHole).forEach(m => all.expandByObject(m));
                 const c = all.getCenter(new THREE.Vector3());
                 const shift = new THREE.Vector3(snapToGrid(-c.x, currentGridStep), -all.min.y, snapToGrid(-c.z, currentGridStep));
-                meshes.forEach(m => { m.position.add(shift); m.updateMatrixWorld(); });
+                keep.forEach(m => { m.position.add(shift); m.updateMatrixWorld(); });
             }
-            meshes.forEach(m => { refreshEdges(m); scene.add(m); interactableObjects.push(m); });
-            if (asGroup && meshes.length > 1) {
-                selectObjects(meshes);
-                groupSelectedObjectsNow();          // Boolesche Verschmelzung, Bohrungen werden ausgeschnitten
+            keep.forEach(m => { refreshEdges(m); scene.add(m); interactableObjects.push(m); });
+            const removeFromScene = (objs) => objs.forEach(o => { scene.remove(o); const i = interactableObjects.indexOf(o); if (i > -1) interactableObjects.splice(i, 1); });
+            const mergeInto = (objs, name) => {         // zusammensetzen ohne Boolesche Verschmelzung (robust)
+                const at = Math.min(...objs.map(o => interactableObjects.indexOf(o)).filter(i => i > -1));
+                removeFromScene(objs);
+                const g = makeMergedGroup(objs, name);
+                scene.add(g); insertObjectAt(g, Number.isFinite(at) ? at : -1);
+                return g;
+            };
+            // Gruppen bilden: nur wo eine Bohrung dabei ist, wird verschmolzen (schneidet); sonst zusammengesetzt
+            const groups = new Map(), results = [];
+            keep.forEach(m => {
+                const g = plan.parts[meshes.indexOf(m)].group;
+                if (!g) { results.push(m); return; }
+                if (!groups.has(g)) groups.set(g, []);
+                groups.get(g).push(m);
+            });
+            for (const [name, members] of groups) {
+                const solids = members.filter(m => !m.userData.isHole);
+                if (!solids.length) { removeFromScene(members); continue; }
+                if (members.length === 1) { results.push(members[0]); continue; }
+                if (solids.length === members.length) { results.push(mergeInto(members, name)); continue; }
+                selectObjects(members);
+                groupSelectedObjectsNow();
                 const g = selectedObjects.length === 1 && selectedObjects[0].userData.isGroup ? selectedObjects[0] : null;
-                if (g) { g.userData.name = plan.name; updateObjectList(); return [g]; }
-                showToast('Gruppieren hat nicht geklappt – die Teile bleiben einzeln.');
+                if (g) { g.userData.name = name; results.push(g); }
+                else {                                   // Ausschneiden misslungen: Teile ohne Bohrungen behalten
+                    removeFromScene(members.filter(m => m.userData.isHole));
+                    results.push(mergeInto(solids, name));
+                    showToast(`„${name}“: Bohrungen konnten nicht ausgeschnitten werden.`);
+                }
             }
+            let added = results;
+            if (asGroup && results.length > 1) added = [mergeInto(results, plan.name)];
             updateObjectList();
-            selectObjects(meshes);
+            selectObjects(added);
             saveState();
-            return meshes;
+            return added;
         }
+
+        // ---- Fotos als Vorlage (bis 4): im Browser verkleinern (schneller Upload, weniger Tokens), als JPEG senden ----
+        const aiImages = [];    // [{ mime, data (base64), w, h, url }]
+        const AI_IMG_MAX = 1536, AI_IMG_COUNT = 4;
+        async function aiPrepareImage(file) {
+            const url = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('Bild konnte nicht gelesen werden (Format?)')); i.src = url; });
+                const k = Math.min(1, AI_IMG_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+                const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+                const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                const ctx = cv.getContext('2d');
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);          // transparente PNGs auf Weiß
+                ctx.drawImage(img, 0, 0, w, h);
+                const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+                return { mime: 'image/jpeg', data: dataUrl.split(',')[1], w, h, url: dataUrl };
+            } finally { URL.revokeObjectURL(url); }
+        }
+        async function aiAddImages(files) {
+            const imgs = [...(files || [])].filter(f => /^image\//.test(f.type));
+            if (!imgs.length) { showToast('Bitte eine Bilddatei wählen.'); return; }
+            const free = AI_IMG_COUNT - aiImages.length;
+            if (free <= 0) { showToast(`Höchstens ${AI_IMG_COUNT} Fotos – bitte zuerst eines entfernen.`); return; }
+            if (imgs.length > free) showToast(`Höchstens ${AI_IMG_COUNT} Fotos – ${imgs.length - free} ${imgs.length - free === 1 ? 'wurde' : 'wurden'} nicht übernommen.`);
+            for (const f of imgs.slice(0, free)) {
+                try { aiImages.push(await aiPrepareImage(f)); } catch (err) { showToast('Foto: ' + err.message); }
+            }
+            aiRenderImages();
+        }
+        function aiRenderImages() {
+            const list = document.getElementById('aiImageList');
+            list.innerHTML = '';
+            aiImages.forEach((im, i) => {
+                const box = document.createElement('div');
+                box.className = 'relative shrink-0';
+                box.title = `Foto ${i + 1}: ${im.w} × ${im.h} px · ${Math.round(im.data.length * 0.75 / 1024)} KB`;
+                const img = document.createElement('img');
+                img.src = im.url; img.alt = `Foto ${i + 1}`;
+                img.className = 'h-12 w-12 object-cover rounded-lg border border-slate-300 dark:border-slate-600';
+                const nr = document.createElement('span');
+                nr.className = 'absolute bottom-0.5 left-0.5 px-1 rounded bg-black/60 text-white text-[9px] leading-tight';
+                nr.textContent = i + 1;
+                const del = document.createElement('button');
+                del.className = 'absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-700 hover:bg-red-600 text-white text-[11px] leading-none cursor-pointer';
+                del.title = `Foto ${i + 1} entfernen`; del.textContent = '×';
+                del.addEventListener('click', (e) => { e.preventDefault(); aiImages.splice(i, 1); aiRenderImages(); });
+                box.append(img, nr, del);
+                list.append(box);
+            });
+            list.classList.toggle('hidden', aiImages.length === 0);
+            const kb = Math.round(aiImages.reduce((a, im) => a + im.data.length * 0.75, 0) / 1024);
+            document.getElementById('aiImageInfo').textContent = aiImages.length ? `${aiImages.length} / ${AI_IMG_COUNT} Fotos · ${kb} KB` : '';
+            document.getElementById('aiImageAddText').textContent = aiImages.length ? '📷 Weiteres Foto' : '📷 Fotos anhängen';
+            document.getElementById('aiImageAdd').classList.toggle('opacity-50', aiImages.length >= AI_IMG_COUNT);
+            document.getElementById('aiImageInput').value = '';
+        }
+        function aiClearImages() { aiImages.length = 0; aiRenderImages(); }
+        document.getElementById('aiImageInput').addEventListener('change', (e) => aiAddImages(e.target.files));
+        document.getElementById('aiPrompt').addEventListener('paste', (e) => {
+            const fs = [...(e.clipboardData?.files || [])].filter(f => /^image\//.test(f.type));
+            if (fs.length) { e.preventDefault(); aiAddImages(fs); }
+        });
+        const aiCardEl = document.getElementById('aiCard');
+        aiCardEl.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); aiCardEl.classList.add('ring-2', 'ring-violet-500'); } });
+        aiCardEl.addEventListener('dragleave', () => aiCardEl.classList.remove('ring-2', 'ring-violet-500'));
+        aiCardEl.addEventListener('drop', (e) => {
+            aiCardEl.classList.remove('ring-2', 'ring-violet-500');
+            const fs = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type));
+            if (fs.length) { e.preventDefault(); e.stopPropagation(); aiAddImages(fs); }
+        });
+
+        // ---- „Bauplan ansehen“: unveränderte Antwort der KI (zur Fehlersuche, auch wenn sie verworfen wurde) ----
+        let aiLastRaw = null;
+        function aiRememberPlan(raw, meta) {
+            aiLastRaw = raw == null ? null : { raw, meta };
+            document.getElementById('btnAiShowPlan').classList.toggle('hidden', aiLastRaw === null);
+        }
+        const aiPlanModal = document.getElementById('aiPlanModal');
+        const aiPlanText = () => typeof aiLastRaw.raw === 'string' ? aiLastRaw.raw : JSON.stringify(aiLastRaw.raw, null, 2);
+        document.getElementById('btnAiShowPlan').addEventListener('click', () => {
+            if (!aiLastRaw) return;
+            const parts = Array.isArray(aiLastRaw.raw && aiLastRaw.raw.parts) ? aiLastRaw.raw.parts : [];
+            const holes = parts.filter(p => p && p.hole === true).length;
+            document.getElementById('aiPlanInfo').textContent = typeof aiLastRaw.raw === 'string' ? `${aiLastRaw.meta} · Rohtext der KI-Antwort (kein vollständiger Bauplan).` : `${aiLastRaw.meta} · ${parts.length} Teile in der Antwort, davon ${holes} als Bohrung markiert. ` +
+                'Koordinaten in mm: x rechts, y oben, z vorne; x/y/z = Mittelpunkt eines Teils.';
+            document.getElementById('aiPlanJson').textContent = aiPlanText();
+            aiPlanModal.classList.remove('hidden'); aiPlanModal.classList.add('flex');
+        });
+        const closeAiPlan = () => { aiPlanModal.classList.add('hidden'); aiPlanModal.classList.remove('flex'); };
+        document.getElementById('btnCloseAiPlan').addEventListener('click', closeAiPlan);
+        aiPlanModal.addEventListener('click', (e) => { if (e.target === aiPlanModal) closeAiPlan(); });
+        document.getElementById('btnAiPlanCopy').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(aiPlanText()); showToast('Bauplan kopiert.'); }
+            catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('aiPlanJson')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); showToast('Text markiert – mit Strg+C kopieren.'); }
+        });
+        document.getElementById('btnAiPlanDownload').addEventListener('click', () =>
+            downloadBlob(new Blob([aiPlanText()], { type: 'application/json' }), downloadName('KI-Bauplan ' + ((aiLastRaw.raw && aiLastRaw.raw.name) || ''), '.json')));
+
         // Läuft die KI als Hintergrundauftrag auf dem Server, regelmäßig nach dem Stand fragen (kein Zeitlimit
         // durch einen vorgeschalteten Proxy); Fortschritt in der Ladeanzeige zeigen
         async function aiWaitForJob(job, label) {
             const t0 = Date.now();
             let netErrors = 0;
-            while (Date.now() - t0 < 25 * 60 * 1000) {
+            const limitMin = (aiState && aiState.timeoutMin) || 30;
+            while (Date.now() - t0 < (limitMin + 5) * 60 * 1000) {   // Server bricht nach dem Zeitlimit selbst ab; 5 min Puffer
                 await new Promise(r => setTimeout(r, 1500));
                 let st;
                 try { st = await apiJson('api.php?action=ai_job&id=' + job + '&t=' + Date.now()); netErrors = 0; }
@@ -4588,21 +5154,24 @@
                     continue;                                   // kurzer Netzaussetzer: weiter versuchen
                 }
                 if (st.status === 'done') return st.result;
-                if (st.status === 'error') throw new Error(st.error || 'Unbekannter Fehler');
+                if (st.status === 'error') { const e = new Error(st.error || 'Unbekannter Fehler'); e.raw = st.raw; throw e; }
                 const secs = st.elapsed ?? Math.round((Date.now() - t0) / 1000);
                 const time = secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`;
                 const prog = st.tokens ? ` · ${st.tokens.toLocaleString('de-DE')} Tokens` : st.thinking ? ` · ${st.thinking.toLocaleString('de-DE')} Denk-Tokens` : '';
-                busyText.textContent = `${label}\n${st.phase ? st.phase.charAt(0).toUpperCase() + st.phase.slice(1) : 'Läuft'}${prog} · ${time}`;
+                const lim = st.limit ? ` / ${Math.round(st.limit / 60)} min` : '';
+                busyText.textContent = `${label}\n${st.phase ? st.phase.charAt(0).toUpperCase() + st.phase.slice(1) : 'Läuft'}${prog} · ${time}${lim}`;
             }
-            throw new Error('Keine Antwort nach 25 Minuten – bitte ein kleineres Modell wählen.');
+            throw new Error(`Keine Antwort nach ${limitMin + 5} Minuten – Zeitlimit in den KI-Einstellungen erhöhen oder ein kleineres Modell wählen.`);
         }
 
         document.getElementById('btnAiGenerate').addEventListener('click', async () => {
-            const prompt = document.getElementById('aiPrompt').value.trim();
-            if (!prompt) { showToast('Bitte beschreiben, was erstellt werden soll.'); return; }
+            let prompt = document.getElementById('aiPrompt').value.trim();
+            if (!prompt && aiImages.length) prompt = aiImages.length > 1 ? 'Baue das Objekt auf den Fotos nach.' : 'Baue das Objekt auf dem Foto nach.';
+            if (!prompt) { showToast('Bitte beschreiben, was erstellt werden soll – oder ein Foto anhängen.'); return; }
             const provider = aiProviderSelect.value;
             const useSel = document.getElementById('aiUseSelection').checked && selectedObjects.length > 0;
             const body = { provider, prompt, context: useSel ? aiSelectionContext() : [] };
+            if (aiImages.length) body.images = aiImages.map(im => ({ mime: im.mime, data: im.data }));
             const noteEl = document.getElementById('aiNote');
             const btn = document.getElementById('btnAiGenerate');
             btn.disabled = true;
@@ -4614,6 +5183,7 @@
                     return start && start.job ? aiWaitForJob(start.job, label) : start;
                 });
             } catch (err) {
+                aiRememberPlan(err.raw ?? null, `${AI_NAMES[provider]} – Bauplan wurde verworfen: ${err.message}`);
                 showToast('KI: ' + err.message.replace(/^HTTP \d+: /, ''));
                 btn.disabled = false; aiLoadStatus();
                 return;
@@ -4622,12 +5192,13 @@
                 await runBusy('Objekt wird aufgebaut …', () => buildAiPlan(res.plan, { keepPosition: useSel, asGroup: document.getElementById('aiAsGroup').checked }));
             } catch (err) { console.error(err); showToast('Bauplan konnte nicht umgesetzt werden: ' + err.message); }
             const u = res.usage;
-            noteEl.textContent = `„${res.plan.name}“ – ${res.plan.parts.length} ${res.plan.parts.length === 1 ? 'Teil' : 'Teile'} · ${AI_NAMES[res.provider]} (${res.model})` +
+            noteEl.textContent = `„${res.plan.name}“ – ${res.plan.parts.length} ${res.plan.parts.length === 1 ? 'Teil' : 'Teile'}${body.image ? ' · mit Foto' : ''} · ${AI_NAMES[res.provider]} (${res.model})` +
                 (aiState && aiState.providers[res.provider] && aiState.providers[res.provider].local
                     ? ` · kostenlos (${(u.inputTokens + u.outputTokens).toLocaleString('de-DE')} Tokens)`
                     : u.cost != null ? ` · ca. ${fmtCost(u.cost, res.fx)}` : ` · ${u.inputTokens + u.outputTokens} Tokens`) + (res.plan.note ? '\n' + res.plan.note : '');
             noteEl.style.whiteSpace = 'pre-line';
             noteEl.classList.remove('hidden');
+            aiRememberPlan(res.raw ?? res.plan, `${AI_NAMES[res.provider]} (${res.model})`);
             btn.disabled = false;
             aiLoadStatus();
         });
@@ -5658,10 +6229,12 @@
         // Kamera um den aktuellen Drehpunkt (controls.target) in eine Richtung schwenken – der Abstand bleibt.
         // Früher wurde um den Nullpunkt gedreht; nach Verschieben/Einpassen stand die Ansicht dann schief.
         let animFromTarget = new THREE.Vector3(), animToTarget = new THREE.Vector3();
-        // Mitte der sichtbaren Objekte (ohne Objekte: Mitte der Arbeitsfläche)
+        // Drehpunkt für Ansichtswechsel: Mitte der markierten Objekte; ohne Markierung die Mitte aller sichtbaren
+        // Objekte (ohne Objekte: Mitte der Arbeitsfläche)
         function sceneViewCenter() {
             const box = new THREE.Box3();
-            interactableObjects.forEach(o => { if (o.visible) box.expandByObject(o); });
+            const sel = selectedObjects.filter(o => o.visible);
+            (sel.length ? sel : interactableObjects.filter(o => o.visible)).forEach(o => box.expandByObject(o));
             return box.isEmpty() ? new THREE.Vector3(0, 0, 0) : box.getCenter(new THREE.Vector3());
         }
         // recenter: Drehpunkt dabei auf die Objekte setzen (Ansichts-Buttons, Würfel); beim Skizzieren nicht
