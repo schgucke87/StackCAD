@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v58</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v58</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v59</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v59</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -1573,7 +1573,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v58</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v59</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -4294,7 +4294,7 @@
             objs.forEach(obj => {
                 const featureEdges = obj.children.filter(c => c.userData && c.userData.isFeatureEdge);
                 featureEdges.forEach(e => obj.remove(e));
-                const clone = obj.clone();
+                const clone = cloneLight(obj);
                 clone.position.copy(obj.position);
                 clone.quaternion.copy(obj.quaternion);
                 clone.scale.copy(obj.scale);
@@ -6154,7 +6154,7 @@
 
             const clones = [];
             objs.forEach(o => {
-                const c = o.clone();
+                const c = cloneLight(o);
                 c.material = o.material.clone();
                 if (c.material.emissive) c.material.emissive.setHex(0x000000);
                 thumbScene.add(c);
@@ -10593,6 +10593,15 @@
         // Das ist sicher, weil Geometrien in StackCAD nie direkt verändert, sondern immer ersetzt werden
         // (Fase, Spiegeln, Gruppieren … erzeugen neue Geometrien). Früher lag die ganze Szene bis zu 30× im
         // Speicher, bei großen Projekten lief der Browser dadurch voll.
+        // Objekt kopieren OHNE die Zusatzdaten über JSON zu schleusen: three.js macht sonst
+        // JSON.parse(JSON.stringify(userData)) – bei Gruppen stecken darin die Originalteile samt Geometrie,
+        // bei großen Modellen dauerte das Sekunden (Hänger nach jedem Verschieben). Zusatzdaten setzt der Aufrufer.
+        function cloneLight(obj) {
+            const ud = obj.userData;
+            obj.userData = {};
+            try { return obj.clone(); } finally { obj.userData = ud; }
+        }
+
         function cloneUserDataForHistory(ud) {
             const out = {};
             for (const k in ud) {
@@ -10608,7 +10617,7 @@
         }
 
         function cloneObjectDeepForHistory(obj) {
-            const clone = obj.clone();                       // teilt die Geometrie (wird nie direkt verändert)
+            const clone = cloneLight(obj);                   // teilt die Geometrie (wird nie direkt verändert)
             if (obj.geometry) clone.geometry = obj.geometry;
             if (obj.material) clone.material = obj.material.clone();
             clone.userData = cloneUserDataForHistory(obj.userData || {});
@@ -10731,7 +10740,7 @@
         let clipboard = [];
 
         function deepCloneCADObject(source) {
-            const clone = source.clone();
+            const clone = cloneLight(source);
             if (source.geometry) clone.geometry = source.geometry.clone();
             if (source.material) clone.material = source.material.clone();
 
