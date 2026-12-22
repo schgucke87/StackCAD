@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v54</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v54</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v55</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v55</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -998,7 +998,7 @@
                 <span class="collapse-chevron text-slate-400 dark:text-slate-500 text-[10px] transition-transform">▼</span>
             </div>
 
-            <p data-multi-only class="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Änderungen gelten für alle markierten Objekte. Kanten, Drehen und Skalieren gehen nur einzeln.</p>
+            <p data-multi-only class="text-[11px] text-slate-500 dark:text-slate-400 -mt-1">Änderungen gelten für alle markierten Objekte. Die Griffe am gemeinsamen Rahmen skalieren alle zusammen; Kanten gehen nur einzeln.</p>
             <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button id="btnSolid" class="flex-1 bg-blue-600 text-white font-semibold py-1.5 px-2 rounded-lg shadow-xs cursor-pointer text-xs transition-all">Festkörper</button>
                 <button id="btnHole" class="flex-1 bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-semibold py-1.5 px-2 rounded-lg cursor-pointer text-xs transition-all">Bohrung</button>
@@ -1514,7 +1514,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v54</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v55</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -9019,6 +9019,7 @@
                 dimY.style.display = 'none';
                 dimZ.style.display = 'none';
                 dimensionGroup.clear();
+                createMultiHandles();
             } else {
                 isEdgeSelectMode = false;
                 propertiesPanel.classList.add('hidden');
@@ -9033,6 +9034,123 @@
             }
             updateGroupListButton();
             updateObjectList();
+        }
+
+        // ===== Griffe bei Mehrfachauswahl: am gemeinsamen Rahmen (Welt-Achsen) aller markierten Objekte =====
+        let multiDrag = null;     // laufendes Ziehen: { box0, anchor, items: [{ o, pos, scale, quat }] }
+        function selectionWorldBox(objs) {
+            const box = new THREE.Box3(), tmp = new THREE.Box3();
+            objs.forEach(o => {
+                o.updateMatrixWorld();
+                if (o.geometry) {
+                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                    tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+                } else tmp.setFromObject(o);
+                box.union(tmp);
+            });
+            return box;
+        }
+        function createMultiHandles() {
+            cornerHandles.clear();
+            const boxGeo = new THREE.BoxGeometry(2.0, 2.0, 2.0);
+            const arrowGeo = new THREE.ConeGeometry(2.0, 5.0, 16);
+            arrowGeo.translate(0, 2.5, 0);
+            const add = (frac, geo, fillColor, lockAxes, isElevation = false) => {
+                const handle = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: fillColor, depthTest: false }));
+                const line = new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+                    new THREE.LineBasicMaterial({ color: fillColor === 0x000000 ? 0xffffff : 0x000000, depthTest: false }));
+                line.raycast = function () {};
+                handle.add(line);
+                handle.renderOrder = 999;
+                handle.userData = { multi: true, frac: new THREE.Vector3(...frac), baseColor: fillColor, lockAxes, isElevation };
+                cornerHandles.add(handle);
+            };
+            for (const x of [0, 1]) for (const z of [0, 1]) add([x, 0, z], boxGeo, 0xffffff, ['y']);   // Ecken unten
+            for (const x of [0, 1]) add([x, 0, 0.5], boxGeo, 0x000000, ['y', 'z']);                    // Kantenmitten
+            for (const z of [0, 1]) add([0.5, 0, z], boxGeo, 0x000000, ['y', 'x']);
+            add([0.5, 1, 0.5], boxGeo, 0xffffff, ['x', 'z']);                                          // Höhe
+            add([0.5, 1, 0.5], arrowGeo, 0x000000, [], true);                                         // anheben
+        }
+        function updateMultiHandles() {
+            const box = selectionWorldBox(selectedObjects), size = box.getSize(new THREE.Vector3());
+            raycaster.setFromCamera(mouse, activeCamera);
+            let hovered = raycaster.intersectObjects(cornerHandles.children, false)[0]?.object || null;
+            if (hovered && hovered.type === 'LineSegments' && hovered.parent) hovered = hovered.parent;
+            cornerHandles.children.forEach(handle => {
+                const f = handle.userData.frac;
+                const worldPos = new THREE.Vector3(box.min.x + f.x * size.x, box.min.y + f.y * size.y, box.min.z + f.z * size.z);
+                let k = activeCamera.isPerspectiveCamera ? activeCamera.position.distanceTo(worldPos) / 250 : 1 / activeCamera.zoom;
+                k = Math.max(0.4, Math.min(k, 1.2)) * (touchUI ? 2 : 1);
+                if (handle.userData.isElevation) worldPos.y += 8.0 * k;
+                handle.position.copy(worldPos);
+                handle.quaternion.identity();
+                handle.scale.setScalar(k);
+                handle.material.color.setHex(handle === activeCorner ? 0xef4444 : handle === hovered ? 0x3b82f6 : handle.userData.baseColor);
+            });
+        }
+        function startMultiHandleDrag(handle) {
+            activeCorner = handle;
+            handle.material.color.setHex(0xef4444);
+            const box0 = selectionWorldBox(selectedObjects);
+            const f = handle.userData.frac, lock = handle.userData.lockAxes, c = box0.getCenter(new THREE.Vector3());
+            // Gegenüberliegende Seite bleibt stehen, gesperrte Richtungen skalieren (proportional) um die Mitte, unten bleibt unten
+            const anchor = new THREE.Vector3();
+            ['x', 'z'].forEach(a => { anchor[a] = lock.includes(a) ? c[a] : (f[a] === 0 ? box0.max[a] : box0.min[a]); });
+            anchor.y = box0.min.y;
+            multiDrag = { box0, anchor, items: selectedObjects.map(o => ({ o, pos: o.position.clone(), scale: o.scale.clone(), quat: o.quaternion.clone() })) };
+            const camDir = activeCamera.getWorldDirection(new THREE.Vector3()).normalize();
+            const vert = camDir.clone(); vert.y = 0; vert.normalize();
+            if (vert.lengthSq() < 0.1) vert.set(0, 0, 1);
+            if (handle.userData.isElevation) dragPlane.setFromNormalAndCoplanarPoint(vert, handle.position);
+            else if (lock.length === 2) dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), handle.position);
+            else dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), handle.position);
+            raycaster.ray.intersectPlane(dragPlane, initialHitPoint);
+            controls.enabled = false;
+            transformControl.detach();
+        }
+        function applyMultiHandleDrag(hit) {
+            const { box0, anchor, items } = multiDrag;
+            if (activeCorner.userData.isElevation) {
+                let newMin = snapToGrid(box0.min.y + hit.y - initialHitPoint.y, currentGridStep);
+                if (isSnapEnabled && Math.abs(newMin) < 6) newMin = 0;
+                const dy = newMin - box0.min.y;
+                items.forEach(it => { it.o.position.y = it.pos.y + dy; it.o.updateMatrixWorld(); });
+                return;
+            }
+            const size0 = box0.getSize(new THREE.Vector3()), lock = activeCorner.userData.lockAxes;
+            const fac = new THREE.Vector3(1, 1, 1), moved = [];
+            ['x', 'y', 'z'].forEach(a => {
+                if (lock.includes(a) || size0[a] < 1e-6) return;
+                const dist = Math.abs(hit[a] - anchor[a]);
+                fac[a] = Math.max(currentGridStep, Math.round(dist / currentGridStep) * currentGridStep) / size0[a];
+                moved.push(a);
+            });
+            if (isProportional && moved.length) fac.setScalar(Math.max(...moved.map(a => fac[a])));
+            const d = new THREE.Vector3();
+            items.forEach(it => {
+                it.o.position.copy(it.pos).sub(anchor).multiply(fac).add(anchor);
+                // Welt-Faktoren auf die (evtl. gedrehten) Objektachsen umrechnen – bei 90°-Drehungen exakt
+                ['x', 'y', 'z'].forEach((a, i) => {
+                    d.set(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0).applyQuaternion(it.quat);
+                    it.o.scale[a] = it.scale[a] * Math.hypot(d.x * fac.x, d.y * fac.y, d.z * fac.z);
+                });
+                it.o.updateMatrixWorld();
+            });
+        }
+        function endMultiHandleDrag(cancel) {
+            const wasScaling = !activeCorner.userData.isElevation;
+            if (cancel) multiDrag.items.forEach(it => { it.o.position.copy(it.pos); it.o.scale.copy(it.scale); it.o.updateMatrixWorld(); });
+            activeCorner.material.color.setHex(activeCorner.userData.baseColor);
+            activeCorner = null; touchPickOffset = null;
+            snapGuideGroup.clear();
+            controls.enabled = true;
+            const objs = multiDrag.items.map(it => it.o);
+            multiDrag = null;
+            if (usesGizmo()) attachGizmo();
+            if (cancel) return;
+            const rebuild = wasScaling ? objs.filter(o => needsBevelRebuild(o)) : [];
+            if (rebuild.length) runBusy('Kanten werden an die neue Größe angepasst …', () => { rebuild.forEach(o => rebuildBevelAfterScale(o)); saveState(); });
+            else saveState();
         }
 
         function createCornerHandles(obj) {
@@ -9129,6 +9247,7 @@
         }
 
         function updateCornerHandles() {
+            if (selectedObjects.length > 1) { if (cornerHandles.children.length) updateMultiHandles(); return; }
             if (selectedObjects.length !== 1) return;
             const sel = selectedObjects[0];
             sel.updateMatrixWorld();
@@ -9207,6 +9326,19 @@
                 if (edgeIntersects.length > 0) {
                     toggleEdgeByHandle(selectedObjects[0], edgeIntersects[0].object);
                     return;
+                }
+            }
+
+            if (selectedObjects.length > 1 && cornerHandles.children.length) {
+                const hits = pickWithTolerance(cornerHandles.children, event);
+                if (hits.length) {
+                    let h = hits[0].object;
+                    if (h.type === 'LineSegments' && h.parent) h = h.parent;
+                    if (h.userData && h.userData.multi) {
+                        touchPickOffset = touch ? lastPickOffset : null;
+                        startMultiHandleDrag(h);
+                        return;
+                    }
                 }
             }
 
@@ -9415,6 +9547,13 @@
                 return;
             }
 
+            if (activeCorner && multiDrag) {
+                raycaster.setFromCamera(mouse, activeCamera);
+                const hit = new THREE.Vector3();
+                if (raycaster.ray.intersectPlane(dragPlane, hit)) applyMultiHandleDrag(hit);
+                return;
+            }
+
             if (activeCorner && selectedObjects.length === 1) {
                 const sel = selectedObjects[0];
                 raycaster.setFromCamera(mouse, activeCamera);
@@ -9607,6 +9746,8 @@
                 }
             }
 
+            if (activeCorner && multiDrag) endMultiHandleDrag(false);
+
             if (activeCorner && selectedObjects.length === 1) {
                 const wasScaling = !activeCorner.userData.isElevation;
                 activeCorner.material.color.setHex(activeCorner.userData.baseColor);
@@ -9706,6 +9847,7 @@
             sketchDown = null;
             if (isSelecting && selectionBoxEl) { isSelecting = false; selectionBoxEl.classList.add('hidden'); }
             if (isDraggingBody) cancelBodyDrag();
+            if (activeCorner && multiDrag) endMultiHandleDrag(true);
             if (activeCorner && selectedObjects.length === 1) {
                 const sel = selectedObjects[0];
                 sel.scale.copy(initialScale); sel.position.copy(initialPosition); sel.updateMatrixWorld();
