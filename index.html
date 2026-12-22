@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=158b371370">
+    <link rel="stylesheet" href="css/stackcad.css?v=ad472c98c3">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v55</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v55</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v56</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v56</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -893,8 +893,26 @@
             <button id="btnObjectSnap" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700" title="Objekt-Snapping (M) ein-/ausschalten">
                 <span id="snapIcon">🧲 Aus</span>
             </button>
+            <button id="btnSection" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 font-semibold px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors border border-slate-200 dark:border-slate-700" title="Schnittansicht: Modell aufschneiden und ins Innere schauen (nur Anzeige, ändert nichts)">
+                <span>✂️ Schnitt</span>
+            </button>
             <!-- Smartphone: Dark-Mode-Schalter hier statt in der Kopfzeile -->
             <button id="btnDarkModeSheet" class="phone-only bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold px-2 py-1 rounded-lg items-center gap-1 cursor-pointer border border-slate-200 dark:border-slate-700" title="Hell/Dunkel umschalten">🌓 Hell/Dunkel</button>
+        </div>
+        <div id="sectionBar" class="hidden w-full flex-wrap items-center justify-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+            <span class="text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider text-[10px]">Schnitt:</span>
+            <div class="flex gap-0.5 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg" role="radiogroup" aria-label="Schnittrichtung">
+                <button type="button" data-axis="x" class="section-axis px-2 py-0.5 rounded-md font-semibold cursor-pointer" title="Senkrecht, quer: links/rechts aufschneiden">X</button>
+                <button type="button" data-axis="y" class="section-axis px-2 py-0.5 rounded-md font-semibold cursor-pointer" title="Waagerecht: von oben ins Innere schauen">Y</button>
+                <button type="button" data-axis="z" class="section-axis px-2 py-0.5 rounded-md font-semibold cursor-pointer" title="Senkrecht: vorne/hinten aufschneiden">Z</button>
+            </div>
+            <input type="range" id="sectionRange" step="0.1" class="w-36 sm:w-48 accent-amber-500 cursor-pointer" title="Lage des Schnitts">
+            <input type="number" id="sectionValue" step="0.1" class="w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5 text-slate-800 dark:text-slate-200 focus:outline-none" title="Lage des Schnitts in mm">
+            <span class="text-slate-400 -ml-1">mm</span>
+            <button type="button" id="btnSectionFlip" class="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold px-2 py-1 rounded-lg cursor-pointer border border-slate-200 dark:border-slate-700" title="Die andere Hälfte zeigen">⇄ Seite</button>
+            <label class="flex items-center gap-1 cursor-pointer" title="Nur die beim Einschalten markierten Objekte aufschneiden (z. B. das Gehäuse), alles andere bleibt ganz">
+                <input type="checkbox" id="sectionOnlySel" class="accent-amber-500"> Nur Auswahl
+            </label>
         </div>
     </div>
 
@@ -1514,7 +1532,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v55</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v56</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -1675,7 +1693,7 @@
         function createSafeRenderer(targetContainer) {
             const canvas = document.createElement('canvas');
             // preserveDrawingBuffer aus: hält sonst ein zusätzliches Bild im Grafikspeicher fest
-            const r = new THREE.WebGLRenderer({ canvas, antialias: !safeGfx, powerPreference: safeGfx ? 'default' : 'high-performance', preserveDrawingBuffer: false });
+            const r = new THREE.WebGLRenderer({ canvas, antialias: !safeGfx, stencil: true, powerPreference: safeGfx ? 'default' : 'high-performance', preserveDrawingBuffer: false });   // stencil: gefüllte Schnittflächen
             r.setSize(window.innerWidth, window.innerHeight);
             // Handy/Tablet: Pixeldichte begrenzen (bei 3-facher Dichte bräuchte ein Bild ein Vielfaches an Grafikspeicher)
             const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
@@ -5794,14 +5812,16 @@
         // Vorschaubild ohne Raster, Griffe und Maße. Danach genau den vorherigen Zustand wiederherstellen –
         // früher blieben Griffe und Maße unsichtbar, wenn beim Speichern nichts markiert war.
         function generateThumbnail() {
-            const helpers = [gridGroup, cornerHandles, edgeHandles, dimensionGroup];
-            const before = helpers.map(h => h.visible);
+            const helpers = [gridGroup, cornerHandles, edgeHandles, dimensionGroup, sectionGroup, sectionHelper];
+            const before = helpers.map(h => h.visible), clip = renderer.localClippingEnabled;
             helpers.forEach(h => { h.visible = false; });
+            renderer.localClippingEnabled = false;            // Vorschaubild zeigt das ganze Modell, nicht den Schnitt
             try {
                 renderer.render(scene, activeCamera);
                 return renderer.domElement.toDataURL('image/jpeg', 0.5);
             } finally {
                 helpers.forEach((h, i) => { h.visible = before[i]; });
+                renderer.localClippingEnabled = clip;
             }
         }
 
@@ -9406,7 +9426,7 @@
             }
 
             const intersects = raycaster.intersectObjects(interactableObjects, false);
-            const visibleIntersects = intersects.filter(i => i.object.visible);
+            const visibleIntersects = intersects.filter(i => i.object.visible && sectionKeepsHit(i));   // weggeschnittene Teile nicht anklickbar
 
             if (touch) {
                 // Touch: ein Finger dreht die Ansicht. Markiert wird beim Antippen (Loslassen ohne Bewegung),
@@ -11724,6 +11744,179 @@
             if (infoEl.textContent !== info) { infoEl.textContent = info; layoutLeftPanels(); }
         }
 
+        // =========================================================================
+        // SCHNITTANSICHT: eine Ebene blendet alles auf einer Seite aus (nur Anzeige). Die angeschnittenen
+        // Wände werden über den Stencil-Puffer gefüllt dargestellt (je Objekt in abgedunkelter Objektfarbe).
+        // =========================================================================
+        const section = { on: false, axis: 'z', flip: false, value: 0, onlySel: false, targets: new Set(), plane: new THREE.Plane(), planes: [] };
+        const sectionGroup = new THREE.Group();          // Stencil-Hilfskörper und Schnittflächen
+        scene.add(sectionGroup);
+        const sectionCaps = new Map();                    // Objekt -> { back, front, cap, color }
+        // Schraffur wie in technischen Zeichnungen: helle und dunkle Schrägstreifen (wird mit der Objektfarbe eingefärbt)
+        const sectionHatch = (() => {
+            const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+            const g = cv.getContext('2d');
+            g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 64, 64);
+            g.strokeStyle = '#ffffff'; g.lineWidth = 9;
+            for (let i = -64; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
+            const t = new THREE.CanvasTexture(cv);
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+        })();
+        const sectionHelper = new THREE.Group();          // halbdurchsichtige Anzeige der Schnittebene
+        {
+            const fill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.8 }));
+            fill.raycast = edge.raycast = () => {};
+            sectionHelper.add(fill, edge);
+            sectionHelper.visible = false;
+            scene.add(sectionHelper);
+        }
+        const sectionBtn = document.getElementById('btnSection');
+        const sectionBar = document.getElementById('sectionBar');
+        const sectionRange = document.getElementById('sectionRange');
+        const sectionValue = document.getElementById('sectionValue');
+        const sectionOnlySel = document.getElementById('sectionOnlySel');
+        const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+
+        // Bereich des Schiebereglers: Ausdehnung aller (bzw. der aufgeschnittenen) Objekte entlang der Achse
+        function sectionBounds() {
+            const objs = (section.onlySel ? [...section.targets] : interactableObjects).filter(o => o.visible);
+            const box = objs.length ? selectionWorldBox(objs) : null;
+            const a = section.axis;
+            if (!box || box.isEmpty()) return a === 'y' ? [0, 50] : [-(a === 'x' ? gridWidth : gridDepth) / 2, (a === 'x' ? gridWidth : gridDepth) / 2];
+            return [Math.floor(box.min[a] * 10) / 10 - 0.1, Math.ceil(box.max[a] * 10) / 10 + 0.1];
+        }
+        function sectionSyncRange(center) {
+            const [lo, hi] = sectionBounds();
+            sectionRange.min = lo; sectionRange.max = hi;
+            if (center) section.value = Math.round((lo + hi) / 2 * 10) / 10;
+            section.value = Math.min(hi, Math.max(lo, section.value));
+            sectionRange.value = section.value; sectionValue.value = section.value.toFixed(1);
+        }
+        // Sichtbar bleibt die Seite „<= Wert“ (vorne weg bei Z, oben weg bei Y), „Seite“ tauscht das
+        function sectionUpdatePlane() {
+            const n = AX[section.axis].clone().multiplyScalar(section.flip ? 1 : -1);
+            section.plane.set(n, section.flip ? -section.value : section.value);
+            section.planes = section.on ? [section.plane] : [];
+        }
+        function sectionTargetsNow() {
+            return section.onlySel ? [...section.targets].filter(o => interactableObjects.includes(o)) : interactableObjects;
+        }
+        const sectionKeepsHit = (hit) => !section.on || !(section.onlySel ? section.targets.has(hit.object) : true) || section.plane.distanceToPoint(hit.point) >= -1e-4;
+
+        function setMaterialClipping(obj, planes) {
+            obj.traverse(o => {
+                const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+                mats.forEach(m => { if ((m.clippingPlanes || []).length !== planes.length) m.clippingPlanes = planes; });
+            });
+        }
+        function removeSectionCap(obj) {
+            const c = sectionCaps.get(obj);
+            if (!c) return;
+            sectionGroup.remove(c.back, c.front, c.cap);
+            c.back.material.dispose(); c.front.material.dispose(); c.cap.geometry.dispose(); c.cap.material.map.dispose(); c.cap.material.dispose();
+            sectionCaps.delete(obj);
+        }
+        function makeSectionCap(obj, order) {
+            const stencilMat = (side, op) => new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false,
+                stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op, clippingPlanes: [section.plane] });
+            const back = new THREE.Mesh(obj.geometry, stencilMat(THREE.BackSide, THREE.IncrementWrapStencilOp));
+            const front = new THREE.Mesh(obj.geometry, stencilMat(THREE.FrontSide, THREE.DecrementWrapStencilOp));
+            const hatch = sectionHatch.clone(); hatch.needsUpdate = true;
+            const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: hatch,
+                stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+                stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+            [back, front, cap].forEach(m => { m.matrixAutoUpdate = false; m.raycast = () => {}; m.frustumCulled = false; });
+            const c = { back, front, cap, geometry: obj.geometry, color: null };
+            sectionCaps.set(obj, c);
+            sectionGroup.add(back, front, cap);
+            return c;
+        }
+
+        // Jedes Bild: Schnittebenen an die Materialien, Hilfskörper an die Objekte anpassen
+        function updateSection() {
+            const targets = section.on ? new Set(sectionTargetsNow()) : new Set();
+            interactableObjects.forEach(o => setMaterialClipping(o, targets.has(o) ? section.planes : []));
+            for (const obj of [...sectionCaps.keys()]) {
+                if (!targets.has(obj) || !obj.visible || obj.userData.isHole || sectionCaps.get(obj).geometry !== obj.geometry) removeSectionCap(obj);
+            }
+            sectionHelper.visible = section.on;
+            if (!section.on) return;
+            const n = section.plane.normal, q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+            const sphere = new THREE.Sphere(), pt = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1);
+            let k = 0;
+            for (const obj of targets) {
+                if (!obj.visible || obj.userData.isHole || !obj.geometry) continue;
+                const c = sectionCaps.get(obj) || makeSectionCap(obj, k);
+                obj.updateMatrixWorld();
+                c.back.matrix.copy(obj.matrixWorld); c.front.matrix.copy(obj.matrixWorld);
+                // Schnittfläche: Quadrat auf der Ebene, groß genug für den ganzen Querschnitt des Objekts
+                if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+                sphere.copy(obj.geometry.boundingSphere).applyMatrix4(obj.matrixWorld);
+                section.plane.projectPoint(sphere.center, pt);
+                const size = Math.max(1, sphere.radius * 2.2);
+                c.cap.matrix.compose(pt, q, sc.set(size, size, 1));
+                const col = obj.userData.baseColor ?? 0x0066f5;
+                if (c.color !== col) { c.color = col; c.cap.material.color.setHex(col); }
+                c.cap.material.map.repeat.set(size / 6, size / 6);      // ein Streifenpaar je ~3 mm
+                // Reihenfolge: nach allen normalen Objekten; je Objekt erst zählen, dann Fläche füllen (setzt den Zähler zurück)
+                c.back.renderOrder = c.front.renderOrder = 500 + k * 3;
+                c.cap.renderOrder = 500 + k * 3 + 1;
+                k++;
+            }
+            // Anzeige der Ebene über die Ausdehnung der Szene
+            const all = interactableObjects.filter(o => o.visible);
+            const box = all.length ? selectionWorldBox(all) : new THREE.Box3(new THREE.Vector3(-gridWidth / 2, 0, -gridDepth / 2), new THREE.Vector3(gridWidth / 2, 40, gridDepth / 2));
+            const ctr = box.getCenter(new THREE.Vector3()), bs = box.getSize(new THREE.Vector3());
+            const a = section.axis, [u, v] = a === 'x' ? ['z', 'y'] : a === 'y' ? ['x', 'z'] : ['x', 'y'];
+            section.plane.projectPoint(ctr, pt);
+            sectionHelper.position.copy(pt);
+            sectionHelper.quaternion.copy(q);
+            const w = Math.max(10, bs[u] * 1.15), h = Math.max(10, bs[v] * 1.15);
+            // Ebene so drehen, dass ihre Seiten zu den Achsen u/v passen
+            const ux = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+            sectionHelper.scale.set(Math.abs(ux[u]) > 0.5 ? w : h, Math.abs(ux[u]) > 0.5 ? h : w, 1);
+        }
+
+        function setSectionOn(on) {
+            section.on = on;
+            renderer.localClippingEnabled = on;
+            sectionBar.classList.toggle('hidden', !on);
+            sectionBar.classList.toggle('flex', on);
+            sectionBtn.classList.toggle('!bg-amber-500', on); sectionBtn.classList.toggle('!text-white', on); sectionBtn.classList.toggle('!border-amber-500', on);
+            if (on) { sectionSyncRange(true); renderSectionAxis(); }
+            sectionUpdatePlane();
+            updateSection();
+            if (typeof updateLayoutVars === 'function') updateLayoutVars();
+        }
+        function renderSectionAxis() {
+            document.querySelectorAll('#sectionBar .section-axis').forEach(b => {
+                const sel = b.dataset.axis === section.axis;
+                b.classList.toggle('bg-amber-500', sel); b.classList.toggle('text-white', sel);
+            });
+        }
+        sectionBtn.addEventListener('click', () => setSectionOn(!section.on));
+        document.querySelectorAll('#sectionBar .section-axis').forEach(b => b.addEventListener('click', () => {
+            section.axis = b.dataset.axis; renderSectionAxis(); sectionSyncRange(true); sectionUpdatePlane();
+        }));
+        sectionRange.addEventListener('input', () => { section.value = parseFloat(sectionRange.value); sectionValue.value = section.value.toFixed(1); sectionUpdatePlane(); });
+        sectionValue.addEventListener('change', () => {
+            const v = parseFloat(String(sectionValue.value).replace(',', '.'));
+            if (!isNaN(v)) { section.value = v; sectionSyncRange(false); sectionUpdatePlane(); }
+        });
+        document.getElementById('btnSectionFlip').addEventListener('click', () => { section.flip = !section.flip; sectionUpdatePlane(); });
+        sectionOnlySel.addEventListener('change', () => {
+            if (sectionOnlySel.checked) {
+                if (!selectedObjects.length) { sectionOnlySel.checked = false; showToast('Zuerst die Objekte markieren, die aufgeschnitten werden sollen (z. B. das Gehäuse).'); return; }
+                section.targets = new Set(selectedObjects);
+                showToast(`Nur ${selectedObjects.length === 1 ? 'das markierte Objekt wird' : `die ${selectedObjects.length} markierten Objekte werden`} aufgeschnitten.`);
+            } else section.targets = new Set();
+            section.onlySel = sectionOnlySel.checked;
+            sectionSyncRange(false); sectionUpdatePlane();
+        });
+
         function animate() {
             gfxFrames++;
             requestAnimationFrame(animate);
@@ -11758,6 +11951,7 @@
             updateCornerHandles();
             updateEdgeSelectionHandles();
             updateDimensions();
+            updateSection();
             renderer.render(scene, activeCamera);
             vcRenderer.render(vcScene, vcCamera);
             updatePosHelperVisibility();

@@ -24,7 +24,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Neu**        | Leeres Projekt (fragt bei ungespeicherten Änderungen nach) |
 | **Öffnen**    | Öffnet die Projektliste vom Server (`projects/`), ohne Server die Datei-Auswahl. Der Pfeil ▾ bietet zusätzlich „Datei vom Computer“ (`.stackcad`, ältere `.json`) – ersetzt die Szene |
 | **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
-| **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Relief) |
+| **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Umrisse als eigene Objekte mit scharfen Kanten, oder Relief) |
 | **Export ▾**   | Auswahl oder ganze Szene (ohne Bohrungen) als **STL** (Slicer), **OBJ** (ZIP mit .obj + .mtl, mit Farben) oder **GLB** (glTF, mit Farben und Teilen, in Metern) – Format oben im Menü wählen |
 
 **Achsen beim Import/Export:** STL- und OBJ-Dateien werden wie in CAD-Programmen und Slicern üblich mit
@@ -41,6 +41,11 @@ Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung ko
 - Das Netz wird unter dem Pinsel automatisch fein unterteilt und bleibt immer geschlossen (druckbar).
 - Tasten: Shift kehrt Auftragen/Eindrücken um, `[` `]` Pinselgröße, Strg+Z letzter Strich, Enter fertig, Esc abbrechen.
 - Fasen, Rundungen und Hohlräume werden dabei fest in die Form übernommen.
+
+**Schnittansicht (✂️ Schnitt, unten in der Leiste):** schneidet die Ansicht entlang X, Y oder Z auf, um z. B.
+die Passgenauigkeit eines Gehäuses zu prüfen. Lage per Schieberegler oder in mm, „⇄ Seite“ zeigt die andere Hälfte,
+„Nur Auswahl“ schneidet nur die beim Anhaken markierten Objekte auf. Angeschnittene Wände sind schraffiert. Nur Anzeige –
+Objekte, Speichern und Export bleiben unverändert; weggeschnittene Teile sind nicht anklickbar.
 
 Neben dem Projektnamen zeigt ein Status, ob es ungespeicherte Änderungen gibt.
 Tastenkürzel: **Strg+S** speichern, **Strg+Shift+S** speichern unter, **Strg+O** öffnen.
