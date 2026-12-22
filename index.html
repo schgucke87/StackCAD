@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v56</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v56</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v57</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v57</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -1532,7 +1532,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v56</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v57</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -3788,9 +3788,35 @@
         // Geometrie-Zahlen beim Speichern runden: Punkte/Normalen auf 0,0001 (mm), Farben auf 0,001.
         // Statt z. B. 12.345678901234567 steht dann 12.3457 in der Datei – das spart grob die Hälfte
         // bis zwei Drittel der Dateigröße und liegt weit unter jeder Druckgenauigkeit.
+        // Große Zahlenreihen binär (Base64) statt als Zahlentext: Speichern/Laden großer Modelle (z. B. STL mit
+        // Hunderttausenden Dreiecken) dauert sonst so lange, dass der Browser „Skript reagiert nicht“ meldet
+        const B64_MIN_VALUES = 20000;
+        function typedToB64(arr) {
+            const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+            let bin = '';
+            for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+            return btoa(bin);
+        }
+        function b64ToTyped(b64, type) {
+            const bin = atob(b64), u8 = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            const Ctor = { Float32Array, Float64Array, Uint32Array, Uint16Array, Int32Array, Int16Array, Uint8Array, Int8Array }[type] || Float32Array;
+            return new Ctor(u8.buffer);
+        }
+        // Beim Laden: binäre Reihen wieder in Arrays wandeln (in allen verschachtelten Geometrien)
+        function restoreGeometryJSON(node) {
+            if (Array.isArray(node)) { node.forEach(restoreGeometryJSON); return; }
+            if (!node || typeof node !== 'object' || ArrayBuffer.isView(node)) return;
+            if (typeof node.b64 === 'string' && node.array === undefined) { node.array = b64ToTyped(node.b64, node.type); delete node.b64; return; }
+            for (const k in node) restoreGeometryJSON(node[k]);
+        }
         function compactGeometryJSON(node, key) {
             if (Array.isArray(node)) { node.forEach(n => compactGeometryJSON(n, key)); return; }
             if (!node || typeof node !== 'object') return;
+            if ((typeof node.itemSize === 'number' || key === 'index') && Array.isArray(node.array) && node.array.length >= B64_MIN_VALUES) {
+                const Ctor = { Float32Array, Uint32Array, Uint16Array, Int32Array, Int16Array, Uint8Array, Int8Array }[node.type];
+                if (Ctor) { node.b64 = typedToB64(Ctor.from(node.array)); delete node.array; return; }
+            }
             if (typeof node.itemSize === 'number' && Array.isArray(node.array) && /Float/.test(node.type || '')) {
                 const f = key === 'color' ? 1e3 : 1e4, a = node.array;
                 for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * f) / f || 0;
@@ -3838,6 +3864,7 @@
 
             const origGeo = obj.geometry;
             obj.geometry = toPureBufferGeometry(origGeo);
+            obj.geometry.deleteAttribute('normal');       // wird beim Laden ohnehin neu berechnet – halbe Dateigröße
             obj.userData = cleanUserData;
 
             const json = obj.toJSON();
@@ -3851,6 +3878,7 @@
         }
 
         function deserializeCleanObject(objData) {
+            restoreGeometryJSON(objData);
             const loader = new THREE.ObjectLoader();
             const obj = loader.parse(objData);
 
@@ -4080,13 +4108,19 @@
         // ---- Projektdateien: gzip-komprimiert speichern, beim Öffnen beides erkennen ----
         // Format .stackcad = Projekt-JSON mit gzip gepackt; ältere .json-Dateien (unkomprimiert) bleiben lesbar.
         const CAN_GZIP = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
-        async function packProject(data) {
-            const json = new Blob([JSON.stringify(data)], { type: 'application/json' });
-            if (!CAN_GZIP) return { blob: json, gzip: false };
-            const blob = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob();
-            return { blob: new Blob([blob], { type: 'application/gzip' }), gzip: true };
+        // Während des (Ent-)Packens nicht neu zeichnen: bei großen Modellen bremst das Zeichnen sonst das Packen aus
+        let renderPause = 0;
+        async function withRenderPause(fn) { renderPause++; try { return await fn(); } finally { renderPause--; } }
+        function packProject(data) {
+            return withRenderPause(async () => {
+                const json = new Blob([JSON.stringify(data)], { type: 'application/json' });
+                if (!CAN_GZIP) return { blob: json, gzip: false };
+                const blob = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+                return { blob: new Blob([blob], { type: 'application/gzip' }), gzip: true };
+            });
         }
-        async function unpackProject(source) {   // source: Blob oder ArrayBuffer
+        function unpackProject(source) { return withRenderPause(() => unpackProjectNow(source)); }
+        async function unpackProjectNow(source) {   // source: Blob oder ArrayBuffer
             const blob = source instanceof Blob ? source : new Blob([source]);
             const magic = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
             let text;
@@ -7037,6 +7071,7 @@
         const EDGE_ANGLE_DEG = 30;          // ab diesem Knick gilt ein Übergang als Kante
         const EDGE_CURVE_DEG = 40;          // knicken Kantenstücke flacher als das ab, bilden sie eine gebogene Kante
         const EDGE_MAX_TRIANGLES = 30000;   // darüber keine Kantenerkennung (Rechenzeit)
+        const EDGE_LINES_MAX_TRIANGLES = 200000;   // darüber keine Kantenlinien in der Ansicht
 
         // Nur für ältere Projekte: Quader-Kanten wurden früher über IDs 0–11 gespeichert
         const BOX_EDGE_DEFS = [
@@ -8098,9 +8133,147 @@
 
         // shell: { thickness, opening: 'none'|'top'|'bottom'|'both', dir: [x,y,z] (Öffnungsrichtung im Objekt; bei 'both' = oben) }
         // bevelCtx: falls Kanten bearbeitet wurden (siehe rebuildEdgeBevel)
+        // Hohl machen für sehr detaillierte Objekte (z. B. große STL-Importe): statt Boolescher Subtraktion
+        // wird das Objekt in Würfel zerlegt, der Abstand zur Außenhaut berechnet und die Innenwand im Abstand
+        // der Wandstärke als nach innen gekehrte, geschlossene Fläche ergänzt – so wie es Slicer und Meshmixer tun.
+        function voxelShell(geo, t) {
+            const pos = (geo.index ? geo.toNonIndexed() : geo).attributes.position.array;
+            const triCount = Math.floor(pos.length / 9);
+            const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+            for (let i = 0; i < pos.length; i += 3) for (let a = 0; a < 3; a++) { const v = pos[i + a]; if (v < min[a]) min[a] = v; if (v > max[a]) max[a] = v; }
+            const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+            const vs = Math.max(t / 2.5, Math.max(...size) / 220, 0.12);       // Rastergröße (mm)
+            const pad = 2;
+            const nx = Math.ceil(size[0] / vs) + 2 * pad, ny = Math.ceil(size[1] / vs) + 2 * pad, nz = Math.ceil(size[2] / vs) + 2 * pad;
+            const ox = min[0] - pad * vs, oy = min[1] - pad * vs, oz = min[2] - pad * vs;
+            const N = nx * ny * nz, NC = ny * nz;
+            // 1) Innen/außen: Strahlen entlang X je Spalte (y, z), Schnittpunkte zählen (gerade/ungerade)
+            const cnt = new Uint32Array(NC + 1);
+            const visit = (fill, off, cur, hits) => {
+                for (let f = 0; f < triCount; f++) {
+                    const b = f * 9;
+                    const x0 = pos[b], y0 = pos[b + 1], z0 = pos[b + 2], x1 = pos[b + 3], y1 = pos[b + 4], z1 = pos[b + 5], x2 = pos[b + 6], y2 = pos[b + 7], z2 = pos[b + 8];
+                    const d = (y1 - y0) * (z2 - z0) - (y2 - y0) * (z1 - z0);
+                    if (Math.abs(d) < 1e-14) continue;
+                    const j0 = Math.max(0, Math.ceil((Math.min(y0, y1, y2) - oy) / vs - 0.5)), j1 = Math.min(ny - 1, Math.floor((Math.max(y0, y1, y2) - oy) / vs - 0.5));
+                    const k0 = Math.max(0, Math.ceil((Math.min(z0, z1, z2) - oz) / vs - 0.5)), k1 = Math.min(nz - 1, Math.floor((Math.max(z0, z1, z2) - oz) / vs - 0.5));
+                    for (let k = k0; k <= k1; k++) {
+                        const pz = oz + (k + 0.5) * vs + 1.3e-7;
+                        for (let j = j0; j <= j1; j++) {
+                            const py = oy + (j + 0.5) * vs + 1.1e-7;
+                            const l1 = ((py - y0) * (z2 - z0) - (y2 - y0) * (pz - z0)) / d;
+                            const l2 = ((y1 - y0) * (pz - z0) - (py - y0) * (z1 - z0)) / d;
+                            if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
+                            const c = k * ny + j;
+                            if (fill) hits[off[c] + cur[c]++] = x0 + l1 * (x1 - x0) + l2 * (x2 - x0); else cnt[c]++;
+                        }
+                    }
+                }
+            };
+            visit(false);
+            const off = new Uint32Array(NC + 1);
+            for (let c = 0; c < NC; c++) off[c + 1] = off[c] + cnt[c];
+            const hits = new Float32Array(off[NC]), cur = new Uint32Array(NC);
+            visit(true, off, cur, hits);
+            const inside = new Uint8Array(N);
+            for (let c = 0; c < NC; c++) {
+                const n = cnt[c];
+                if (n < 2) continue;
+                const h = hits.subarray(off[c], off[c] + n).sort();
+                const base = c * nx;
+                for (let m = 0; m + 1 < n; m += 2) {
+                    const i0 = Math.max(0, Math.ceil((h[m] - ox) / vs - 0.5)), i1 = Math.min(nx - 1, Math.floor((h[m + 1] - ox) / vs - 0.5));
+                    for (let i = i0; i <= i1; i++) inside[base + i] = 1;
+                }
+            }
+            // 2) Abstand jedes inneren Würfels zum nächsten äußeren (exakte euklidische Distanztransformation)
+            const INF = 1e20, d2 = new Float32Array(N);
+            for (let i = 0; i < N; i++) d2[i] = inside[i] ? INF : 0;
+            const nMax = Math.max(nx, ny, nz);
+            const fA = new Float64Array(nMax), dA = new Float64Array(nMax), vA = new Int32Array(nMax), zA = new Float64Array(nMax + 1);
+            const pass = (count, stride, starts) => {
+                for (const s0 of starts) {
+                    for (let q = 0; q < count; q++) fA[q] = d2[s0 + q * stride];
+                    let k = 0; vA[0] = 0; zA[0] = -INF; zA[1] = INF;
+                    for (let q = 1; q < count; q++) {
+                        let s;
+                        while (true) {
+                            const p = vA[k];
+                            s = ((fA[q] + q * q) - (fA[p] + p * p)) / (2 * q - 2 * p);
+                            if (s <= zA[k] && k > 0) { k--; continue; }
+                            break;
+                        }
+                        k++; vA[k] = q; zA[k] = s; zA[k + 1] = INF;
+                    }
+                    k = 0;
+                    for (let q = 0; q < count; q++) { while (zA[k + 1] < q) k++; const p = vA[k]; dA[q] = (q - p) * (q - p) + fA[p]; }
+                    for (let q = 0; q < count; q++) d2[s0 + q * stride] = dA[q];
+                }
+            };
+            const startsX = [], startsY = [], startsZ = [];
+            for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) startsX.push((k * ny + j) * nx);
+            for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) startsY.push(k * ny * nx + i);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) startsZ.push(j * nx + i);
+            pass(nx, 1, startsX); pass(ny, nx, startsY); pass(nz, nx * ny, startsZ);
+            // 3) Feld: > 0 = Hohlraum (weiter als die Wandstärke von der Außenhaut entfernt)
+            const sf = new Float32Array(N);
+            let any = false;
+            for (let i = 0; i < N; i++) { const v = inside[i] ? Math.sqrt(d2[i]) * vs - vs / 2 - t : -t - vs; sf[i] = v; if (v > 0) any = true; }
+            if (!any) throw new Error(`Kein Platz für einen Hohlraum – das Objekt ist überall dünner als ${(2 * t).toFixed(1)} mm (zweimal die Wandstärke).`);
+            // 4) Innenfläche mit „Surface Nets“: ein Punkt je Zelle mit Vorzeichenwechsel, Vierecke je Kante
+            const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+            const cellV = new Int32Array(cx * cy * cz).fill(-1);
+            const verts = [];
+            const idx = (i, j, k) => i + nx * (j + ny * k);
+            const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+            const cs = new Float32Array(8);
+            for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+                let pos0 = 0, neg = 0;
+                for (let c = 0; c < 8; c++) { const v = sf[idx(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; cs[c] = v; if (v > 0) pos0++; else neg++; }
+                if (!pos0 || !neg) continue;
+                let sx = 0, sy = 0, sz = 0, m = 0;
+                for (const [a, b] of E) {
+                    if ((cs[a] > 0) === (cs[b] > 0)) continue;
+                    const u = cs[a] / (cs[a] - cs[b]);
+                    const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1, bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
+                    sx += ax + (bx - ax) * u; sy += ay + (by - ay) * u; sz += az + (bz - az) * u; m++;
+                }
+                cellV[i + cx * (j + cy * k)] = verts.length / 3;
+                verts.push(ox + (i + 0.5 + sx / m) * vs, oy + (j + 0.5 + sy / m) * vs, oz + (k + 0.5 + sz / m) * vs);
+            }
+            const tris = [];
+            const cell = (i, j, k) => (i < 0 || j < 0 || k < 0 || i >= cx || j >= cy || k >= cz) ? -1 : cellV[i + cx * (j + cy * k)];
+            const quad = (a, b, c, d, flip) => {
+                if (a < 0 || b < 0 || c < 0 || d < 0) return;
+                if (flip) tris.push(a, d, c, a, c, b); else tris.push(a, b, c, a, c, d);
+            };
+            for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const s0 = sf[idx(i, j, k)] > 0;
+                // Normale zeigt in den Hohlraum (zum Würfel mit Feld > 0)
+                if (i + 1 < nx && s0 !== (sf[idx(i + 1, j, k)] > 0)) quad(cell(i, j - 1, k - 1), cell(i, j, k - 1), cell(i, j, k), cell(i, j - 1, k), s0);
+                if (j + 1 < ny && s0 !== (sf[idx(i, j + 1, k)] > 0)) quad(cell(i - 1, j, k - 1), cell(i - 1, j, k), cell(i, j, k), cell(i, j, k - 1), s0);
+                if (k + 1 < nz && s0 !== (sf[idx(i, j, k + 1)] > 0)) quad(cell(i - 1, j - 1, k), cell(i, j - 1, k), cell(i, j, k), cell(i - 1, j, k), s0);
+            }
+            // Außenhaut unverändert + Innenwand zusammen
+            const out = new Float32Array(triCount * 9 + tris.length * 3);
+            out.set(pos.subarray(0, triCount * 9));
+            let o = triCount * 9;
+            for (let q = 0; q < tris.length; q++) { const v = tris[q] * 3; out[o++] = verts[v]; out[o++] = verts[v + 1]; out[o++] = verts[v + 2]; }
+            const res = new THREE.BufferGeometry();
+            res.setAttribute('position', new THREE.BufferAttribute(out, 3));
+            res.computeVertexNormals();
+            return { geometry: res, voxel: vs, innerTris: tris.length / 3 };
+        }
+
         function applyShell(geo, shell, bevelCtx) {
-            if (triangleCount(geo) > SHELL_MAX_TRIANGLES) throw new Error('Das Objekt ist zu detailliert, um es hohl zu machen.');
             const t = shell.thickness;
+            if (triangleCount(geo) > SHELL_MAX_TRIANGLES) {
+                if (shell.opening && shell.opening !== 'none') {
+                    throw new Error('Bei sehr detaillierten Objekten (über ' + SHELL_MAX_TRIANGLES.toLocaleString('de-DE') + ' Dreiecke) geht nur „Geschlossen“ – eine Öffnung lässt sich danach z. B. mit einer Bohrung ausschneiden.');
+                }
+                const v = voxelShell(geo, t);
+                return { geometry: v.geometry, warning: `Sehr detailliertes Objekt: Die Innenwand wurde in einem ${v.voxel.toFixed(2).replace('.', ',')}-mm-Raster berechnet (Hohlraum geschlossen, für den 3D-Druck geeignet; Wandstärke ±${(v.voxel / 2).toFixed(1).replace('.', ',')} mm).` };
+            }
             let openDir = shell.opening && shell.opening !== 'none' && shell.dir ? new THREE.Vector3().fromArray(shell.dir).normalize() : null;
             if (openDir && shell.opening === 'both') openDir = [openDir, openDir.clone().negate()];
             const outer = makeConforming(geo);
@@ -8720,6 +8893,8 @@
             if (isNaturalLighting || mesh.userData.isHole || mesh.userData.displayMode === 'wireframe') {
                 return;
             }
+            // Sehr feine Netze (z. B. große STL-Scans): Kantenlinien wären nur Rauschen und kosten Sekunden
+            if (triangleCount(mesh.geometry) > EDGE_LINES_MAX_TRIANGLES) return;
 
             const studio = lightingMode !== 'technical';
             const edgesGeo = studio ? studioEdgeGeometry(mesh.geometry) : new THREE.EdgesGeometry(mesh.geometry, 25);
@@ -11952,6 +12127,7 @@
             updateEdgeSelectionHandles();
             updateDimensions();
             updateSection();
+            if (renderPause > 0) return;
             renderer.render(scene, activeCamera);
             vcRenderer.render(vcScene, vcCamera);
             updatePosHelperVisibility();
