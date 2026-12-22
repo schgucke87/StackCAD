@@ -34,6 +34,12 @@ Ein Teil liegt im Slicer also so, wie es auf der Arbeitsfläche steht; die Vorde
 **Werkzeuge (Reiter „Tools“):** „Fläche skizzieren“ und „Hohl machen (Gehäuse)“ – macht das
 ausgewählte Objekt mit einstellbarer Wandstärke hohl, wahlweise geschlossen, oben oder unten offen.
 Die Einstellung bleibt am Objekt gespeichert und lässt sich mit Fase/Rundung kombinieren.
+Sehr detaillierte Objekte (über 60.000 Dreiecke, z. B. große STL-Dateien) und Objekte mit dünnen Stellen werden
+im Raster-Verfahren hohl gemacht (wie in Slicern): geschlossener Hohlraum, dünne Stellen bleiben massiv.
+
+**Vereinfachen (Reiter „Tools“):** verringert die Dreieckszahl der markierten Objekte bei möglichst gleicher Form
+(Quadric-Edge-Collapse wie im OrcaSlicer). Detailgrad von „Extra hoch“ (75 %) bis „Extra niedrig“ (3 %) oder
+eine genaue Ziel-Dreieckszahl. Hohlräume werden danach neu berechnet; rückgängig mit Strg+Z.
 
 **Modellieren (Reiter „Tools“):** formt das markierte Objekt mit dem Pinsel.
 - *Knete*: Auftragen, Eindrücken, Glätten, Abflachen – weich wie Ton; Größe und Stärke einstellbar.

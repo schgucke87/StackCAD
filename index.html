@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v57</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v57</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v58</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v58</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -618,6 +618,43 @@
     </div>
 
     <!-- MODAL: HOHL MACHEN (GEHÄUSE) -->
+    <!-- MODAL: VEREINFACHEN -->
+    <div id="simplifyModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2"><span>🔻</span> Vereinfachen</h3>
+                <button id="btnCloseSimplify" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
+            </div>
+            <div id="simplifyInfo" class="text-[11px] text-slate-500 dark:text-slate-400 -mt-2"></div>
+            <div class="flex flex-col gap-3 text-xs">
+                <div>
+                    <span class="block text-slate-500 dark:text-slate-400 font-medium mb-1.5">Detailgrad:</span>
+                    <div class="grid grid-cols-5 gap-1">
+                        <button type="button" class="simplify-preset bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-ratio="0.75" title="75 % der Dreiecke behalten">Extra hoch</button>
+                        <button type="button" class="simplify-preset bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-ratio="0.5" title="50 % der Dreiecke behalten">Hoch</button>
+                        <button type="button" class="simplify-preset bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-ratio="0.25" title="25 % der Dreiecke behalten">Mittel</button>
+                        <button type="button" class="simplify-preset bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-ratio="0.1" title="10 % der Dreiecke behalten">Niedrig</button>
+                        <button type="button" class="simplify-preset bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-ratio="0.03" title="3 % der Dreiecke behalten">Extra niedrig</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="flex justify-between text-slate-500 dark:text-slate-400 font-medium mb-1" for="simplifyRatio"><span>Dreiecke behalten</span><span id="simplifyRatioVal" class="font-mono"></span></label>
+                    <input type="range" id="simplifyRatio" min="1" max="95" step="1" value="25" class="w-full accent-blue-600 cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1" for="simplifyTarget">Ziel (Dreiecke):</label>
+                    <input type="number" id="simplifyTarget" min="4" step="1000" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">Fasst Kanten zusammen, deren Wegfall die Form am wenigsten verändert (wie im OrcaSlicer). Flache Bereiche werden stark, feine Details wenig vereinfacht. Rückgängig mit Strg+Z.</p>
+                <span id="simplifyStatus" class="text-[11px] min-h-[14px]"></span>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="btnCancelSimplify" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer">Abbrechen</button>
+                <button id="btnApplySimplify" class="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow cursor-pointer disabled:opacity-50">Vereinfachen</button>
+            </div>
+        </div>
+    </div>
+
     <div id="shellModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -1263,6 +1300,10 @@
                     <span class="text-2xl">📦</span>
                     <span>Hohl machen (Gehäuse)</span>
                 </button>
+                <button id="btnSimplifyTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Markierte Objekte vereinfachen: weniger Dreiecke bei möglichst gleicher Form (z. B. für große STL-Dateien)">
+                    <span class="text-2xl">🔻</span>
+                    <span>Vereinfachen</span>
+                </button>
                 <button id="btnSculptTool" class="bg-slate-50 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 hover:border-amber-300 dark:hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 border border-slate-200 dark:border-slate-700 transition-all text-slate-700 dark:text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-xs cursor-pointer flex flex-col items-center gap-1 text-xs col-span-2" title="Markiertes Objekt formen: Material auftragen, wegnehmen, glätten (Knete) oder exakt mit Kugeln anfügen/ausschneiden (Stempel)">
                     <span class="text-2xl">🖌️</span>
                     <span>Modellieren (Knete &amp; Stempel)</span>
@@ -1532,7 +1573,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v57</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v58</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -8254,26 +8295,46 @@
                 if (j + 1 < ny && s0 !== (sf[idx(i, j + 1, k)] > 0)) quad(cell(i - 1, j, k - 1), cell(i - 1, j, k), cell(i, j, k), cell(i, j, k - 1), s0);
                 if (k + 1 < nz && s0 !== (sf[idx(i, j, k + 1)] > 0)) quad(cell(i - 1, j - 1, k), cell(i, j - 1, k), cell(i, j, k), cell(i - 1, j, k), s0);
             }
+            // Innenwand ist sehr fein (Raster) und unsichtbar: kräftig vereinfachen, das spart Speicher und Rechenzeit
+            const innerRaw = new Float32Array(tris.length * 3);
+            for (let q = 0; q < tris.length; q++) { const v = tris[q] * 3; innerRaw[q * 3] = verts[v]; innerRaw[q * 3 + 1] = verts[v + 1]; innerRaw[q * 3 + 2] = verts[v + 2]; }
+            let inner = innerRaw;
+            if (tris.length / 3 > 4000) {
+                const ig = new THREE.BufferGeometry(); ig.setAttribute('position', new THREE.BufferAttribute(innerRaw, 3));
+                inner = simplifyGeometry(ig, Math.max(3000, Math.round(tris.length / 3 * 0.2)), 5).attributes.position.array;
+            }
             // Außenhaut unverändert + Innenwand zusammen
-            const out = new Float32Array(triCount * 9 + tris.length * 3);
+            const out = new Float32Array(triCount * 9 + inner.length);
             out.set(pos.subarray(0, triCount * 9));
-            let o = triCount * 9;
-            for (let q = 0; q < tris.length; q++) { const v = tris[q] * 3; out[o++] = verts[v]; out[o++] = verts[v + 1]; out[o++] = verts[v + 2]; }
+            out.set(inner, triCount * 9);
             const res = new THREE.BufferGeometry();
             res.setAttribute('position', new THREE.BufferAttribute(out, 3));
             res.computeVertexNormals();
-            return { geometry: res, voxel: vs, innerTris: tris.length / 3 };
+            return { geometry: res, voxel: vs, innerTris: inner.length / 9 };
         }
 
         function applyShell(geo, shell, bevelCtx) {
             const t = shell.thickness;
-            if (triangleCount(geo) > SHELL_MAX_TRIANGLES) {
-                if (shell.opening && shell.opening !== 'none') {
-                    throw new Error('Bei sehr detaillierten Objekten (über ' + SHELL_MAX_TRIANGLES.toLocaleString('de-DE') + ' Dreiecke) geht nur „Geschlossen“ – eine Öffnung lässt sich danach z. B. mit einer Bohrung ausschneiden.');
-                }
+            const closed = !shell.opening || shell.opening === 'none';
+            const viaVoxels = (why) => {
                 const v = voxelShell(geo, t);
-                return { geometry: v.geometry, warning: `Sehr detailliertes Objekt: Die Innenwand wurde in einem ${v.voxel.toFixed(2).replace('.', ',')}-mm-Raster berechnet (Hohlraum geschlossen, für den 3D-Druck geeignet; Wandstärke ±${(v.voxel / 2).toFixed(1).replace('.', ',')} mm).` };
+                return { geometry: v.geometry, warning: `${why}: Die Innenwand wurde in einem ${v.voxel.toFixed(2).replace('.', ',')}-mm-Raster berechnet (Hohlraum geschlossen, für den 3D-Druck geeignet; Wandstärke ±${(v.voxel / 2).toFixed(1).replace('.', ',')} mm).` };
+            };
+            if (triangleCount(geo) > SHELL_MAX_TRIANGLES) {
+                if (!closed) {
+                    throw new Error('Bei sehr detaillierten Objekten (über ' + SHELL_MAX_TRIANGLES.toLocaleString('de-DE') + ' Dreiecke) geht nur „Geschlossen“ – mit „🔻 Vereinfachen“ die Dreieckszahl senken oder die Öffnung danach mit einer Bohrung ausschneiden.');
+                }
+                return viaVoxels('Sehr detailliertes Objekt');
             }
+            // Dünne Stellen (z. B. Zweigspitzen): geschlossen geht es trotzdem – dort bleibt das Objekt einfach massiv
+            if (closed && !bevelCtx) {
+                try { return applyShellExact(geo, shell, bevelCtx); }
+                catch (err) { if (/dünner als/.test(err.message)) return viaVoxels('Stellenweise dünner als die doppelte Wandstärke (dort bleibt es massiv)'); throw err; }
+            }
+            return applyShellExact(geo, shell, bevelCtx);
+        }
+        function applyShellExact(geo, shell, bevelCtx) {
+            const t = shell.thickness;
             let openDir = shell.opening && shell.opening !== 'none' && shell.dir ? new THREE.Vector3().fromArray(shell.dir).normalize() : null;
             if (openDir && shell.opening === 'both') openDir = [openDir, openDir.clone().negate()];
             const outer = makeConforming(geo);
@@ -8793,6 +8854,291 @@
 
         // --- Werkzeug "Hohl machen" ---
         const shellModal = document.getElementById('shellModal');
+        // =========================================================================
+        // VEREINFACHEN (wie im OrcaSlicer): Quadric-Edge-Collapse nach „Fast Quadric Mesh Simplification“
+        // (S. Forstmann). Kanten, deren Wegfall die Form am wenigsten verändert, werden nach und nach
+        // zusammengezogen, bis die gewünschte Dreieckszahl erreicht ist. Offene Ränder bleiben erhalten.
+        // =========================================================================
+        function simplifyGeometry(geo, targetTris, aggressiveness = 7) {
+            const src = geo.index ? geo.toNonIndexed() : geo;
+            const P = src.attributes.position.array, C = src.attributes.color ? src.attributes.color.array : null;
+            const nIn = Math.floor(P.length / 9);
+            // 1) Punkte verschweißen (gleiche Lage = ein Punkt), eigene Hash-Tabelle für Tempo
+            let cap = 1; while (cap < nIn * 6) cap <<= 1;
+            const table = new Int32Array(cap).fill(-1);
+            const qx = new Int32Array(nIn * 3), qy = new Int32Array(nIn * 3), qz = new Int32Array(nIn * 3);
+            const vx = [], vy = [], vz = [], vc = [];
+            const tv0 = new Int32Array(nIn * 3);
+            let nv = 0;
+            for (let i = 0; i < nIn * 3; i++) {
+                const x = Math.round(P[i * 3] * 1e4), y = Math.round(P[i * 3 + 1] * 1e4), z = Math.round(P[i * 3 + 2] * 1e4);
+                let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (cap - 1);
+                let id;
+                while (true) {
+                    id = table[h];
+                    if (id < 0) { id = nv++; table[h] = id; qx[id] = x; qy[id] = y; qz[id] = z; vx.push(P[i * 3]); vy.push(P[i * 3 + 1]); vz.push(P[i * 3 + 2]); if (C) vc.push(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]); break; }
+                    if (qx[id] === x && qy[id] === y && qz[id] === z) break;
+                    h = (h + 1) & (cap - 1);
+                }
+                tv0[i] = id;
+            }
+            // Punkte
+            const px = Float64Array.from(vx), py = Float64Array.from(vy), pz = Float64Array.from(vz);
+            const Q = new Float64Array(nv * 10), vStart = new Int32Array(nv), vCount = new Int32Array(nv), border = new Uint8Array(nv);
+            // Dreiecke (entartete gleich weglassen)
+            let nt = 0;
+            const tv = new Int32Array(nIn * 3);
+            for (let f = 0; f < nIn; f++) {
+                const a = tv0[f * 3], b = tv0[f * 3 + 1], c = tv0[f * 3 + 2];
+                if (a === b || b === c || a === c) continue;
+                tv[nt * 3] = a; tv[nt * 3 + 1] = b; tv[nt * 3 + 2] = c; nt++;
+            }
+            const terr = new Float64Array(nt * 4), tdel = new Uint8Array(nt), tdirty = new Uint8Array(nt), tn = new Float64Array(nt * 3);
+            let refT = new Int32Array(nt * 3 + 16), refV = new Uint8Array(nt * 3 + 16), refLen = 0;
+            const pushRef = (t, v) => {
+                if (refLen >= refT.length) { const a = new Int32Array(refT.length * 2); a.set(refT); refT = a; const b = new Uint8Array(refV.length * 2); b.set(refV); refV = b; }
+                refT[refLen] = t; refV[refLen] = v; refLen++;
+            };
+            const vErr = (q, o, x, y, z) => q[o] * x * x + 2 * q[o + 1] * x * y + 2 * q[o + 2] * x * z + 2 * q[o + 3] * x + q[o + 4] * y * y
+                + 2 * q[o + 5] * y * z + 2 * q[o + 6] * y + q[o + 7] * z * z + 2 * q[o + 8] * z + q[o + 9];
+            const qs = new Float64Array(10), res = new Float64Array(3);
+            const det = (m, a11, a12, a13, a21, a22, a23, a31, a32, a33) =>
+                m[a11] * m[a22] * m[a33] + m[a13] * m[a21] * m[a32] + m[a12] * m[a23] * m[a31] - m[a13] * m[a22] * m[a31] - m[a11] * m[a23] * m[a32] - m[a12] * m[a21] * m[a33];
+            // Fehler beim Zusammenziehen der Kante i1–i2, bester Punkt landet in res
+            const calcError = (i1, i2) => {
+                for (let k = 0; k < 10; k++) qs[k] = Q[i1 * 10 + k] + Q[i2 * 10 + k];
+                const bd = border[i1] & border[i2];
+                const d = det(qs, 0, 1, 2, 1, 4, 5, 2, 5, 7);
+                if (d !== 0 && !bd) {
+                    res[0] = -1 / d * det(qs, 1, 2, 3, 4, 5, 6, 5, 7, 8);
+                    res[1] = 1 / d * det(qs, 0, 2, 3, 1, 5, 6, 2, 7, 8);
+                    res[2] = -1 / d * det(qs, 0, 1, 3, 1, 4, 6, 2, 5, 8);
+                    return vErr(qs, 0, res[0], res[1], res[2]);
+                }
+                const x1 = px[i1], y1 = py[i1], z1 = pz[i1], x2 = px[i2], y2 = py[i2], z2 = pz[i2];
+                const x3 = (x1 + x2) / 2, y3 = (y1 + y2) / 2, z3 = (z1 + z2) / 2;
+                const e1 = vErr(qs, 0, x1, y1, z1), e2 = vErr(qs, 0, x2, y2, z2), e3 = vErr(qs, 0, x3, y3, z3);
+                const e = Math.min(e1, e2, e3);
+                if (e === e1) { res[0] = x1; res[1] = y1; res[2] = z1; } else if (e === e2) { res[0] = x2; res[1] = y2; res[2] = z2; } else { res[0] = x3; res[1] = y3; res[2] = z3; }
+                return e;
+            };
+            const updateMesh = (iteration) => {
+                if (iteration > 0) {          // gelöschte Dreiecke entfernen
+                    let dst = 0;
+                    for (let i = 0; i < nt; i++) if (!tdel[i]) {
+                        if (dst !== i) {
+                            tv[dst * 3] = tv[i * 3]; tv[dst * 3 + 1] = tv[i * 3 + 1]; tv[dst * 3 + 2] = tv[i * 3 + 2];
+                            for (let k = 0; k < 4; k++) terr[dst * 4 + k] = terr[i * 4 + k];
+                            tn[dst * 3] = tn[i * 3]; tn[dst * 3 + 1] = tn[i * 3 + 1]; tn[dst * 3 + 2] = tn[i * 3 + 2];
+                            tdel[dst] = 0; tdirty[dst] = tdirty[i];
+                        }
+                        dst++;
+                    }
+                    nt = dst;
+                }
+                vStart.fill(0); vCount.fill(0);
+                for (let i = 0; i < nt * 3; i++) vCount[tv[i]]++;
+                let tstart = 0;
+                for (let i = 0; i < nv; i++) { vStart[i] = tstart; tstart += vCount[i]; vCount[i] = 0; }
+                if (refT.length < nt * 3) { refT = new Int32Array(nt * 3); refV = new Uint8Array(nt * 3); }
+                for (let i = 0; i < nt; i++) for (let j = 0; j < 3; j++) {
+                    const v = tv[i * 3 + j], r = vStart[v] + vCount[v]++;
+                    refT[r] = i; refV[r] = j;
+                }
+                refLen = nt * 3;
+                if (iteration !== 0) return;
+                // Ränder finden: Kanten, die nur zu einem Dreieck gehören
+                const vids = [], vcnt = [];
+                for (let i = 0; i < nv; i++) {
+                    vids.length = 0; vcnt.length = 0;
+                    for (let j = 0; j < vCount[i]; j++) {
+                        const t = refT[vStart[i] + j];
+                        for (let k = 0; k < 3; k++) {
+                            const id = tv[t * 3 + k];
+                            const ofs = vids.indexOf(id);
+                            if (ofs < 0) { vids.push(id); vcnt.push(1); } else vcnt[ofs]++;
+                        }
+                    }
+                    for (let j = 0; j < vids.length; j++) if (vcnt[j] === 1) border[vids[j]] = 1;
+                }
+                // Quadriken aus den Flächenebenen
+                Q.fill(0);
+                for (let i = 0; i < nt; i++) {
+                    const a = tv[i * 3], b = tv[i * 3 + 1], c = tv[i * 3 + 2];
+                    const ux = px[b] - px[a], uy = py[b] - py[a], uz = pz[b] - pz[a], wx = px[c] - px[a], wy = py[c] - py[a], wz = pz[c] - pz[a];
+                    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+                    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+                    tn[i * 3] = nx; tn[i * 3 + 1] = ny; tn[i * 3 + 2] = nz;
+                    const d = -(nx * px[a] + ny * py[a] + nz * pz[a]);
+                    const m = [nx * nx, nx * ny, nx * nz, nx * d, ny * ny, ny * nz, ny * d, nz * nz, nz * d, d * d];
+                    for (let j = 0; j < 3; j++) { const o = tv[i * 3 + j] * 10; for (let k = 0; k < 10; k++) Q[o + k] += m[k]; }
+                }
+                for (let i = 0; i < nt; i++) {
+                    for (let j = 0; j < 3; j++) terr[i * 4 + j] = calcError(tv[i * 3 + j], tv[i * 3 + (j + 1) % 3]);
+                    terr[i * 4 + 3] = Math.min(terr[i * 4], terr[i * 4 + 1], terr[i * 4 + 2]);
+                }
+            };
+            // Würde das Verschieben eines Punktes nach p Dreiecke umklappen?
+            let del0 = new Uint8Array(64), del1 = new Uint8Array(64);
+            const flipped = (x, y, z, i0, i1, del) => {
+                for (let k = 0; k < vCount[i0]; k++) {
+                    const t = refT[vStart[i0] + k];
+                    if (tdel[t]) continue;
+                    const s = refV[vStart[i0] + k];
+                    const id1 = tv[t * 3 + (s + 1) % 3], id2 = tv[t * 3 + (s + 2) % 3];
+                    if (id1 === i1 || id2 === i1) { del[k] = 1; continue; }
+                    let ax = px[id1] - x, ay = py[id1] - y, az = pz[id1] - z, bx = px[id2] - x, by = py[id2] - y, bz = pz[id2] - z;
+                    const la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1;
+                    ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb;
+                    if (Math.abs(ax * bx + ay * by + az * bz) > 0.999) return true;
+                    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+                    const ln = Math.hypot(nx, ny, nz) || 1;
+                    del[k] = 0;
+                    if ((nx * tn[t * 3] + ny * tn[t * 3 + 1] + nz * tn[t * 3 + 2]) / ln < 0.2) return true;
+                }
+                return false;
+            };
+            let deletedTris = 0;
+            const updateTriangles = (i0, iv, del) => {
+                for (let k = 0; k < vCount[iv]; k++) {
+                    const t = refT[vStart[iv] + k], s = refV[vStart[iv] + k];
+                    if (tdel[t]) continue;
+                    if (del[k]) { tdel[t] = 1; deletedTris++; continue; }
+                    tv[t * 3 + s] = i0;
+                    tdirty[t] = 1;
+                    for (let j = 0; j < 3; j++) terr[t * 4 + j] = calcError(tv[t * 3 + j], tv[t * 3 + (j + 1) % 3]);
+                    terr[t * 4 + 3] = Math.min(terr[t * 4], terr[t * 4 + 1], terr[t * 4 + 2]);
+                    pushRef(t, s);
+                }
+            };
+            const startCount = nt;
+            for (let iteration = 0; iteration < 100; iteration++) {
+                if (startCount - deletedTris <= targetTris) break;
+                if (iteration % 5 === 0) { updateMesh(iteration); }
+                tdirty.fill(0, 0, nt);
+                const threshold = 1e-9 * Math.pow(iteration + 3, aggressiveness);
+                for (let i = 0; i < nt; i++) {
+                    if (terr[i * 4 + 3] > threshold || tdel[i] || tdirty[i]) continue;
+                    for (let j = 0; j < 3; j++) {
+                        if (terr[i * 4 + j] >= threshold) continue;
+                        const i0 = tv[i * 3 + j], i1 = tv[i * 3 + (j + 1) % 3];
+                        if (border[i0] !== border[i1]) continue;
+                        calcError(i0, i1);
+                        const x = res[0], y = res[1], z = res[2];
+                        if (del0.length < vCount[i0]) del0 = new Uint8Array(vCount[i0] * 2);
+                        if (del1.length < vCount[i1]) del1 = new Uint8Array(vCount[i1] * 2);
+                        if (flipped(x, y, z, i0, i1, del0) || flipped(x, y, z, i1, i0, del1)) continue;
+                        px[i0] = x; py[i0] = y; pz[i0] = z;
+                        for (let k = 0; k < 10; k++) Q[i0 * 10 + k] += Q[i1 * 10 + k];
+                        const tstart = refLen;
+                        updateTriangles(i0, i0, del0);
+                        updateTriangles(i0, i1, del1);
+                        const tcount = refLen - tstart;
+                        if (tcount <= vCount[i0]) {
+                            if (tcount) { refT.copyWithin(vStart[i0], tstart, refLen); refV.copyWithin(vStart[i0], tstart, refLen); }
+                        } else vStart[i0] = tstart;
+                        vCount[i0] = tcount;
+                        break;
+                    }
+                    if (startCount - deletedTris <= targetTris) break;
+                }
+            }
+            // Ergebnis als Dreiecksliste (ohne Index, wie ein STL)
+            let outN = 0;
+            for (let i = 0; i < nt; i++) if (!tdel[i]) outN++;
+            const out = new Float32Array(outN * 9), outC = C ? new Float32Array(outN * 9) : null;
+            let o = 0;
+            for (let i = 0; i < nt; i++) {
+                if (tdel[i]) continue;
+                for (let j = 0; j < 3; j++) {
+                    const v = tv[i * 3 + j];
+                    out[o] = px[v]; out[o + 1] = py[v]; out[o + 2] = pz[v];
+                    if (outC) { outC[o] = vc[v * 3]; outC[o + 1] = vc[v * 3 + 1]; outC[o + 2] = vc[v * 3 + 2]; }
+                    o += 3;
+                }
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+            if (outC) g.setAttribute('color', new THREE.BufferAttribute(outC, 3));
+            g.computeVertexNormals();
+            g.computeBoundingBox();
+            return g;
+        }
+
+        const simplifyModal = document.getElementById('simplifyModal');
+        const simplifyRatio = document.getElementById('simplifyRatio');
+        const simplifyTarget = document.getElementById('simplifyTarget');
+        const simplifyStatus = document.getElementById('simplifyStatus');
+        let simplifyTargets = [], simplifyTotal = 0;
+        const fmtInt = (n) => Math.round(n).toLocaleString('de-DE');
+        const objTris = (o) => triangleCount(getEdgeBase(o) || o.geometry);
+        function setSimplifyRatio(pct, fromTarget) {
+            pct = Math.max(1, Math.min(95, pct));
+            simplifyRatio.value = Math.round(pct);
+            document.getElementById('simplifyRatioVal').innerText = `${Math.round(pct)} %`;
+            if (!fromTarget) simplifyTarget.value = Math.max(4, Math.round(simplifyTotal * pct / 100));
+            document.querySelectorAll('#simplifyModal .simplify-preset').forEach(b => {
+                const on = Math.abs(parseFloat(b.dataset.ratio) * 100 - pct) < 0.5;
+                b.classList.toggle('!bg-blue-600', on); b.classList.toggle('!text-white', on);
+            });
+        }
+        function openSimplifyModal() {
+            simplifyTargets = selectedObjects.filter(o => o.geometry && !o.userData.isHole);
+            simplifyTotal = simplifyTargets.reduce((a, o) => a + objTris(o), 0);
+            document.getElementById('simplifyInfo').innerText = simplifyTargets.length
+                ? `${simplifyTargets.length === 1 ? 'Objekt: ' + (simplifyTargets[0].userData.name || 'Objekt') : simplifyTargets.length + ' Objekte'} · ${fmtInt(simplifyTotal)} Dreiecke`
+                : '';
+            simplifyStatus.className = 'text-[11px] min-h-[14px] text-red-600 dark:text-red-400';
+            simplifyStatus.innerText = simplifyTargets.length ? '' : 'Bitte zuerst ein oder mehrere Objekte markieren.';
+            document.getElementById('btnApplySimplify').disabled = !simplifyTargets.length || simplifyTotal < 50;
+            if (simplifyTargets.length && simplifyTotal < 50) simplifyStatus.innerText = 'Das Objekt hat schon sehr wenige Dreiecke.';
+            setSimplifyRatio(parseFloat(simplifyRatio.value) || 25);
+            simplifyModal.classList.remove('hidden'); simplifyModal.classList.add('flex');
+        }
+        const closeSimplifyModal = () => { simplifyModal.classList.add('hidden'); simplifyModal.classList.remove('flex'); };
+        document.getElementById('btnSimplifyTool').addEventListener('click', openSimplifyModal);
+        document.getElementById('btnCloseSimplify').addEventListener('click', closeSimplifyModal);
+        document.getElementById('btnCancelSimplify').addEventListener('click', closeSimplifyModal);
+        document.querySelectorAll('#simplifyModal .simplify-preset').forEach(b => b.addEventListener('click', () => setSimplifyRatio(parseFloat(b.dataset.ratio) * 100)));
+        simplifyRatio.addEventListener('input', () => setSimplifyRatio(parseFloat(simplifyRatio.value)));
+        simplifyTarget.addEventListener('input', () => {
+            const t = parseInt(simplifyTarget.value);
+            if (t > 0 && simplifyTotal) setSimplifyRatio(t / simplifyTotal * 100, true);
+        });
+        // Vereinfacht die Grundform; Hohlraum (Gehäuse) wird danach neu berechnet, Fase/Rundung zurückgesetzt
+        function simplifyObject(obj, ratio) {
+            const ud = obj.userData;
+            const base = ensureEdgeBase(obj);
+            const before = triangleCount(base);
+            const g = simplifyGeometry(base, Math.max(4, Math.round(before * ratio)));
+            let note = '';
+            if (ud.bevelMode && ud.bevelMode !== 'none' && (ud.edgeKeys || []).length) { ud.bevelMode = 'none'; ud.edgeKeys = []; note = 'Fase/Rundung wurde entfernt.'; }
+            delete ud.splitParts;
+            setEdgeBase(obj, g);
+            const w = rebuildEdgeBevel(obj);
+            return { before, after: triangleCount(g), note: [note, w].filter(Boolean).join(' ') };
+        }
+        document.getElementById('btnApplySimplify').addEventListener('click', () => {
+            const ratio = Math.max(4, parseInt(simplifyTarget.value) || 0) / (simplifyTotal || 1);
+            if (!(ratio > 0 && ratio < 1)) { simplifyStatus.innerText = 'Das Ziel muss kleiner sein als die jetzige Dreieckszahl.'; return; }
+            const objs = simplifyTargets.slice();
+            runBusy('Wird vereinfacht …', () => {
+                let before = 0, after = 0; const notes = [];
+                try {
+                    objs.forEach(o => { const r = simplifyObject(o, ratio); before += r.before; after += r.after; if (r.note) notes.push(r.note); });
+                } catch (err) {
+                    console.error('Vereinfachen fehlgeschlagen:', err);
+                    simplifyStatus.innerText = '⚠️ ' + err.message;
+                    return;
+                }
+                selectObjects(objs);
+                updateObjectList();
+                saveState();
+                closeSimplifyModal();
+                showToast(`Vereinfacht: ${fmtInt(before)} → ${fmtInt(after)} Dreiecke (${Math.round(after / before * 100)} %).` + (notes.length ? ' ' + [...new Set(notes)].join(' ') : ''));
+            });
+        });
+
         const shellThickness = document.getElementById('shellThickness');
         const shellStatus = document.getElementById('shellStatus');
         const btnApplyShell = document.getElementById('btnApplyShell');
