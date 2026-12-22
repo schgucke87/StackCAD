@@ -10,7 +10,7 @@
  *
  * Bei Änderungen an dieser Datei VERSION erhöhen, damit alte Caches entfernt werden.
  */
-const VERSION = 'stackcad-v59';
+const VERSION = 'stackcad-v60';
 const APP_CACHE = VERSION + '-app';
 const CDN_CACHE = VERSION + '-cdn';
 const PRECACHE = [
@@ -37,6 +37,8 @@ const PRECACHE = [
   './vendor/three/build/three.module.js',
   './vendor/three-mesh-bvh/build/index.module.js',
   './vendor/three-bvh-csg/build/index.module.js',
+  './vendor/manifold/manifold.js',
+  './vendor/manifold/manifold.wasm',
   './vendor/three/examples/jsm/controls/OrbitControls.js',
   './vendor/three/examples/jsm/controls/TransformControls.js',
   './vendor/three/examples/jsm/environments/RoomEnvironment.js',

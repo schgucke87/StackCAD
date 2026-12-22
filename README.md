@@ -27,6 +27,10 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Umrisse als eigene Objekte mit scharfen Kanten, oder Relief) |
 | **Export ▾**   | Auswahl oder ganze Szene (ohne Bohrungen) als **STL** (Slicer), **OBJ** (ZIP mit .obj + .mtl, mit Farben) oder **GLB** (glTF, mit Farben und Teilen, in Metern) – Format oben im Menü wählen |
 
+**Wasserdichte Exporte:** Gruppen (Vereinigen, Bohrungen) werden mit [Manifold](https://github.com/elalish/manifold)
+berechnet – das Ergebnis ist geschlossen, Slicer melden keine „non-manifold edges“. Gruppen aus älteren Projekten werden
+beim Export aus ihren Teilen neu berechnet; außerdem werden entartete Dreiecke entfernt und T-Kreuzungen geschlossen.
+
 **Achsen beim Import/Export:** STL- und OBJ-Dateien werden wie in CAD-Programmen und Slicern üblich mit
 **Z nach oben** gelesen und geschrieben (StackCAD selbst arbeitet intern mit Y nach oben und rechnet um).
 Ein Teil liegt im Slicer also so, wie es auf der Arbeitsfläche steht; die Vorderseite zeigt nach −Y.
@@ -103,6 +107,7 @@ Alle Bibliotheken liegen auf dem eigenen Server – StackCAD lädt **nichts von 
 | [three.js](https://threejs.org) (nur die genutzten Module) | 0.164.0 | MIT | `vendor/three/` |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.7.3 | MIT | `vendor/three-mesh-bvh/` |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.18 | MIT | `vendor/three-bvh-csg/` |
+| [Manifold](https://github.com/elalish/manifold) (Boolesche Operationen, wasserdicht) | 3.5.4 | Apache 2.0 | `vendor/manifold/` |
 | [Tailwind CSS](https://tailwindcss.com) (fertig gebaut) | 3.4.19 | MIT | `css/stackcad.css`, Lizenz in `vendor/tailwindcss/` |
 | Schriften Helvetiker, Optimer, Gentilis | – | MgOpen | `vendor/three/examples/fonts/` |
 | Schriften Droid Sans/Serif | – | Apache 2.0 | `vendor/three/examples/fonts/droid/` |
