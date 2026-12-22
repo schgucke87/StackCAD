@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="appicons/favicon-64.png">
 
     <!-- Tailwind CSS für die Benutzeroberfläche: fertig gebaut und lokal (neu bauen: tools/build-css.sh) -->
-    <link rel="stylesheet" href="css/stackcad.css?v=57081ef3d9">
+    <link rel="stylesheet" href="css/stackcad.css?v=158b371370">
 
     <!-- Import Map: Bibliotheken liegen lokal in vendor/ (keine Anfragen an fremde Server) -->
     <script type="importmap">
@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v50</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v50</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v53</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v53</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -572,7 +572,7 @@
             <div class="menu-title">Zur Szene hinzufügen</div>
             <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / .glb / Tinkercad-.zip</span></span></button>
             <button class="menu-item" data-action="import-svg"><span class="menu-icon">✒️</span><span><span class="font-semibold">Vektorgrafik</span><span class="menu-sub">.svg – Flächen werden extrudiert</span></span></button>
-            <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild als Relief</span><span class="menu-sub">.png / .jpg – dunkel = hoch</span></span></button>
+            <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild</span><span class="menu-sub">.png / .jpg – Umrisse ausschneiden oder als Relief</span></span></button>
     </div>
     <div id="menuExport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <div class="menu-title">Exportieren</div>
@@ -654,7 +654,7 @@
 
     <!-- MODAL: OPTIONEN FÜR SVG- / BILD-IMPORT -->
     <div id="importOptionsModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm flex flex-col gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm max-h-[94vh] overflow-y-auto flex flex-col gap-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 id="importOptionsTitle" class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">Import</h3>
                 <button id="btnCloseImportOptions" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg cursor-pointer leading-none">&times;</button>
@@ -672,6 +672,33 @@
                     </div>
                 </div>
                 <div id="importImageOptions" class="flex flex-col gap-3">
+                    <div id="importModeRow" class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg" role="radiogroup" aria-label="Art des Bild-Imports">
+                        <button type="button" data-mode="outline" class="import-mode py-1.5 rounded-md font-semibold cursor-pointer" title="Teile vor einfarbigem Hintergrund erkennen und mit scharfen Kanten als eigene Objekte ausschneiden">✂️ Umrisse</button>
+                        <button type="button" data-mode="relief" class="import-mode py-1.5 rounded-md font-semibold cursor-pointer" title="Helligkeit wird zur Höhe (z. B. für Logos, Fotos als Lithophanie-Relief)">⛰️ Relief</button>
+                    </div>
+                    <div id="importOutlineOptions" class="flex flex-col gap-2.5">
+                        <div>
+                            <label class="flex justify-between text-slate-500 dark:text-slate-400 font-medium mb-1" for="importOptThreshold"><span>Empfindlichkeit</span><span id="importOptThresholdVal" class="font-mono"></span></label>
+                            <input type="range" id="importOptThreshold" min="5" max="150" step="1" value="45" class="w-full accent-blue-600 cursor-pointer" title="Wie stark ein Punkt vom Hintergrund abweichen muss, um zum Objekt zu gehören. Kleiner = mehr wird erkannt (auch Schatten), größer = nur deutliche Teile.">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Detail:</label>
+                                <select id="importOptDetail" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer" title="Auflösung, mit der die Umrisse nachgezeichnet werden">
+                                    <option value="400">grob</option>
+                                    <option value="800" selected>normal</option>
+                                    <option value="1400">fein</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-col justify-end gap-1">
+                                <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer"><input type="checkbox" id="importOptHoles" class="accent-blue-600" checked> Löcher ausschneiden</label>
+                                <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer"><input type="checkbox" id="importOptColors" class="accent-blue-600" checked> Farben aus dem Bild</label>
+                            </div>
+                        </div>
+                        <canvas id="importOutlinePreview" class="w-full max-h-56 object-contain rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></canvas>
+                        <span id="importOutlineInfo" class="text-[11px] text-slate-500 dark:text-slate-400 -mt-1"></span>
+                    </div>
+                    <div id="importReliefOptions" class="flex flex-col gap-3">
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-slate-500 dark:text-slate-400 font-medium mb-1">Grundplatte (mm):</label>
@@ -689,6 +716,7 @@
                     <label class="flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
                         <input type="checkbox" id="importOptInvert" class="accent-blue-600"> Umkehren (hell = hoch)
                     </label>
+                    </div>
                 </div>
                 <span id="importOptionsStatus" class="text-[11px] text-slate-400 min-h-[14px]"></span>
             </div>
@@ -901,6 +929,10 @@
                         <button class="preset-grid-btn bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 py-1.5 rounded text-[11px] cursor-pointer" data-w="400" data-d="400">400×400</button>
                     </div>
                 </div>
+                <label class="flex items-start gap-2 pt-1 cursor-pointer text-slate-600 dark:text-slate-300" title="An: Linienabstand = Einrastweite unter „Raster“ (z. B. 5 mm). Aus: immer 1-mm-Linien.">
+                    <input type="checkbox" id="gridFollowSnapInput" class="mt-0.5 accent-blue-600">
+                    <span>Linien folgen dem Raster<span class="block text-[10px] text-slate-400">Linienabstand = Einrastweite (mind. 1 mm). Aus: immer 1-mm-Linien.</span></span>
+                </label>
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1482,7 +1514,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v50</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v53</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -2153,6 +2185,15 @@
             refreshGrid();
         });
 
+        // Auswahl „Raster:“ an die aktuelle Einrastweite anpassen (z. B. nach dem Öffnen eines Projekts)
+        let gridFollowSnap = true;      // Linien im Abstand der Einrastweite (Voreinstellung wie bisher)
+        try { gridFollowSnap = localStorage.getItem('stackcad-grid-follow-snap') !== '0'; } catch (e) { /* ohne Speicher: Voreinstellung */ }
+
+        function syncGridSizeSelect() {
+            const opt = [...gridSizeSelect.options].find(o => Math.abs(parseFloat(o.value) - currentGridStep) < 1e-6);
+            if (opt) gridSizeSelect.value = opt.value;
+        }
+
         function refreshGrid() {
             while (gridGroup.children.length > 0) {
                 const child = gridGroup.children[0];
@@ -2162,28 +2203,27 @@
             }
             workplaneLabel = null;
 
-            const darkColor = isDarkMode ? 0x334155 : 0x94a3b8;
-            const lightColor = isDarkMode ? 0x1e293b : 0xe2e8f0;
+            // Kontrast so, dass die feinen Linien auch auf matten/großen Monitoren sichtbar bleiben
+            const darkColor = isDarkMode ? 0x41506a : 0x94a3b8;
+            const lightColor = isDarkMode ? 0x253349 : 0xd3d9e3;
 
             const halfW = gridWidth / 2;
             const halfD = gridDepth / 2;
 
+            // Linienabstand: 1 mm, oder – Option „Linien folgen dem Raster“ – die Einrastweite (mind. 1 mm).
+            // Jede cm-Linie kräftiger. Vom Mittelpunkt aus gezählt, damit die cm-Linien auch bei krummen
+            // Plattenmaßen auf ganzen cm liegen.
+            const step = gridFollowSnap ? Math.max(currentGridStep, 1) : 1;
             const fineVertices = [];
             const majorVertices = [];
-            const step = Math.max(currentGridStep, 1.0);
-
-            for (let x = -halfW; x <= halfW + 0.001; x += step) {
-                const isMajor = Math.abs(Math.round(x) % 10) === 0 || Math.abs(x - (-halfW)) < 0.01 || Math.abs(x - halfW) < 0.01;
-                const target = isMajor ? majorVertices : fineVertices;
-                target.push(x, 0, -halfD);
-                target.push(x, 0, halfD);
+            const isMajor = (v) => Math.abs(v / 10 - Math.round(v / 10)) < 1e-6;
+            for (let i = Math.ceil(-halfW / step - 1e-6); i * step <= halfW + 1e-6; i++) {
+                const x = i * step;
+                (isMajor(x) ? majorVertices : fineVertices).push(x, 0, -halfD, x, 0, halfD);
             }
-
-            for (let z = -halfD; z <= halfD + 0.001; z += step) {
-                const isMajor = Math.abs(Math.round(z) % 10) === 0 || Math.abs(z - (-halfD)) < 0.01 || Math.abs(z - halfD) < 0.01;
-                const target = isMajor ? majorVertices : fineVertices;
-                target.push(-halfW, 0, z);
-                target.push(halfW, 0, z);
+            for (let i = Math.ceil(-halfD / step - 1e-6); i * step <= halfD + 1e-6; i++) {
+                const z = i * step;
+                (isMajor(z) ? majorVertices : fineVertices).push(-halfW, 0, z, halfW, 0, z);
             }
 
             if (fineVertices.length > 0) {
@@ -2319,6 +2359,13 @@
         }
 
         btnEditGridPlate.addEventListener('click', openGridModal);
+        const gridFollowSnapInput = document.getElementById('gridFollowSnapInput');
+        gridFollowSnapInput.checked = gridFollowSnap;
+        gridFollowSnapInput.addEventListener('change', () => {     // wirkt sofort, wird im Browser gemerkt
+            gridFollowSnap = gridFollowSnapInput.checked;
+            try { localStorage.setItem('stackcad-grid-follow-snap', gridFollowSnap ? '1' : '0'); } catch (e) { /* egal */ }
+            refreshGrid();
+        });
         btnCloseGridModal.addEventListener('click', closeGridModal);
         btnCancelGridModal.addEventListener('click', closeGridModal);
 
@@ -5263,6 +5310,36 @@
         const importOptBase = document.getElementById('importOptBase');
         const importOptResolution = document.getElementById('importOptResolution');
         const importOptInvert = document.getElementById('importOptInvert');
+        const importOptThreshold = document.getElementById('importOptThreshold');
+        const importOptThresholdVal = document.getElementById('importOptThresholdVal');
+        const importOptDetail = document.getElementById('importOptDetail');
+        const importOptHoles = document.getElementById('importOptHoles');
+        const importOptColors = document.getElementById('importOptColors');
+        const importOutlinePreview = document.getElementById('importOutlinePreview');
+        const importOutlineInfo = document.getElementById('importOutlineInfo');
+        // Bild-Import: „outline“ (Umrisse ausschneiden) oder „relief“ (Höhenkarte); letzte Wahl wird gemerkt
+        let importMode = 'outline';
+        try { if (localStorage.getItem('stackcad-image-import-mode') === 'relief') importMode = 'relief'; } catch (e) { /* Voreinstellung */ }
+        function setImportMode(mode) {
+            importMode = mode;
+            try { localStorage.setItem('stackcad-image-import-mode', mode); } catch (e) { /* egal */ }
+            document.querySelectorAll('#importModeRow .import-mode').forEach(b => {
+                const on = b.dataset.mode === mode;
+                b.classList.toggle('bg-blue-600', on); b.classList.toggle('text-white', on);
+                b.classList.toggle('text-slate-600', !on); b.classList.toggle('dark:text-slate-300', !on);
+            });
+            document.getElementById('importOutlineOptions').classList.toggle('hidden', mode !== 'outline');
+            document.getElementById('importReliefOptions').classList.toggle('hidden', mode !== 'relief');
+            if (pendingImport && pendingImport.kind === 'image') {
+                importOptionsTitle.innerHTML = mode === 'outline' ? '<span>✂️</span> Bild: Umrisse ausschneiden' : '<span>⛰️</span> Bild als Relief importieren';
+                importOptHeightLabel.innerText = mode === 'outline' ? 'Dicke (mm):' : 'Relief-Höhe (mm):';
+                importOptHeight.value = mode === 'outline' ? 2 : 3;
+            }
+            updateOutlinePreview();
+        }
+        document.querySelectorAll('#importModeRow .import-mode').forEach(b => b.addEventListener('click', () => setImportMode(b.dataset.mode)));
+        [importOptThreshold, importOptDetail, importOptHoles].forEach(el => el.addEventListener('input', updateOutlinePreview));
+        importOptHoles.addEventListener('change', updateOutlinePreview);
 
         // Was gerade importiert wird: { kind: 'svg' | 'image', name, data }
         let pendingImport = null;
@@ -5277,8 +5354,11 @@
             importImageOptions.classList.toggle('hidden', isSvg);
             importImageOptions.classList.toggle('flex', !isSvg);
             importOptionsStatus.innerText = '';
+            importOutlineInfo.innerText = '';
+            outlineDetection = null;
             importOptionsModal.classList.remove('hidden');
             importOptionsModal.classList.add('flex');
+            if (!isSvg) setImportMode(importMode);
         }
 
         function closeImportOptions() {
@@ -5415,6 +5495,220 @@
             return geometry;
         }
 
+        // =========================================================================
+        // BILD -> UMRISSE: Teile vor einfarbigem Hintergrund erkennen, Konturen als Vieleck mit scharfen
+        // Kanten nachzeichnen und jedes Teil als eigenes Objekt extrudieren
+        // =========================================================================
+        // Hintergrundfarbe: Median der Randpunkte (Produktfotos: weiß/grau; PNG: durchsichtig)
+        function detectImageOutlines(img, detail, threshold, keepHoles) {
+            const k = Math.min(1, detail / Math.max(img.naturalWidth, img.naturalHeight));
+            const W = Math.max(8, Math.round(img.naturalWidth * k)), H = Math.max(8, Math.round(img.naturalHeight * k));
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+            const ctx = cv.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, W, H);
+            const px = ctx.getImageData(0, 0, W, H).data;
+            const border = [];
+            for (let x = 0; x < W; x++) border.push(x, (H - 1) * W + x);
+            for (let y = 1; y < H - 1; y++) border.push(y * W, y * W + W - 1);
+            const transparentBg = border.filter(i => px[i * 4 + 3] < 128).length > border.length / 2;
+            const med = (ch) => { const v = border.map(i => px[i * 4 + ch]).sort((a, b) => a - b); return v[v.length >> 1]; };
+            const bg = [med(0), med(1), med(2)];
+            // Vordergrund-Maske
+            const N = W * H, fg = new Uint8Array(N), t2 = threshold * threshold;
+            for (let i = 0; i < N; i++) {
+                const a = px[i * 4 + 3];
+                if (a < 128) continue;
+                if (transparentBg) { fg[i] = 1; continue; }
+                const dr = px[i * 4] - bg[0], dg = px[i * 4 + 1] - bg[1], db = px[i * 4 + 2] - bg[2];
+                if (dr * dr + dg * dg + db * db > t2) fg[i] = 1;
+            }
+            // Zusammenhängende Teile (4er-Nachbarschaft)
+            const label = new Int32Array(N).fill(-1), comps = [], stack = new Int32Array(N);
+            const minArea = Math.max(12, Math.round(N * 0.0004));            // kleinere Flecken = Staub/Rauschen
+            const minHole = Math.max(8, Math.round(N * 0.00006));             // Löcher dürfen kleiner sein (Befestigungslöcher)
+            for (let s0 = 0; s0 < N; s0++) {
+                if (!fg[s0] || label[s0] !== -1) continue;
+                const id = comps.length; let sp = 0, area = 0, x0 = W, y0 = H, x1 = 0, y1 = 0, r = 0, g = 0, b = 0;
+                stack[sp++] = s0; label[s0] = id;
+                while (sp) {
+                    const i = stack[--sp], x = i % W, y = (i - x) / W;
+                    area++; r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2];
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    if (x > 0 && fg[i - 1] && label[i - 1] === -1) { label[i - 1] = id; stack[sp++] = i - 1; }
+                    if (x < W - 1 && fg[i + 1] && label[i + 1] === -1) { label[i + 1] = id; stack[sp++] = i + 1; }
+                    if (y > 0 && fg[i - W] && label[i - W] === -1) { label[i - W] = id; stack[sp++] = i - W; }
+                    if (y < H - 1 && fg[i + W] && label[i + W] === -1) { label[i + W] = id; stack[sp++] = i + W; }
+                }
+                comps.push({ id, area, x0, y0, x1, y1, color: (Math.round(r / area) << 16) | (Math.round(g / area) << 8) | Math.round(b / area) });
+            }
+            const parts = [];
+            for (const c of comps) {
+                if (c.area < minArea) continue;
+                const loops = traceComponentLoops(label, W, c, keepHoles ? minHole : Infinity);
+                if (loops.length) parts.push({ ...c, loops });
+            }
+            parts.sort((a, b) => (a.y0 - b.y0) || (a.x0 - b.x0));     // Reihenfolge wie gelesen: oben links zuerst
+            return { W, H, parts, bg: transparentBg ? null : bg };
+        }
+
+        // Rand eines Teils entlang der Pixelkanten verfolgen (Objekt liegt rechts der Laufrichtung, y nach unten).
+        // Ergebnis: geschlossene Linienzüge in Pixelkoordinaten, vereinfacht (Treppenstufen -> gerade Kanten).
+        function traceComponentLoops(label, W, c, minHoleArea) {
+            const id = c.id, bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+            const inC = (x, y) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1 && label[y * W + x] === id;
+            const VW = bw + 1, vkey = (x, y) => (y - c.y0) * VW + (x - c.x0);
+            const out = new Map();                       // Eckpunkt -> ausgehende Kanten
+            const edges = [];
+            const add = (ax, ay, bx, by) => {
+                const e = { ax, ay, bx, by, used: false }; edges.push(e);
+                const kk = vkey(ax, ay); (out.get(kk) || out.set(kk, []).get(kk)).push(e);
+            };
+            for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) {
+                if (!inC(x, y)) continue;
+                if (!inC(x, y - 1)) add(x, y, x + 1, y);             // oben, nach rechts
+                if (!inC(x + 1, y)) add(x + 1, y, x + 1, y + 1);     // rechts, nach unten
+                if (!inC(x, y + 1)) add(x + 1, y + 1, x, y + 1);     // unten, nach links
+                if (!inC(x - 1, y)) add(x, y + 1, x, y);             // links, nach oben
+            }
+            const loops = [];
+            for (const e0 of edges) {
+                if (e0.used) continue;
+                const pts = []; let e = e0;
+                while (e && !e.used) {
+                    e.used = true; pts.push([e.ax, e.ay]);
+                    const cand = (out.get(vkey(e.bx, e.by)) || []).filter(n => !n.used);
+                    if (cand.length <= 1) { e = cand[0]; continue; }
+                    // Sattelpunkt: nach rechts abbiegen (am eigenen Pixel bleiben, diagonale Nachbarn bleiben getrennt)
+                    const dx = e.bx - e.ax, dy = e.by - e.ay;
+                    cand.sort((p, q) => ((dx * (q.by - q.ay) - dy * (q.bx - q.ax)) - (dx * (p.by - p.ay) - dy * (p.bx - p.ax))));
+                    e = cand[0];
+                }
+                if (pts.length < 4) continue;
+                let a2 = 0;
+                for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a2 += p[0] * q[1] - q[0] * p[1]; }
+                const area = a2 / 2;                     // > 0: Außenrand (Objekt rechts, y nach unten), < 0: Loch
+                // Löcher: groß genug und kompakt (rund/eckig) – dünne helle Linien wie Beschriftung sind keine Löcher
+                if (area < 0 && (-area < minHoleArea || 4 * Math.PI * -area / (pts.length * pts.length) < 0.3)) continue;
+                const simp = simplifyClosedPath(pts, 0.85);
+                if (simp.length >= 3) loops.push({ pts: simp, area });
+            }
+            return loops;
+        }
+
+        // Douglas-Peucker für geschlossene Linienzüge
+        function simplifyClosedPath(pts, eps) {
+            // gerade Strecken zusammenfassen
+            const p0 = pts.filter((p, i) => { const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length];
+                return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) !== 0; });
+            if (p0.length < 4) return p0;
+            const dp = (arr) => {
+                const keep = new Uint8Array(arr.length); keep[0] = keep[arr.length - 1] = 1;
+                const st = [[0, arr.length - 1]];
+                while (st.length) {
+                    const [i0, i1] = st.pop(); const [ax, ay] = arr[i0], [bx, by] = arr[i1];
+                    const L = Math.hypot(bx - ax, by - ay) || 1; let best = -1, bi = -1;
+                    for (let i = i0 + 1; i < i1; i++) { const d = Math.abs((bx - ax) * (ay - arr[i][1]) - (ax - arr[i][0]) * (by - ay)) / L; if (d > best) { best = d; bi = i; } }
+                    if (best > eps) { keep[bi] = 1; st.push([i0, bi], [bi, i1]); }
+                }
+                return arr.filter((_, i) => keep[i]);
+            };
+            // am weitest entfernten Punkt vom Start teilen, beide Hälften vereinfachen
+            let far = 0, fd = -1;
+            p0.forEach((p, i) => { const d = (p[0] - p0[0][0]) ** 2 + (p[1] - p0[0][1]) ** 2; if (d > fd) { fd = d; far = i; } });
+            const a = dp(p0.slice(0, far + 1)), b = dp([...p0.slice(far), p0[0]]);
+            return [...a, ...b.slice(1, -1)];
+        }
+
+        // Erkannte Teile -> Geometrien (flach auf der Platte, Bild oben = hinten), Lage relativ zur Bildmitte
+        function buildOutlineObjects(det, targetWidth, thickness) {
+            const s = targetWidth / det.W;
+            const toV = (p) => new THREE.Vector2((p[0] - det.W / 2) * s, -(p[1] - det.H / 2) * s);
+            const inside = (pt, poly) => {      // Punkt in Vieleck (Pixelkoordinaten)
+                let c = false;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+                    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c;
+                }
+                return c;
+            };
+            return det.parts.map(part => {
+                const outers = part.loops.filter(l => l.area > 0), holes = part.loops.filter(l => l.area < 0);
+                const shapes = outers.map(o => ({ o, shape: new THREE.Shape(o.pts.map(toV)) }));
+                holes.forEach(h => {
+                    const host = shapes.find(sh => inside(h.pts[0], sh.o.pts)) || shapes[0];
+                    if (host) host.shape.holes.push(new THREE.Path(h.pts.map(toV)));
+                });
+                const geo = new THREE.ExtrudeGeometry(shapes.map(x => x.shape), { depth: thickness, bevelEnabled: false, curveSegments: 1 });
+                geo.deleteAttribute('uv');
+                geo.rotateX(-Math.PI / 2);                    // Form-Y (Bild oben) -> nach hinten (-Z), Extrusion -> Höhe
+                geo.computeBoundingBox();
+                const center = geo.boundingBox.getCenter(new THREE.Vector3());
+                geo.translate(-center.x, -geo.boundingBox.min.y, -center.z);
+                geo.computeVertexNormals();
+                geo.computeBoundingBox();
+                return { geometry: geo, at: new THREE.Vector3(center.x, 0, center.z), color: part.color };
+            });
+        }
+
+        // Vorschau im Dialog: Bild abgeblendet, erkannte Teile farbig umrandet
+        let outlinePreviewTimer = null, outlineDetection = null;
+        function outlineSettings() {
+            return { detail: parseInt(importOptDetail.value) || 800, threshold: parseInt(importOptThreshold.value) || 45, holes: importOptHoles.checked };
+        }
+        function updateOutlinePreview() {
+            clearTimeout(outlinePreviewTimer);
+            importOptThresholdVal.innerText = importOptThreshold.value;
+            if (!pendingImport || pendingImport.kind !== 'image' || importMode !== 'outline') return;
+            outlinePreviewTimer = setTimeout(() => {
+                if (!pendingImport) return;
+                const st = outlineSettings();
+                const det = detectImageOutlines(pendingImport.data, st.detail, st.threshold, st.holes);
+                outlineDetection = { key: JSON.stringify(st), det };
+                const cv = importOutlinePreview, maxW = 640, k = Math.min(1, maxW / det.W);
+                cv.width = Math.round(det.W * k); cv.height = Math.round(det.H * k);
+                const ctx = cv.getContext('2d');
+                ctx.globalAlpha = 0.35; ctx.drawImage(pendingImport.data, 0, 0, cv.width, cv.height); ctx.globalAlpha = 1;
+                det.parts.forEach((p, i) => {
+                    ctx.beginPath();
+                    p.loops.forEach(l => { l.pts.forEach((q, j) => j ? ctx.lineTo(q[0] * k, q[1] * k) : ctx.moveTo(q[0] * k, q[1] * k)); ctx.closePath(); });
+                    const hue = (i * 67) % 360;
+                    ctx.fillStyle = `hsla(${hue}, 85%, 55%, 0.35)`; ctx.fill('evenodd');
+                    ctx.strokeStyle = `hsl(${hue}, 90%, 40%)`; ctx.lineWidth = 1.5; ctx.stroke();
+                });
+                const holes = det.parts.reduce((a, p) => a + p.loops.filter(l => l.area < 0).length, 0);
+                importOutlineInfo.innerText = det.parts.length
+                    ? `${det.parts.length} ${det.parts.length === 1 ? 'Teil' : 'Teile'} erkannt${holes ? `, ${holes} ${holes === 1 ? 'Loch' : 'Löcher'}` : ''} – jedes wird ein eigenes Objekt.`
+                    : 'Nichts erkannt – Empfindlichkeit verringern.';
+            }, 120);
+        }
+
+        // Umrisse als einzelne Objekte einfügen (ein Rückgängig-Schritt für alle)
+        function importImageOutlines(baseName, width, thickness) {
+            const st = outlineSettings();
+            const det = outlineDetection && outlineDetection.key === JSON.stringify(st)
+                ? outlineDetection.det : detectImageOutlines(pendingImport.data, st.detail, st.threshold, st.holes);
+            if (!det.parts.length) throw new Error('Keine Teile erkannt – Empfindlichkeit verringern.');
+            const built = buildOutlineObjects(det, width, thickness);
+            const added = built.map((b, i) => {
+                const material = getDefaultMaterial();
+                const mesh = new THREE.Mesh(b.geometry, material);
+                const color = importOptColors.checked ? b.color : material.color.getHex();
+                material.color.setHex(color);
+                Object.assign(mesh.userData, { baseColor: color, isHole: false, shapeType: 'imported_outline', bevelMode: 'none', bevelRadius: 2.5,
+                    bevelSegments: 6, activeEdges: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], name: built.length > 1 ? `${baseName} ${i + 1}` : baseName });
+                mesh.position.copy(b.at);
+                mesh.updateMatrixWorld();
+                refreshEdges(mesh);
+                scene.add(mesh);
+                interactableObjects.push(mesh);
+                return mesh;
+            });
+            updateObjectList();
+            selectObjects(added);
+            saveState();
+            return added;
+        }
+
         document.getElementById('btnDoImportWithOptions').addEventListener('click', () => {
             if (!pendingImport) return;
             const width = parseFloat(importOptWidth.value);
@@ -5425,6 +5719,13 @@
             }
             const baseName = pendingImport.name.replace(/\.[^.]+$/, '');
             try {
+                if (pendingImport.kind === 'image' && importMode === 'outline') {
+                    const short = baseName.length > 16 ? baseName.slice(0, 16) + '…' : baseName;
+                    const added = importImageOutlines(short, width, height);
+                    showToast(`${added.length} ${added.length === 1 ? 'Teil' : 'Teile'} aus dem Bild übernommen.`);
+                    closeImportOptions();
+                    return;
+                }
                 if (pendingImport.kind === 'svg') {
                     const geo = buildSvgGeometry(pendingImport.data, width, height);
                     addObject(geo, 'imported_svg');
@@ -5449,6 +5750,7 @@
             if (data.gridWidth) gridWidth = data.gridWidth;
             if (data.gridDepth) gridDepth = data.gridDepth;
             if (data.currentGridStep) currentGridStep = data.currentGridStep;
+            syncGridSizeSelect();
             refreshGrid();
 
             interactableObjects.forEach(obj => {
