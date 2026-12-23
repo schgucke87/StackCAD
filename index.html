@@ -492,8 +492,8 @@
                         <g transform="translate(296 276)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fff"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#cfe0ff"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#9dbfff"/></g>
                         <g transform="translate(236 176)"><path d="M0 -50 L60 -20 L0 10 L-60 -20 Z" fill="#fde047"/><path d="M-60 -20 L0 10 L0 80 L-60 50 Z" fill="#facc15"/><path d="M60 -20 L0 10 L0 80 L60 50 Z" fill="#eab308"/></g>
                     </svg>
-                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v60</span>
-                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v60</span></span>
+                    <span id="appVersionCompact" class="app-version-text hidden text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 -ml-1" title="Programmversion">v61</span>
+                    <span class="hidden md:inline">STACKCAD <span class="text-[9px] font-light bg-blue-700 dark:bg-blue-600 px-1 py-0.5 rounded align-middle">WEB</span> <span id="appVersion" class="app-version-text text-[10px] font-mono font-normal text-blue-100/80 dark:text-slate-400 align-middle" title="Programmversion">v61</span></span>
                 </div>
 
                 <!-- Projektname + Speicher-Status -->
@@ -505,7 +505,7 @@
 
                 <!-- Unsichtbare File-Inputs für Öffnen/Import -->
                 <input type="file" id="importJSONInput" accept=".stackcad,.json,.gz,application/json,application/gzip,application/octet-stream" class="hidden">
-                <input type="file" id="importModelInput" accept=".stl,.obj,.mtl,.glb,.zip" multiple class="hidden">
+                <input type="file" id="importModelInput" accept=".stl,.obj,.mtl,.glb,.zip,.step,.stp,.igs,.iges" multiple class="hidden">
                 <input type="file" id="importSvgInput" accept=".svg,image/svg+xml" class="hidden">
                 <input type="file" id="importImageInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="hidden">
 
@@ -570,7 +570,7 @@
     </div>
     <div id="menuImport" class="dropdown-menu fixed z-50 hidden min-w-[250px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-1.5 text-xs">
             <div class="menu-title">Zur Szene hinzufügen</div>
-            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / .glb / Tinkercad-.zip</span></span></button>
+            <button class="menu-item" data-action="import-model"><span class="menu-icon">📐</span><span><span class="font-semibold">3D-Modell</span><span class="menu-sub">.stl / .obj (+ .mtl) / .glb / .step / .iges / Tinkercad-.zip</span></span></button>
             <button class="menu-item" data-action="import-svg"><span class="menu-icon">✒️</span><span><span class="font-semibold">Vektorgrafik</span><span class="menu-sub">.svg – Flächen werden extrudiert</span></span></button>
             <button class="menu-item" data-action="import-image"><span class="menu-icon">🖼️</span><span><span class="font-semibold">Bild</span><span class="menu-sub">.png / .jpg – Umrisse ausschneiden oder als Relief</span></span></button>
     </div>
@@ -1573,7 +1573,7 @@
                 <section class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3"><h4 class="font-bold text-slate-800 dark:text-slate-100 text-[12px] mb-1.5 flex items-center gap-1.5">📋 Objektliste</h4><ul class="flex flex-col gap-1.5"><li class="flex gap-2"><span class="shrink-0 w-[42%]">▸ vor Gruppen</span><span>Teile anzeigen · 👁️ blendet Teile aus</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">⠿ ziehen</span><span>Reihenfolge ändern (bei „Eigene Reihenfolge“)</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Doppelklick</span><span>umbenennen</span></li><li class="flex gap-2"><span class="shrink-0 w-[42%]">Sortierung</span><span>Name, Typ, Farbe oder räumliche Nähe</span></li></ul></section>
             </div>
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v60</span></span>
+                <span class="flex items-center gap-3"><button id="btnLicenses" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">ℹ️ Über StackCAD &amp; Lizenzen</button><span class="app-version-text text-[10px] font-mono text-slate-400">v61</span></span>
                 <button id="btnCloseHelp2" class="px-4 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 rounded-lg cursor-pointer">Schließen</button>
             </div>
         </div>
@@ -1593,6 +1593,7 @@
                     <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/gkjohnson/three-mesh-bvh" target="_blank" rel="noopener">three-mesh-bvh</a> 0.7.3</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three-mesh-bvh/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© 2018 Garrett Johnson</td></tr>
                     <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/gkjohnson/three-bvh-csg" target="_blank" rel="noopener">three-bvh-csg</a> 0.0.18</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three-bvh-csg/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© 2022 Garrett Johnson</td></tr>
                     <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/elalish/manifold" target="_blank" rel="noopener">Manifold</a> 3.5.4</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/manifold/LICENSE.txt" target="_blank">Apache 2.0</a></td><td class="py-1.5">© The Manifold Authors</td></tr>
+                    <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://github.com/kovacsv/occt-import-js" target="_blank" rel="noopener">occt-import-js</a> 0.0.23 (Open CASCADE, STEP/IGES)</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/occt/LICENSE-occt-import-js.txt" target="_blank">LGPL 2.1</a></td><td class="py-1.5">© Viktor Kovacs, Open Cascade SAS</td></tr>
                     <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="https://tailwindcss.com" target="_blank" rel="noopener">Tailwind CSS</a> 3.4.19</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/tailwindcss/LICENSE.txt" target="_blank">MIT</a></td><td class="py-1.5">© Tailwind Labs, Inc.</td></tr>
                     <tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-1.5 pr-2">Schriften Helvetiker, Optimer, Gentilis (MgOpen)</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three/examples/fonts/LICENSE-MgOpen.txt" target="_blank">MgOpen-Lizenz</a></td><td class="py-1.5">© 2004 MAGENTA Ltd.</td></tr>
                     <tr><td class="py-1.5 pr-2">Schriften Droid Sans, Droid Serif</td><td class="py-1.5 pr-2"><a class="text-blue-600 dark:text-blue-400 hover:underline" href="vendor/three/examples/fonts/droid/NOTICE.txt" target="_blank">Apache 2.0</a></td><td class="py-1.5">© 2005–2008 The Android Open Source Project</td></tr>
@@ -4546,10 +4547,12 @@
                     const objs = entries.filter(e => /\.obj$/i.test(e.name));
                     const mtls = entries.filter(e => /\.mtl$/i.test(e.name));
                     const glbs = entries.filter(e => /\.glb$/i.test(e.name));
-                    if (!stls.length && !objs.length && !glbs.length) { showToast('Keine .stl-, .obj- oder .glb-Datei gefunden.'); return; }
+                    const cads = entries.filter(e => /\.(step|stp|igs|iges)$/i.test(e.name));
+                    if (!stls.length && !objs.length && !glbs.length && !cads.length) { showToast('Keine .stl-, .obj-, .glb-, .step- oder .iges-Datei gefunden.'); return; }
                     stls.forEach(e => importStlBuffer(e.data));
                     for (const o of objs) await importObjEntry(o, mtls);
                     for (const g of glbs) await importGlbEntry(g);
+                    for (const c of cads) await importCadEntry(c);
                 } catch (err) {
                     console.error('Import fehlgeschlagen:', err);
                     showToast('Import fehlgeschlagen: ' + err.message);
@@ -4575,7 +4578,7 @@
             const out = [];
             for (const f of files) {
                 const data = await f.arrayBuffer();
-                if (/\.zip$/i.test(f.name)) out.push(...(await unzipEntries(data)).filter(e => /\.(stl|obj|mtl|glb)$/i.test(e.name)).map(e => ({ ...e, zip: f.name })));
+                if (/\.zip$/i.test(f.name)) out.push(...(await unzipEntries(data)).filter(e => /\.(stl|obj|mtl|glb|step|stp|igs|iges)$/i.test(e.name)).map(e => ({ ...e, zip: f.name })));
                 else out.push({ name: f.name, data, zip: null });
             }
             return out;
@@ -4795,6 +4798,64 @@
             return { ...splitIntoComps(V, byMat), materialsMap: materials };
         }
 
+        // ---- STEP / IGES (CAD-Austauschformate): OpenCascade als WebAssembly (occt-import-js, vendor/occt) ----
+        // Wird erst beim ersten CAD-Import geladen (7,6 MB), der normale Start bleibt schnell.
+        let occtPromise = null;
+        function loadOcct() {
+            if (!occtPromise) occtPromise = new Promise((resolve, reject) => {
+                if (window.occtimportjs) return resolve();
+                const sc = document.createElement('script');
+                sc.src = 'vendor/occt/occt-import-js.js';
+                sc.onload = resolve;
+                sc.onerror = () => reject(new Error('CAD-Kern (vendor/occt) konnte nicht geladen werden'));
+                document.head.appendChild(sc);
+            }).then(() => window.occtimportjs({ locateFile: (f) => 'vendor/occt/' + f }))
+              .catch(err => { occtPromise = null; throw err; });
+            return occtPromise;
+        }
+        // STEP/IGES -> Teile wie beim OBJ-Import (V in Z-oben, je Bauteil eine Komponente mit Name und Farbe)
+        function cadMeshesToParts(meshes, noBlack = false) {
+            const Vs = [], comps = [], materials = new Map(), matNames = [];
+            let base = 0;
+            meshes.forEach((m, i) => {
+                const pos = m.attributes.position.array, idx = m.index ? m.index.array : null;
+                if (!pos || !pos.length) return;
+                for (let k = 0; k < pos.length; k++) Vs.push(pos[k]);
+                const n = pos.length / 3, tris = [];
+                if (idx) for (let k = 0; k < idx.length; k++) tris.push(base + idx[k]);
+                else for (let k = 0; k < n; k++) tris.push(base + k);
+                base += n;
+                if (!tris.length) return;
+                let col = m.color || ((m.brep_faces || []).find(f => f.color) || {}).color || null;
+                if (col && noBlack && !col[0] && !col[1] && !col[2]) col = null;    // IGES ohne Farbangabe liefert Schwarz
+                const mat = 'cad' + i;
+                materials.set(mat, { color: col ? (Math.round(col[0] * 255) << 16) | (Math.round(col[1] * 255) << 8) | Math.round(col[2] * 255) : null });
+                matNames.push(mat);
+                const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+                for (const t of tris) for (let k = 0; k < 3; k++) { const v = Vs[t * 3 + k]; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; }
+                comps.push({ mat, tris, min, max, faces: tris.length / 3, splinter: false, name: (m.name || '').trim() });
+            });
+            return { parsed: { V: Float32Array.from(Vs), comps, materials: matNames }, materials };
+        }
+        async function importCadEntry(entry) {
+            const isIges = /\.(igs|iges)$/i.test(entry.name);
+            const occt = await runBusy('CAD-Kern wird geladen (einmalig ca. 8 MB) …', () => loadOcct());
+            const res = await runBusy(`${isIges ? 'IGES' : 'STEP'}-Datei wird gelesen …`, () => {
+                const params = { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.001, angularDeflection: 0.5 };
+                const data = new Uint8Array(entry.data);
+                return isIges ? occt.ReadIgesFile(data, params) : occt.ReadStepFile(data, params);
+            });
+            if (!res || !res.success) { showToast(`Die ${isIges ? 'IGES' : 'STEP'}-Datei konnte nicht gelesen werden (beschädigt oder nicht unterstützt).`); return; }
+            const { parsed, materials } = cadMeshesToParts(res.meshes || [], isIges);
+            if (!parsed.comps.length) { showToast('Die Datei enthält keine Körper (nur Kurven/Flächen ohne Volumen?).'); return; }
+            const baseName = (entry.zip ? entry.zip.replace(/\.zip$/i, '') : entry.name.replace(/\.(step|stp|igs|iges)$/i, '')).replace(/_/g, ' ');
+            if (parsed.comps.length === 1) return runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, { group: false, mergeSplinters: false }));
+            const nColors = new Set([...materials.values()].map(m => m.color)).size;
+            const opts = await askObjImportOptions({ parts: parsed.comps.length, splinters: 0, colors: nColors, colorNote: ' (Bauteile und Farben aus der CAD-Datei)', name: baseName });
+            if (!opts) return;
+            await runBusy('Teile werden angelegt …', () => buildObjImport(parsed, materials, baseName, opts));
+        }
+
         async function importGlbEntry(entry) {
             const parsed = await runBusy('GLB wird gelesen …', () => parseGlbParts(entry.data));
             if (!parsed.comps.length) { showToast('Die GLB-Datei enthält keine Flächen.'); return; }
@@ -4910,7 +4971,7 @@
                 const key = m.color != null ? m.color : 'x';
                 const label = m.color != null ? colorNameDe(m.color) : 'Teil';
                 const n = (counters.get(key) || 0) + 1; counters.set(key, n);
-                mesh.userData.name = colorCount.get(key) > 1 || label === 'Teil' ? `${label} ${n}` : label;
+                mesh.userData.name = c.name ? c.name : colorCount.get(key) > 1 || label === 'Teil' ? `${label} ${n}` : label;
                 mesh.position.copy(pc).add(shift);
                 mesh.updateMatrixWorld();
                 applyDisplayMode(mesh, (m.opacity != null && m.opacity < 0.95) ? 'transparent' : 'normal');

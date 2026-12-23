@@ -24,7 +24,7 @@ Favoriten (Reiter „Favoriten“, Button ⭐) im Ordner `Favoriten/`.
 | **Neu**        | Leeres Projekt (fragt bei ungespeicherten Änderungen nach) |
 | **Öffnen**    | Öffnet die Projektliste vom Server (`projects/`), ohne Server die Datei-Auswahl. Der Pfeil ▾ bietet zusätzlich „Datei vom Computer“ (`.stackcad`, ältere `.json`) – ersetzt die Szene |
 | **Speichern**  | Speichert dorthin, woher das Projekt stammt (Server, falls `api.php` erreichbar, sonst Datei). Der Pfeil ▾ bietet „Auf Server speichern unter …“ und „Als Datei herunterladen“ |
-| **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Umrisse als eigene Objekte mit scharfen Kanten, oder Relief) |
+| **Import ▾**   | Fügt der Szene etwas hinzu: STL, OBJ (+MTL), GLB, STEP/STP und IGES (Bauteile mit Namen und Farben, Einheiten werden in mm umgerechnet), Tinkercad-ZIP (in Einzelteile zerlegt, Farben übernommen), SVG (extrudiert), PNG/JPG (Umrisse als eigene Objekte mit scharfen Kanten, oder Relief) |
 | **Export ▾**   | Auswahl oder ganze Szene (ohne Bohrungen) als **STL** (Slicer), **OBJ** (ZIP mit .obj + .mtl, mit Farben) oder **GLB** (glTF, mit Farben und Teilen, in Metern) – Format oben im Menü wählen |
 
 **Wasserdichte Exporte:** Gruppen (Vereinigen, Bohrungen) werden mit [Manifold](https://github.com/elalish/manifold)
@@ -108,6 +108,7 @@ Alle Bibliotheken liegen auf dem eigenen Server – StackCAD lädt **nichts von 
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.7.3 | MIT | `vendor/three-mesh-bvh/` |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | 0.0.18 | MIT | `vendor/three-bvh-csg/` |
 | [Manifold](https://github.com/elalish/manifold) (Boolesche Operationen, wasserdicht) | 3.5.4 | Apache 2.0 | `vendor/manifold/` |
+| [occt-import-js](https://github.com/kovacsv/occt-import-js) (Open CASCADE, STEP/IGES-Import, wird erst bei Bedarf geladen) | 0.0.23 | LGPL 2.1 | `vendor/occt/` |
 | [Tailwind CSS](https://tailwindcss.com) (fertig gebaut) | 3.4.19 | MIT | `css/stackcad.css`, Lizenz in `vendor/tailwindcss/` |
 | Schriften Helvetiker, Optimer, Gentilis | – | MgOpen | `vendor/three/examples/fonts/` |
 | Schriften Droid Sans/Serif | – | Apache 2.0 | `vendor/three/examples/fonts/droid/` |
